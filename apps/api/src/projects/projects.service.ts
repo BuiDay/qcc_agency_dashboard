@@ -9,6 +9,7 @@ import { Model, Types } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
 import { PolicyService } from '../common/policy/policy.service';
 import { Member } from '../members/schemas/member.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 import { AddProjectMembersDto } from './dto/add-project-members.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -20,6 +21,7 @@ export class ProjectsService {
     @InjectModel(Project.name) private readonly projects: Model<Project>,
     @InjectModel(Member.name) private readonly members: Model<Member>,
     private readonly policy: PolicyService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async create(actor: Actor, dto: CreateProjectDto) {
@@ -29,25 +31,37 @@ export class ProjectsService {
     const leaderIds = this.uniqueIds(dto.leaderIds);
     const userIds = [...leaderIds, ...(dto.memberIds ?? [])];
     await this.assertWorkspaceMembers(actor, userIds);
-    return this.projects.create({
+    const project = await this.projects.create({
       workspaceId: new Types.ObjectId(actor.workspaceId),
       name: dto.name,
       serviceType: dto.serviceType,
       leaderIds: this.uniqueObjectIds(leaderIds),
-      memberIds: this.uniqueObjectIds(
-        (dto.memberIds ?? []).filter((id) => !leaderIds.includes(id)),
-      ),
+      memberIds: this.uniqueObjectIds((dto.memberIds ?? []).filter((id) => !leaderIds.includes(id))),
     });
+    await this.notifyProjectUsers(
+      actor,
+      [...project.leaderIds, ...project.memberIds],
+      project._id,
+      'project.member_added',
+      'Bạn được thêm vào dự án',
+      `Bạn đã được phân công vào dự án "${project.name}".`,
+    );
+    return project;
   }
 
-  async list(actor: Actor) {
+  async list(actor: Actor, includeArchived = false) {
     this.policy.assertCan(actor, Action.ProjectsRead, {
       workspaceId: actor.workspaceId,
     });
     return this.projects
       .find({
-        workspaceId: new Types.ObjectId(actor.workspaceId),
-        archived: false,
+        workspaceId: {
+          $in: [
+            new Types.ObjectId(actor.workspaceId),
+            actor.workspaceId,
+          ],
+        },
+        ...(includeArchived ? {} : { archived: false }),
       })
       .sort({ name: 1 })
       .lean()
@@ -96,6 +110,14 @@ export class ProjectsService {
       )
       .exec();
     if (!updated) throw new NotFoundException(ErrorCode.NotFound);
+    await this.notifyProjectUsers(
+      actor,
+      [...updated.leaderIds, ...updated.memberIds],
+      updated._id,
+      'project.updated',
+      'Dự án đã được cập nhật',
+      `Thông tin dự án "${updated.name}" vừa được thay đổi.`,
+    );
     return updated;
   }
 
@@ -168,7 +190,50 @@ export class ProjectsService {
       )
       .exec();
     if (!updated) throw new NotFoundException(ErrorCode.NotFound);
+    const previouslyAssigned = new Set([
+      ...project.leaderIds,
+      ...project.memberIds,
+    ].map((id) => id.toString()));
+    const newlyAdded = dto.memberIds
+      .filter((id) => !previouslyAssigned.has(id))
+      .map((id) => new Types.ObjectId(id));
+    await this.notifyProjectUsers(
+      actor,
+      newlyAdded,
+      updated._id,
+      'project.member_added',
+      'Bạn được thêm vào dự án',
+      `Bạn đã được thêm vào dự án "${updated.name}".`,
+    );
     return updated;
+  }
+
+  async availableMembers(actor: Actor, projectId: string) {
+    const project = await this.findActive(actor, projectId);
+    this.policy.assertCan(
+      actor,
+      Action.ProjectsManageMembers,
+      this.resource(project),
+    );
+    const assignedIds = [
+      ...project.leaderIds,
+      ...project.memberIds,
+    ].map((id) => id.toString());
+    return this.members
+      .find({
+        workspaceId: {
+          $in: [
+            new Types.ObjectId(actor.workspaceId),
+            actor.workspaceId,
+          ],
+        },
+        active: true,
+        role: { $nin: [WorkspaceRole.Admin, WorkspaceRole.Client] },
+        userId: { $nin: assignedIds.map((id) => new Types.ObjectId(id)) },
+      })
+      .populate('userId', 'name email')
+      .lean()
+      .exec();
   }
 
   async findActive(actor: Actor, projectId: string): Promise<ProjectDocument> {
@@ -196,14 +261,26 @@ export class ProjectsService {
   private async assertWorkspaceMembers(actor: Actor, userIds: string[]) {
     const uniqueIds = [...new Set(userIds)];
     if (!uniqueIds.length) return;
-    const count = await this.members.countDocuments({
-      workspaceId: new Types.ObjectId(actor.workspaceId),
-      userId: { $in: uniqueIds.map((id) => new Types.ObjectId(id)) },
-      active: true,
-      role: WorkspaceRole.Staff,
-    });
-    if (count !== uniqueIds.length) {
+    const validIds = uniqueIds.filter((id) => Types.ObjectId.isValid(id));
+    if (validIds.length !== uniqueIds.length) {
       throw new BadRequestException(ErrorCode.ValidationFailed);
+    }
+    const count = await this.members.countDocuments({
+      workspaceId: {
+        $in: [
+          new Types.ObjectId(actor.workspaceId),
+          actor.workspaceId,
+        ],
+      },
+      userId: { $in: validIds.map((id) => new Types.ObjectId(id)) },
+      active: true,
+      role: { $nin: [WorkspaceRole.Admin, WorkspaceRole.Client] },
+    });
+    if (count !== validIds.length) {
+      throw new BadRequestException(
+        ErrorCode.ValidationFailed,
+        'Một số thành viên không thuộc workspace hoặc không còn hoạt động.',
+      );
     }
   }
 
@@ -213,5 +290,23 @@ export class ProjectsService {
 
   private uniqueIds(ids: string[]) {
     return [...new Set(ids)];
+  }
+
+  private notifyProjectUsers(
+    actor: Actor,
+    userIds: Types.ObjectId[],
+    projectId: Types.ObjectId,
+    type: string,
+    title: string,
+    body: string,
+  ) {
+    return this.notifications.createForUsers(
+      actor,
+      userIds,
+      { projectId },
+      type,
+      title,
+      body,
+    );
   }
 }

@@ -24,4 +24,7 @@ export enum Action {
   ProjectsArchive = 'projects:archive',
   ProjectsRestore = 'projects:restore',
   ProjectsManageMembers = 'projects:manage-members',
+  NotificationsRead = 'notifications:read',
+  NotificationsUpdate = 'notifications:update',
+  WorkloadRead = 'workload:read',
 }

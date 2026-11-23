@@ -46,7 +46,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     <AppShellContext.Provider value={{ setTaskCount }}>
       <div className="mytasks-app">
         <AppNavigation
-          activePage={pathname === '/team' ? 'team' : 'tasks'}
+          activePage={
+            pathname === '/team'
+              ? 'team'
+              : pathname === '/projects'
+                ? 'projects'
+                : pathname === '/notifications'
+                  ? 'notifications'
+                  : pathname === '/workload'
+                    ? 'workload'
+                    : 'tasks'
+          }
           taskCount={taskCount}
           onNotice={setNotice}
           onLogout={() => void handleLogout()}

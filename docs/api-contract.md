@@ -83,6 +83,11 @@ danh sách project nội bộ nhưng không quản lý project nếu không ph�
 | POST | `/projects/:id/archive` | admin | — | project `archived=true` | `NOT_FOUND`, `FORBIDDEN` |
 | POST | `/projects/:id/restore` | admin | — | project `archived=false` | `NOT_FOUND`, `FORBIDDEN` |
 
+Khi tạo project hoặc thêm member/Leader, API tạo thông báo riêng cho user vừa
+được gán. Khi cập nhật thông tin hoặc Leader, các user đang thuộc project được
+thông báo; người thực hiện thay đổi không tự nhận thông báo. Thông báo liên kết
+với `projectId` để mở rộng điều hướng trực tiếp tới project sau này.
+
 Không thể đọc hoặc tạo task trong project đã archive. Archive project không
 xóa cứng project/task; Admin có thể restore project để truy cập lại các task.
 
@@ -118,3 +123,17 @@ actor, loại hoạt động và dữ liệu thay đổi. `statusChangedAt` cậ
 chuyển cột; các quyết định duyệt được lưu vào `reviewHistory`, và trả về
 chỉnh sửa tăng `revisionCount`. Không cho sửa trạng thái qua `PATCH`; dùng
 workflow action hoặc `/move` để tránh bỏ qua các bước duyệt.
+
+## Dự án, thông báo và workload
+
+| Method | Endpoint | Quyền | Response |
+|---|---|---|---|
+| GET | `/projects` | admin/staff | danh sách project đang hoạt động |
+| GET | `/notifications` | thành viên workspace | tối đa 100 thông báo mới nhất của actor |
+| POST | `/notifications/:id/read` | chủ sở hữu thông báo | thông báo đã đánh dấu `readAt` |
+| POST | `/notifications/read-all` | thành viên workspace | số thông báo được cập nhật |
+| GET | `/tasks/workload` | admin hoặc Leader của project | tổng hợp task theo người được giao: tổng, chờ nhận, quá hạn, hôm nay, đang làm, hoàn thành |
+
+`GET /tasks` hỗ trợ bỏ `projectId` để lấy task toàn workspace; query `ownerId`
+được frontend dùng cho trang “Việc của tôi”. Task truy vấn qua danh sách workspace
+vẫn tuân theo quyền và lọc `workspaceId`/`archived=false`.

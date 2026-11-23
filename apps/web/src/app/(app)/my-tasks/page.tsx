@@ -1,13 +1,15 @@
 'use client';
 
 import { AcceptanceStatus, TaskStatusType } from '@qcc/shared';
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { useAppShell } from '@/features/app-shell/components/app-shell';
+import { ApiTask, acceptTask, declineTask, listMyTasks, submitTask } from '@/features/tasks/api/tasks-api';
+import { listProjects } from '@/features/projects/api/projects-api';
 
 type TaskFilter = 'all' | 'todo' | 'pending' | 'done';
 type TaskGroup = 'overdue' | 'today' | 'upcoming' | 'no-date' | 'done';
-type MockTask = {
+type MyTask = {
   id: string;
   title: string;
   project: string;
@@ -31,111 +33,6 @@ const statusLabels: Record<TaskStatusType, string> = {
   [TaskStatusType.Done]: 'Hoàn thành',
 };
 
-function dateOffset(days: number): string {
-  const date = new Date();
-  date.setHours(12, 0, 0, 0);
-  date.setDate(date.getDate() + days);
-  return date.toISOString();
-}
-
-const initialTasks: MockTask[] = [
-  {
-    id: 'task-1',
-    title: 'Hoàn thiện bộ bài social tuần 3',
-    project: 'Mộc Nhiên — Social tháng 10',
-    statusType: TaskStatusType.Production,
-    dueDate: dateOffset(-2),
-    acceptance: AcceptanceStatus.Accepted,
-    leader: 'Linh Nguyễn',
-    checklist: [
-      { text: 'Chốt nội dung 5 bài đăng', done: true },
-      { text: 'Thiết kế hình ảnh theo nhận diện', done: false },
-      { text: 'Xuất file và gửi duyệt', done: false },
-    ],
-  },
-  {
-    id: 'task-2',
-    title: 'Dựng video review sản phẩm mới',
-    project: 'An Nhiên — Ra mắt sản phẩm',
-    statusType: TaskStatusType.Production,
-    dueDate: dateOffset(0),
-    acceptance: AcceptanceStatus.Pending,
-    leader: 'Minh Trần',
-    checklist: [
-      { text: 'Chọn footage phù hợp', done: false },
-      { text: 'Dựng bản video 30 giây', done: false },
-      { text: 'Thêm phụ đề và nhạc nền', done: false },
-    ],
-  },
-  {
-    id: 'task-3',
-    title: 'Chỉnh sửa caption chiến dịch tháng 11',
-    project: 'Lá Studio — Content tháng 11',
-    statusType: TaskStatusType.Revision,
-    dueDate: dateOffset(1),
-    acceptance: AcceptanceStatus.Declined,
-    declinedReason: 'Đang xử lý video gấp cho dự án khác.',
-    leader: 'Linh Nguyễn',
-    checklist: [
-      { text: 'Đọc góp ý từ Leader', done: true },
-      { text: 'Cập nhật caption', done: false },
-    ],
-  },
-  {
-    id: 'task-4',
-    title: 'Thiết kế key visual chương trình ưu đãi',
-    project: 'Mộc Nhiên — Social tháng 10',
-    statusType: TaskStatusType.ClientReview,
-    dueDate: dateOffset(3),
-    acceptance: AcceptanceStatus.Accepted,
-    waitingClientDays: 3,
-    leader: 'Minh Trần',
-    checklist: [
-      { text: 'Gửi bản thiết kế cho khách', done: true },
-      { text: 'Chờ khách phản hồi', done: false },
-    ],
-  },
-  {
-    id: 'task-5',
-    title: 'Lên ý tưởng nội dung cho tuần tiếp theo',
-    project: 'An Nhiên — Ra mắt sản phẩm',
-    statusType: TaskStatusType.Ideation,
-    dueDate: dateOffset(4),
-    acceptance: AcceptanceStatus.Accepted,
-    leader: 'Linh Nguyễn',
-    checklist: [
-      { text: 'Tham khảo nội dung tháng trước', done: true },
-      { text: 'Đề xuất 5 chủ đề mới', done: false },
-    ],
-  },
-  {
-    id: 'task-6',
-    title: 'Tổng hợp hình ảnh sản phẩm',
-    project: 'Lá Studio — Content tháng 11',
-    statusType: TaskStatusType.Brief,
-    dueDate: null,
-    acceptance: AcceptanceStatus.Pending,
-    leader: 'Minh Trần',
-    checklist: [
-      { text: 'Nhận hình ảnh từ khách', done: false },
-      { text: 'Sắp xếp vào thư mục dự án', done: false },
-    ],
-  },
-  {
-    id: 'task-7',
-    title: 'Hoàn tất lịch đăng tuần 2',
-    project: 'Mộc Nhiên — Social tháng 10',
-    statusType: TaskStatusType.Done,
-    dueDate: dateOffset(-1),
-    acceptance: AcceptanceStatus.Accepted,
-    leader: 'Linh Nguyễn',
-    checklist: [
-      { text: 'Duyệt lịch đăng', done: true },
-      { text: 'Bàn giao nội dung', done: true },
-    ],
-  },
-];
-
 const filterLabels: Record<TaskFilter, string> = {
   all: 'Tất cả',
   todo: 'Cần làm',
@@ -151,7 +48,7 @@ const groupLabels: Record<TaskGroup, string> = {
   done: 'Đã hoàn thành',
 };
 
-function getTaskGroup(task: MockTask): TaskGroup {
+function getTaskGroup(task: MyTask): TaskGroup {
   if (task.statusType === TaskStatusType.Done) return 'done';
   if (!task.dueDate) return 'no-date';
 
@@ -164,7 +61,7 @@ function getTaskGroup(task: MockTask): TaskGroup {
   return 'upcoming';
 }
 
-function formatDueDate(task: MockTask): string {
+function formatDueDate(task: MyTask): string {
   if (!task.dueDate) return 'Chưa đặt hạn';
   const group = getTaskGroup(task);
   if (group === 'today') return 'Hạn hôm nay';
@@ -220,22 +117,56 @@ function Icon({
 }
 
 export default function MyTasksPage() {
-  const { user, logout } = useAuth();
+  const { user, member, logout } = useAuth();
   const { setTaskCount } = useAppShell();
-  const [tasks, setTasks] = useState(initialTasks);
+  const [tasks, setTasks] = useState<MyTask[]>([]);
   const [filter, setFilter] = useState<TaskFilter>('todo');
   const [projectFilter, setProjectFilter] = useState('all');
-  const [selectedTask, setSelectedTask] = useState<MockTask | null>(null);
-  const [decliningTask, setDecliningTask] = useState<MockTask | null>(null);
+  const [selectedTask, setSelectedTask] = useState<MyTask | null>(null);
+  const [decliningTask, setDecliningTask] = useState<MyTask | null>(null);
   const [declineReason, setDeclineReason] = useState('');
   const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
 
+  const loadTasks = useCallback(async () => {
+    if (!user?.id) return;
+    setLoading(true);
+    setLoadError('');
+    try {
+      const [apiTasks, projects] = await Promise.all([
+        listMyTasks(user.id),
+        listProjects(),
+      ]);
+      const projectNames = new Map(projects.map((project) => [project._id, project.name]));
+      setTasks(apiTasks.map((task: ApiTask) => ({
+        id: task._id,
+        title: task.title,
+        project: projectNames.get(task.projectId) ?? 'Dự án',
+        statusType: task.statusType,
+        dueDate: task.dueDate ?? null,
+        acceptance: task.acceptance.status,
+        declinedReason: task.acceptance.reason,
+        leader: 'Leader dự án',
+        checklist: task.checklist ?? [],
+        waitingClientDays:
+          task.statusType === TaskStatusType.ClientReview
+            ? Math.max(0, Math.floor(
+                (Date.now() - new Date(task.statusChangedAt).getTime()) / 86_400_000,
+              ))
+            : undefined,
+      })));
+    } catch {
+      setLoadError('Không thể tải công việc của bạn.');
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id]);
+
   useEffect(() => {
-    const timer = window.setTimeout(() => setLoading(false), 350);
-    return () => window.clearTimeout(timer);
-  }, []);
+    if (member?.role) void loadTasks();
+  }, [loadTasks, member?.role]);
 
   useEffect(() => {
     if (!notice) return;
@@ -276,68 +207,45 @@ export default function MyTasksPage() {
       .filter((item) => item.tasks.length > 0);
   }, [filter, filteredTasks]);
 
-  function updateAcceptance(taskId: string, acceptance: AcceptanceStatus, reason?: string) {
-    setTasks((current) =>
-      current.map((task) =>
-        task.id === taskId
-          ? {
-              ...task,
-              acceptance,
-              ...(reason ? { declinedReason: reason } : {}),
-            }
-          : task,
-      ),
-    );
-    if (selectedTask?.id === taskId) {
-      setSelectedTask((current) =>
-        current ? { ...current, acceptance, ...(reason ? { declinedReason: reason } : {}) } : null,
-      );
+  async function handleAccept(task: MyTask) {
+    try {
+      await acceptTask(task.id);
+      await loadTasks();
+      setNotice('Đã tiếp nhận task.');
+    } catch {
+      setNotice('Không thể tiếp nhận task.');
     }
   }
 
-  function handleAccept(task: MockTask) {
-    updateAcceptance(task.id, AcceptanceStatus.Accepted);
-    setNotice('Đã tiếp nhận task.');
-  }
-
   function toggleChecklistItem(taskId: string, itemText: string) {
-    const updateTask = (task: MockTask): MockTask => ({
-      ...task,
-      checklist: task.checklist.map((item) =>
-        item.text === itemText ? { ...item, done: !item.done } : item,
-      ),
-    });
-    setTasks((current) =>
-      current.map((task) => (task.id === taskId ? updateTask(task) : task)),
-    );
-    setSelectedTask((current) =>
-      current?.id === taskId ? updateTask(current) : current,
-    );
+    void taskId;
+    void itemText;
+    setNotice('Checklist API chưa hỗ trợ thay đổi trực tiếp.');
   }
 
-  function submitForReview(task: MockTask) {
-    const updateTask = (current: MockTask): MockTask => ({
-      ...current,
-      statusType: TaskStatusType.InternalReview,
-    });
-    setTasks((current) =>
-      current.map((item) => (item.id === task.id ? updateTask(item) : item)),
-    );
-    setSelectedTask(updateTask(task));
-    setNotice('Đã nộp task để Leader duyệt.');
+  async function submitForReview(task: MyTask) {
+    try {
+      await submitTask(task.id);
+      await loadTasks();
+      setSelectedTask(null);
+      setNotice('Đã nộp task để Leader duyệt.');
+    } catch {
+      setNotice('Không thể nộp task.');
+    }
   }
 
-  function handleDecline(event: FormEvent<HTMLFormElement>) {
+  async function handleDecline(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!decliningTask || !declineReason.trim()) return;
-    updateAcceptance(
-      decliningTask.id,
-      AcceptanceStatus.Declined,
-      declineReason.trim(),
-    );
-    setDecliningTask(null);
-    setDeclineReason('');
-    setNotice('Đã báo bận. Leader sẽ sắp xếp lại công việc.');
+    try {
+      await declineTask(decliningTask.id, declineReason.trim());
+      await loadTasks();
+      setDecliningTask(null);
+      setDeclineReason('');
+      setNotice('Đã báo bận. Leader sẽ sắp xếp lại công việc.');
+    } catch {
+      setNotice('Không thể gửi báo bận.');
+    }
   }
 
   async function handleLogout() {
@@ -466,6 +374,12 @@ export default function MyTasksPage() {
                 </section>
               ))}
             </div>
+          ) : loadError ? (
+            <section className="mytasks-empty" role="alert">
+              <h2>Không thể tải công việc</h2>
+              <p>{loadError}</p>
+              <button type="button" className="empty-action" onClick={() => void loadTasks()}>Thử lại</button>
+            </section>
           ) : groups.length > 0 ? (
             <div className="task-groups">
               {groups.map(({ group, tasks: groupTasks }) => (

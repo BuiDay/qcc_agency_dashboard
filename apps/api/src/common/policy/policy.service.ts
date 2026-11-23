@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import {
   Action,
   ErrorCode,
+  isWorkspaceStaffRole,
   TaskStatusType,
   WorkspaceRole,
 } from '@qcc/shared';
@@ -34,10 +35,12 @@ export class PolicyService {
 
     if (actor.role === WorkspaceRole.Admin) return true;
 
-    if (actor.role === WorkspaceRole.Staff) {
+    if (isWorkspaceStaffRole(actor.role)) {
       switch (action) {
         case Action.ProjectsRead:
         case Action.TasksRead:
+        case Action.NotificationsRead:
+        case Action.NotificationsUpdate:
           return true;
         case Action.ProjectsManageMembers:
         case Action.TasksCreate:

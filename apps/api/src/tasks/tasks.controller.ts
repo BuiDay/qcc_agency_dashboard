@@ -32,6 +32,12 @@ import { TasksService } from './tasks.service';
 export class TasksController {
   constructor(private readonly tasks: TasksService) {}
 
+  @Get('workload')
+  @RequirePermission(Action.WorkloadRead)
+  workload(@CurrentActor() actor: Actor) {
+    return this.tasks.workload(actor);
+  }
+
   @Post()
   @RequirePermission(Action.TasksCreate)
   create(@CurrentActor() actor: Actor, @Body() dto: CreateTaskDto) {

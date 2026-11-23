@@ -24,10 +24,19 @@
 - Frontend dùng same-origin `/api` rewrite; backend nhận alias cookie cũ `refresh_token`, chuẩn hóa sang `qcc_refresh`, và xóa cookie cũ/không hợp lệ khi refresh bị từ chối. Đã xác định `COOKIE_DOMAIN` local chứa scheme/port gây lỗi Express khi xóa cookie; backend giờ chuẩn hóa hostname và bỏ Domain cho localhost/IP. Người dùng cần đăng nhập lại sau khi API cập nhật để cookie refresh được cấp theo secret hiện tại.
 - Auth refresh và JWT strategy tra cứu member theo `_id` rồi xác thực riêng user/workspace/active. JWT strategy ưu tiên Bearer token mới khi request có cả Bearer và cookie access cũ; cookie vẫn là fallback. Khi request refresh không có cookie, backend không gửi lệnh xóa cookie để tránh race với login. Đã thêm unit test cho các luồng.
 - Trang “Việc của tôi” đã dựng theo đặc tả bằng mock data: nhóm theo hạn, lọc trạng thái/dự án, chi tiết task, tiếp nhận và báo bận.
+- Đã hoàn thiện nền frontend nội bộ gồm đăng nhập/khôi phục phiên qua API, trang Nhân sự dùng API và “Việc của tôi” dùng mock data; app shell/sidebar dùng chung qua layout để giữ trạng thái khi chuyển trang.
+- Auth cookie/JWT đã xử lý tương thích cookie refresh cũ, chuẩn hóa cookie theo môi trường local và xác thực member/workspace/active; đã thêm test cho controller, service và JWT strategy.
+- Commit `ca7b823` đã push lên `feat/task-api`; xác minh backend 30/30 test, build API, lint frontend và production build frontend đều đạt.
 
 ## Đang làm
-- Frontend: hoàn thiện luồng màn hình Việc của tôi và tiếp tục dựng Trang chủ Leader/Bảng Kanban bằng mock data; auth login, khôi phục phiên và bảo vệ route đã kết nối.
-- Các màn hình nghiệp vụ khác vẫn chưa kết nối API; ưu tiên hoàn thiện UI nội bộ trước.
+- Vai trò workspace đã bổ sung Leader, Content, Edit, Design trong shared enum và form quản lý nhân sự; đang xác nhận các luồng thêm thành viên dự án/backend áp dụng vai trò mới nhất quán.
+- Đã dựng route frontend Dự án, Thông báo và Workload; “Việc của tôi” đã tải task theo API và hành động tiếp nhận/báo bận/nộp duyệt gọi backend thật.
+- Trang Dự án đã thêm thao tác tạo/sửa/lưu trữ/khôi phục và thêm thành viên theo quyền Admin/Leader project; danh sách hỗ trợ tab đang hoạt động/đã lưu trữ.
+- Đã thống nhất kiểm tra nhân sự dự án theo active + workspace, loại Admin/Client thay vì hardcode role Staff/Leader/Content/Edit/Design.
+- Đã xác nhận tạo/list project qua API thật; Mongo có dữ liệu member với workspaceId hỗn hợp string/ObjectId, service đã hỗ trợ cả hai kiểu để không trả lỗi 400 giả.
+- Notifications được tạo khi user được gán vào project hoặc project được chỉnh sửa; actor không tự nhận, thông báo có projectId.
+- Frontend MVP 1a: tiếp tục hoàn thiện UI nội bộ bằng mock data, ưu tiên Trang chủ Leader/Bảng Kanban; `/team` và auth đã kết nối API, “Việc của tôi” hiện vẫn dùng mock data.
+- Các màn hình nghiệp vụ khác chưa kết nối API; ưu tiên hoàn thiện trải nghiệm trước khi nối các endpoint còn thiếu.
 
 ## Tiếp theo
 1. Đặc tả Trang chủ Leader và Bảng Kanban; dựng các màn hình bằng mock data.

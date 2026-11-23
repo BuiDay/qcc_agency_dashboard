@@ -8,8 +8,9 @@ import {
 } from 'class-validator';
 
 export class ListTasksQueryDto {
+  @IsOptional()
   @IsMongoId()
-  projectId!: string;
+  projectId?: string;
 
   @IsOptional()
   @IsMongoId()

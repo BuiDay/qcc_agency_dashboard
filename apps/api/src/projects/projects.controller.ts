@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
@@ -33,8 +34,11 @@ export class ProjectsController {
 
   @Get()
   @RequirePermission(Action.ProjectsRead)
-  list(@CurrentActor() actor: Actor) {
-    return this.projects.list(actor);
+  list(
+    @CurrentActor() actor: Actor,
+    @Query('includeArchived') includeArchived?: string,
+  ) {
+    return this.projects.list(actor, includeArchived === 'true');
   }
 
   @Get(':id')
@@ -61,6 +65,12 @@ export class ProjectsController {
     @Body() dto: AddProjectMembersDto,
   ) {
     return this.projects.addMembers(actor, id, dto);
+  }
+
+  @Get(':id/members')
+  @RequirePermission(Action.ProjectsManageMembers)
+  availableMembers(@CurrentActor() actor: Actor, @Param('id') id: string) {
+    return this.projects.availableMembers(actor, id);
   }
 
   @Post(':id/archive')

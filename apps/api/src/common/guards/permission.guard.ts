@@ -43,6 +43,9 @@ export class PermissionGuard implements CanActivate {
         Action.ProjectsArchive,
         Action.ProjectsRestore,
         Action.ProjectsManageMembers,
+        Action.WorkloadRead,
+        Action.NotificationsRead,
+        Action.NotificationsUpdate,
       ].includes(action)
     ) {
       return true;

@@ -12,7 +12,7 @@ import {
   WorkspaceMember,
 } from '../api/members-api';
 
-type RoleFilter = 'all' | WorkspaceRole.Admin | WorkspaceRole.Staff;
+type RoleFilter = 'all' | WorkspaceRole;
 type StatusFilter = 'all' | 'active' | 'inactive';
 type MemberAction =
   | { kind: 'role'; member: WorkspaceMember }
@@ -21,6 +21,10 @@ type MemberAction =
 
 const roleLabels: Record<WorkspaceRole, string> = {
   [WorkspaceRole.Admin]: 'Admin',
+  [WorkspaceRole.Leader]: 'Leader',
+  [WorkspaceRole.Content]: 'Content',
+  [WorkspaceRole.Edit]: 'Edit',
+  [WorkspaceRole.Design]: 'Design',
   [WorkspaceRole.Staff]: 'Nhân viên',
   [WorkspaceRole.Client]: 'Khách hàng',
 };
@@ -220,6 +224,10 @@ export function MembersPage() {
                 >
                   <option value="all">Tất cả</option>
                   <option value={WorkspaceRole.Admin}>Admin</option>
+                  <option value={WorkspaceRole.Leader}>Leader</option>
+                  <option value={WorkspaceRole.Content}>Content</option>
+                  <option value={WorkspaceRole.Edit}>Edit</option>
+                  <option value={WorkspaceRole.Design}>Design</option>
                   <option value={WorkspaceRole.Staff}>Nhân viên</option>
                 </select>
               </label>
@@ -336,6 +344,10 @@ export function MembersPage() {
               <label>Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></label>
               <label>Vai trò
                 <select value={newRole} onChange={(event) => setNewRole(event.target.value as WorkspaceRole)}>
+                  <option value={WorkspaceRole.Leader}>Leader</option>
+                  <option value={WorkspaceRole.Content}>Content</option>
+                  <option value={WorkspaceRole.Edit}>Edit</option>
+                  <option value={WorkspaceRole.Design}>Design</option>
                   <option value={WorkspaceRole.Staff}>Nhân viên</option>
                   <option value={WorkspaceRole.Admin}>Admin</option>
                 </select>
@@ -361,6 +373,10 @@ export function MembersPage() {
             {action.kind === 'role' ? (
               <label className="members-role-field">Vai trò mới
                 <select value={newRole} onChange={(event) => setNewRole(event.target.value as WorkspaceRole)}>
+                  <option value={WorkspaceRole.Leader}>Leader</option>
+                  <option value={WorkspaceRole.Content}>Content</option>
+                  <option value={WorkspaceRole.Edit}>Edit</option>
+                  <option value={WorkspaceRole.Design}>Design</option>
                   <option value={WorkspaceRole.Staff}>Nhân viên</option>
                   <option value={WorkspaceRole.Admin}>Admin</option>
                 </select>

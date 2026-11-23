@@ -13,8 +13,8 @@ import {
   TaskReviewResult,
   TaskStatusType,
   WorkspaceRole,
+  isWorkspaceStaffRole,
 } from '@qcc/shared';
-import { generateKeyBetween } from 'fractional-indexing';
 import {
   FilterQuery,
   Model,
@@ -38,6 +38,7 @@ import {
   TaskReview,
 } from './schemas/task.schema';
 import { TaskWorkflowService } from './task-workflow.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class TasksService {
@@ -48,6 +49,7 @@ export class TasksService {
     private readonly policy: PolicyService,
     private readonly workflow: TaskWorkflowService,
     private readonly projectsService: ProjectsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async create(actor: Actor, dto: CreateTaskDto) {
@@ -95,12 +97,18 @@ export class TasksService {
   }
 
   async list(actor: Actor, query: ListTasksQueryDto) {
-    const project = await this.projectsService.findActive(actor, query.projectId);
-    this.policy.assertCan(
-      actor,
-      Action.TasksRead,
-      this.projectsService.resource(project),
-    );
+    if (query.projectId) {
+      const project = await this.projectsService.findActive(actor, query.projectId);
+      this.policy.assertCan(
+        actor,
+        Action.TasksRead,
+        this.projectsService.resource(project),
+      );
+    } else {
+      this.policy.assertCan(actor, Action.TasksRead, {
+        workspaceId: actor.workspaceId,
+      });
+    }
     if (
       query.dueFrom &&
       query.dueTo &&
@@ -111,9 +119,9 @@ export class TasksService {
 
     const filter: FilterQuery<Task> = {
       workspaceId: new Types.ObjectId(actor.workspaceId),
-      projectId: new Types.ObjectId(query.projectId),
       archived: false,
     };
+    if (query.projectId) filter.projectId = new Types.ObjectId(query.projectId);
     if (query.ownerId) filter.ownerId = new Types.ObjectId(query.ownerId);
     if (query.statusType) filter.statusType = query.statusType;
     if (query.dueFrom || query.dueTo) {
@@ -123,6 +131,99 @@ export class TasksService {
       };
     }
     return this.tasks.find(filter).sort({ position: 1, _id: 1 }).lean().exec();
+  }
+
+  async workload(actor: Actor) {
+    if (
+      actor.role !== WorkspaceRole.Admin &&
+      !isWorkspaceStaffRole(actor.role)
+    ) {
+      throw new ForbiddenException(ErrorCode.Forbidden);
+    }
+
+    const projects = await this.projectsService.list(actor);
+    const visibleProjectIds =
+      actor.role === WorkspaceRole.Admin
+        ? projects.map((project) => project._id)
+        : projects
+            .filter((project) =>
+              project.leaderIds.some(
+                (leaderId) => leaderId.toString() === actor.userId,
+              ),
+            )
+            .map((project) => project._id);
+
+    if (!visibleProjectIds.length) return [];
+
+    const tasks = await this.tasks
+      .find({
+        workspaceId: new Types.ObjectId(actor.workspaceId),
+        projectId: { $in: visibleProjectIds },
+        archived: false,
+      })
+      .populate('ownerId', 'name email')
+      .lean()
+      .exec();
+
+    const now = new Date();
+    const todayStart = new Date(now);
+    todayStart.setHours(0, 0, 0, 0);
+    const todayEnd = new Date(now);
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const byUser = new Map<string, {
+      userId: string;
+      name: string;
+      email: string;
+      total: number;
+      pending: number;
+      overdue: number;
+      dueToday: number;
+      inProgress: number;
+      done: number;
+    }>();
+
+    for (const task of tasks) {
+      const owner = task.ownerId as unknown;
+      const ownerData =
+        typeof owner === 'object' &&
+        owner !== null &&
+        '_id' in owner
+          ? owner as { _id: Types.ObjectId; name: string; email: string }
+          : null;
+      const userId = ownerData
+        ? ownerData._id.toString()
+        : (owner as Types.ObjectId).toString();
+      if (!byUser.has(userId)) {
+        byUser.set(userId, {
+          userId,
+          name: ownerData?.name ?? 'Không rõ',
+          email: ownerData?.email ?? '',
+          total: 0,
+          pending: 0,
+          overdue: 0,
+          dueToday: 0,
+          inProgress: 0,
+          done: 0,
+        });
+      }
+      const workload = byUser.get(userId)!;
+      workload.total += 1;
+      if (task.acceptance.status === AcceptanceStatus.Pending) workload.pending += 1;
+      if (task.statusType === TaskStatusType.Done) {
+        workload.done += 1;
+      } else {
+        workload.inProgress += 1;
+        if (task.dueDate) {
+          const dueDate = new Date(task.dueDate);
+          if (dueDate < todayStart) workload.overdue += 1;
+          if (dueDate >= todayStart && dueDate <= todayEnd) workload.dueToday += 1;
+        }
+      }
+    }
+    return [...byUser.values()].sort(
+      (a, b) => b.overdue - a.overdue || b.inProgress - a.inProgress,
+    );
   }
 
   async get(actor: Actor, taskId: string) {
@@ -276,7 +377,7 @@ export class TasksService {
       (leaderId) => leaderId.toString() === actor.userId,
     );
     if (
-      actor.role === WorkspaceRole.Staff &&
+      isWorkspaceStaffRole(actor.role) &&
       !isProjectLeader &&
       [TaskStatusType.ClientReview, TaskStatusType.Scheduled, TaskStatusType.Done]
         .includes(dto.statusType)
@@ -399,10 +500,15 @@ export class TasksService {
   private async assertWorkspaceUsers(actor: Actor, userIds: string[]) {
     const uniqueIds = [...new Set(userIds)];
     const count = await this.members.countDocuments({
-      workspaceId: actor.workspaceId,
+      workspaceId: {
+        $in: [
+          new Types.ObjectId(actor.workspaceId),
+          actor.workspaceId,
+        ],
+      },
       userId: { $in: uniqueIds.map((id) => new Types.ObjectId(id)) },
       active: true,
-      role: WorkspaceRole.Staff,
+      role: { $nin: [WorkspaceRole.Admin, WorkspaceRole.Client] },
     });
     if (count !== uniqueIds.length) {
       throw new BadRequestException(ErrorCode.ValidationFailed);
@@ -425,6 +531,7 @@ export class TasksService {
       .select('position')
       .lean()
       .exec();
+    const { generateKeyBetween } = await import('fractional-indexing');
     return generateKeyBetween(last?.position ?? null, null);
   }
 
@@ -491,6 +598,7 @@ export class TasksService {
           .lean()
           .exec()) ?? undefined;
     }
+    const { generateKeyBetween } = await import('fractional-indexing');
     return generateKeyBetween(
       after?.position ?? null,
       before?.position ?? null,
@@ -503,7 +611,7 @@ export class TasksService {
     type: string,
     data: Record<string, unknown>,
   ) {
-    await this.activities.create({
+    const activity = await this.activities.create({
       workspaceId: task.workspaceId,
       ...(task.clientId ? { clientId: task.clientId } : {}),
       projectId: task.projectId,
@@ -512,5 +620,24 @@ export class TasksService {
       type,
       data,
     });
+    const notificationCopy: Record<string, [string, string]> = {
+      'task.accepted': ['Task đã được tiếp nhận', 'Nhân viên đã tiếp nhận task.'],
+      'task.declined': ['Task được báo bận', 'Nhân viên không thể tiếp nhận task.'],
+      'task.submitted': ['Task đã nộp duyệt', 'Task đang chờ duyệt nội bộ.'],
+      'task.reviewed': ['Kết quả duyệt task', 'Task đã có kết quả duyệt nội bộ.'],
+      'task.client_reviewed': ['Kết quả duyệt khách', 'Task đã có kết quả duyệt khách.'],
+      'task.moved': ['Task đã chuyển trạng thái', 'Trạng thái task vừa thay đổi.'],
+    };
+    const copy = notificationCopy[type];
+    if (copy) {
+      await this.notifications.createForUsers(
+        actor,
+        [task.ownerId],
+        { taskId: task._id },
+        type,
+        copy[0],
+        copy[1],
+      );
+    }
   }
 }

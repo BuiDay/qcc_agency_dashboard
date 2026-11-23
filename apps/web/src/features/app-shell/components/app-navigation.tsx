@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { WorkspaceRole } from '@qcc/shared';
 import { useAuth } from '@/features/auth/auth-provider';
 
-type AppPage = 'tasks' | 'team';
+type AppPage = 'tasks' | 'projects' | 'notifications' | 'workload' | 'team';
 
 interface AppNavigationProps {
   activePage: AppPage;
@@ -86,31 +86,28 @@ export function AppNavigation({
               <span className="nav-count">{taskCount}</span>
             ) : null}
           </Link>
-          <button
-            className="mytasks-nav-item"
-            type="button"
-            onClick={() => onNotice('Khu vực Dự án sẽ sớm được hoàn thiện.')}
+          <Link
+            className={`mytasks-nav-item ${activePage === 'projects' ? 'active' : ''}`}
+            href="/projects"
           >
             <NavIcon name="board" />
             <span>Dự án</span>
-          </button>
-          <button
-            className="mytasks-nav-item"
-            type="button"
-            onClick={() => onNotice('Thông báo sẽ sớm được bổ sung.')}
+          </Link>
+          <Link
+            className={`mytasks-nav-item ${activePage === 'notifications' ? 'active' : ''}`}
+            href="/notifications"
           >
             <NavIcon name="bell" />
             <span>Thông báo</span>
             <span className="nav-unread" aria-label="Có thông báo mới" />
-          </button>
-          <button
-            className="mytasks-nav-item"
-            type="button"
-            onClick={() => onNotice('Workload sẽ sớm được bổ sung.')}
+          </Link>
+          <Link
+            className={`mytasks-nav-item ${activePage === 'workload' ? 'active' : ''}`}
+            href="/workload"
           >
             <NavIcon name="users" />
             <span>Workload</span>
-          </button>
+          </Link>
           {isAdmin ? (
             <Link
               className={`mytasks-nav-item ${activePage === 'team' ? 'active' : ''}`}
@@ -159,22 +156,20 @@ export function AppNavigation({
           <NavIcon name="home" size={19} />
           <span>Việc của tôi</span>
         </Link>
-        <button
-          type="button"
-          className="mobile-nav-item"
-          onClick={() => onNotice('Khu vực Dự án sẽ sớm được hoàn thiện.')}
+        <Link
+          className={`mobile-nav-item ${activePage === 'projects' ? 'active' : ''}`}
+          href="/projects"
         >
           <NavIcon name="board" size={19} />
           <span>Dự án</span>
-        </button>
-        <button
-          type="button"
-          className="mobile-nav-item"
-          onClick={() => onNotice('Thông báo sẽ sớm được bổ sung.')}
+        </Link>
+        <Link
+          className={`mobile-nav-item ${activePage === 'notifications' ? 'active' : ''}`}
+          href="/notifications"
         >
           <NavIcon name="bell" size={19} />
           <span>Thông báo</span>
-        </button>
+        </Link>
         {isAdmin ? (
           <Link
             className={`mobile-nav-item ${activePage === 'team' ? 'active' : ''}`}
