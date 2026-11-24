@@ -4,6 +4,7 @@ export interface ApiNotification {
   title: string;
   body: string;
   taskId?: string;
+  projectId?: string;
   readAt?: string;
   createdAt: string;
 }

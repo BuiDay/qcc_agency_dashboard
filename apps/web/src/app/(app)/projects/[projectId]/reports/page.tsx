@@ -1,5 +1,5 @@
-import { ProjectCycleReportsPage } from '@/features/projects/components/project-cycle-reports-page';
+import { CycleReportsPage } from '@/features/projects/components/reports/cycle-reports-page';
 
 export default function ProjectCycleReportsRoute() {
-  return <ProjectCycleReportsPage />;
+  return <CycleReportsPage />;
 }

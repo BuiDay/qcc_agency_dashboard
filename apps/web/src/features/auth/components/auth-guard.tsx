@@ -2,6 +2,8 @@
 
 import { ReactNode, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { Loader2, WifiOff } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth-provider';
 
 export function AuthGuard({ children }: { children: ReactNode }) {
@@ -18,37 +20,26 @@ export function AuthGuard({ children }: { children: ReactNode }) {
 
   if (status === 'error') {
     return (
-      <main className="auth-state-page">
-        <section className="auth-state-card" role="alert">
-          <div className="auth-state-mark" aria-hidden="true">
-            !
-          </div>
-          <h1>Chưa thể kiểm tra phiên đăng nhập</h1>
-          <p>
-            Có thể API đang tạm thời không kết nối được. Hãy thử lại; nếu phiên
-            hết hạn, bạn sẽ được chuyển về trang đăng nhập.
+      <main className="grid min-h-svh place-items-center bg-sidebar p-6">
+        <section role="alert" className="w-full max-w-sm space-y-3 rounded-xl border bg-card p-6 text-center shadow-xs">
+          <span className="mx-auto grid size-10 place-items-center rounded-full bg-danger/10 text-danger">
+            <WifiOff className="size-5" />
+          </span>
+          <h1 className="font-semibold">Chưa kiểm tra được phiên đăng nhập</h1>
+          <p className="text-sm text-muted-foreground">
+            Máy chủ có thể đang tạm thời không kết nối được. Thử lại; nếu phiên đã hết hạn, bạn sẽ được chuyển tới trang đăng nhập.
           </p>
-          <button
-            className="submit-button auth-retry-button"
-            type="button"
-            onClick={retrySessionRestore}
-          >
-            Thử lại
-          </button>
+          <Button className="w-full" onClick={retrySessionRestore}>Thử lại</Button>
         </section>
       </main>
     );
   }
 
   return (
-    <main className="auth-state-page" aria-live="polite">
-      <div className="auth-loading" role="status">
-        <span className="spinner auth-loading-spinner" aria-hidden="true" />
-        <span>
-          {status === 'unauthenticated'
-            ? 'Đang chuyển tới đăng nhập...'
-            : 'Đang kiểm tra phiên đăng nhập...'}
-        </span>
+    <main aria-live="polite" className="grid min-h-svh place-items-center bg-sidebar">
+      <div role="status" className="flex items-center gap-2.5 text-sm text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" />
+        {status === 'unauthenticated' ? 'Đang chuyển tới đăng nhập…' : 'Đang tải…'}
       </div>
     </main>
   );

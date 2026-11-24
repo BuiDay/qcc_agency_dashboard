@@ -1,11 +1,11 @@
 'use client';
 
 import { AcceptanceStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType } from '@qcc/shared';
-import { ArrowRightLeft, CalendarClock, MoreHorizontal, Radio } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, Check, MoreHorizontal, Radio } from 'lucide-react';
 import type { DragEvent } from 'react';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
 import { isOverdue, StatusDot, TaskChip } from '@/features/tasks/components/task-status';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -17,10 +17,6 @@ import {
 import { daysSince, formatDateTime, formatShortDate } from '@/lib/dates';
 import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-
-export function initials(name: string) {
-  return name.trim().split(/\s+/).at(-1)?.slice(0, 1).toLocaleUpperCase('vi') || '?';
-}
 
 interface TaskCardProps {
   task: ApiTask;
@@ -54,7 +50,7 @@ export function TaskCard(props: TaskCardProps) {
       onDragOver={(event) => event.preventDefault()}
       onDrop={props.onDropOnCard}
       className={cn(
-        'group relative rounded-lg border bg-card p-3 shadow-xs transition hover:border-foreground/20',
+        'group relative rounded-lg border bg-card p-3 shadow-xs transition hover:border-foreground/20 hover:shadow-sm',
         props.canMove && 'cursor-grab active:cursor-grabbing',
         props.dragging && 'opacity-40',
       )}
@@ -113,11 +109,7 @@ export function TaskCard(props: TaskCardProps) {
       </div>
 
       <div className="mt-2.5 flex items-center gap-2 text-xs text-muted-foreground">
-        <Avatar className="size-5">
-          <AvatarFallback className="bg-accent text-[10px] font-medium text-accent-foreground">
-            {initials(props.ownerName)}
-          </AvatarFallback>
-        </Avatar>
+        <UserAvatar name={props.ownerName} size="xs" />
         <span className="min-w-0 flex-1 truncate">{props.ownerName}</span>
         {isPublication && task.airAt ? (
           <span className="inline-flex items-center gap-1" title={`Air ${formatDateTime(task.airAt)}`}>
@@ -134,10 +126,12 @@ export function TaskCard(props: TaskCardProps) {
       {props.canAccept ? (
         <Button
           size="sm"
-          className="relative z-10 mt-3 h-7 w-full"
+          variant="secondary"
+          className="relative z-10 mt-3 h-7 w-full bg-accent text-accent-foreground hover:bg-accent/70"
           disabled={props.busy}
           onClick={props.onAccept}
         >
+          <Check />
           {props.busy ? 'Đang tiếp nhận…' : 'Tiếp nhận'}
         </Button>
       ) : null}

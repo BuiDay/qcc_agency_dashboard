@@ -24,7 +24,7 @@ interface TaskBoardProps {
 export function TaskBoard({ detail, tasks, onOpenTask, onAccept }: TaskBoardProps) {
   const [draggedId, setDraggedId] = useState('');
   const [overStatus, setOverStatus] = useState<TaskStatusType | null>(null);
-  const { canManageTasks, canMutateTasks, isAdmin, currentUserId } = detail;
+  const { canManageTasks, canMutateTasks, currentUserId } = detail;
 
   function endDrag() {
     setDraggedId('');
@@ -77,7 +77,7 @@ export function TaskBoard({ detail, tasks, onOpenTask, onAccept }: TaskBoardProp
             onDragLeave={() => setOverStatus(null)}
             onDrop={(event) => dropOnColumn(event, status)}
             className={cn(
-              'flex w-[85vw] shrink-0 snap-center flex-col rounded-lg bg-muted/70 sm:w-72',
+              'flex w-[85vw] shrink-0 snap-center flex-col rounded-xl bg-muted/80 sm:w-72',
               overStatus === status && draggedId && (locked ? 'ring-2 ring-danger/40' : 'ring-2 ring-primary/40'),
             )}
           >
@@ -98,7 +98,7 @@ export function TaskBoard({ detail, tasks, onOpenTask, onAccept }: TaskBoardProp
                   canMutateTasks &&
                   task.acceptance.status === AcceptanceStatus.Pending &&
                   task.statusType !== TaskStatusType.Done &&
-                  (isAdmin || task.ownerId === currentUserId);
+                  task.ownerId === currentUserId; // chỉ người được giao mới tiếp nhận
                 return (
                   <TaskCard
                     key={task._id}

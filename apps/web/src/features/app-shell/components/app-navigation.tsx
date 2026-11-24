@@ -18,7 +18,7 @@ import {
 import { useAuth } from '@/features/auth/auth-provider';
 import { WORKSPACE_ROLE_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { UserAvatar } from '@/components/app/user-avatar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,10 +59,6 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function initials(name?: string) {
-  return (name ?? '?').trim().split(/\s+/).slice(-1)[0]?.slice(0, 1).toUpperCase() ?? '?';
-}
-
 /** Số nhỏ cạnh mục menu */
 function CountBadge({ value, tone = 'muted' }: { value?: number; tone?: 'muted' | 'primary' }) {
   if (!value) return null;
@@ -93,7 +89,7 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
       {/* Sidebar máy tính */}
       <aside
         aria-label="Điều hướng chính"
-        className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex"
+        className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col bg-sidebar md:flex"
       >
         <Link href="/my-tasks" className="flex h-14 items-center gap-2.5 px-4" aria-label="QCC Agency – Việc của tôi">
           <span className="grid size-7 place-items-center rounded-md bg-primary text-[13px] font-semibold text-primary-foreground">
@@ -124,18 +120,14 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
           })}
         </nav>
 
-        <div className="border-t border-sidebar-border p-2">
+        <div className="p-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
                 className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent"
               >
-                <Avatar className="size-7">
-                  <AvatarFallback className="bg-accent text-xs font-medium text-accent-foreground">
-                    {initials(user?.name)}
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar name={user?.name ?? '?'} size="md" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium">{user?.name ?? 'Bạn'}</span>
                   <span className="block truncate text-xs text-muted-foreground">

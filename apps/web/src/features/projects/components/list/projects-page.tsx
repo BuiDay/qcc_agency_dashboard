@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { EmptyState } from '@/components/app/empty-state';
+import { PageBody, PageTitle, PageTopbar } from '@/components/app/page-header';
 import { AddMembersDialog, ProjectFormDialog } from './project-dialogs';
 import { ProjectTable } from './project-table';
 import { useProjects } from './use-projects';
@@ -29,18 +31,16 @@ export function ProjectsPage() {
   const close = () => setDialog(null);
 
   return (
-    <main className="flex w-full min-w-0 flex-col gap-4 px-4 py-5 md:px-8 md:py-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">Dự án</h1>
-          <p className="text-sm text-muted-foreground">
-            {isAdmin ? 'Toàn bộ dự án của agency.' : 'Dự án bạn phụ trách hoặc có task được giao.'}
-          </p>
-        </div>
-        {isAdmin ? (
-          <Button onClick={() => setDialog({ kind: 'create' })}><Plus />Tạo dự án</Button>
-        ) : null}
-      </header>
+    <>
+    <PageTopbar
+      crumbs={[{ label: 'Dự án' }]}
+      actions={isAdmin ? <Button size="sm" onClick={() => setDialog({ kind: 'create' })}><Plus />Tạo dự án</Button> : null}
+    />
+    <PageBody>
+      <PageTitle
+        title="Dự án"
+        description={isAdmin ? 'Toàn bộ dự án của agency.' : 'Dự án bạn phụ trách hoặc có task được giao.'}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
@@ -60,20 +60,21 @@ export function ProjectsPage() {
           {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-14 w-full" />)}
         </div>
       ) : error ? (
-        <Empty title="Không thể tải dự án" description={error} action={<Button variant="outline" onClick={() => void state.load()}>Thử lại</Button>} />
+        <EmptyState icon={FolderKanban} title="Không thể tải dự án" description={error} action={<Button variant="outline" onClick={() => void state.load()}>Thử lại</Button>} />
       ) : shown.length === 0 ? (
         keyword ? (
-          <Empty title="Không tìm thấy dự án phù hợp" description="Thử từ khoá khác." action={<Button variant="outline" onClick={() => setSearch('')}>Xoá tìm kiếm</Button>} />
+          <EmptyState icon={FolderKanban} title="Không tìm thấy dự án phù hợp" description="Thử từ khoá khác." action={<Button variant="outline" onClick={() => setSearch('')}>Xoá tìm kiếm</Button>} />
         ) : tab === 'archived' ? (
-          <Empty title="Chưa có dự án lưu trữ" description="Dự án đã lưu trữ sẽ hiện ở đây." />
+          <EmptyState icon={FolderKanban} title="Chưa có dự án lưu trữ" description="Dự án đã lưu trữ sẽ hiện ở đây." />
         ) : isAdmin ? (
-          <Empty
+          <EmptyState
+            icon={FolderKanban}
             title="Chưa có dự án nào"
             description="Tạo dự án đầu tiên, gán Leader để bắt đầu phân công công việc."
             action={<Button onClick={() => setDialog({ kind: 'create' })}><Plus />Tạo dự án</Button>}
           />
         ) : (
-          <Empty title="Chưa có dự án nào" description="Dự án sẽ hiện ở đây khi bạn được giao làm Leader hoặc được giao task." />
+          <EmptyState icon={FolderKanban} title="Chưa có dự án nào" description="Dự án sẽ hiện ở đây khi bạn được giao làm Leader hoặc được giao task." />
         )
       ) : (
         <ProjectTable
@@ -109,7 +110,8 @@ export function ProjectsPage() {
           onSubmit={(ids) => state.addMembers(dialog.project._id, ids)}
         />
       ) : null}
-    </main>
+    </PageBody>
+    </>
   );
 }
 
@@ -117,13 +119,3 @@ function Count({ value }: { value: number }) {
   return <span className="text-xs text-muted-foreground tabular-nums">{value}</span>;
 }
 
-function Empty({ title, description, action }: { title: string; description: string; action?: React.ReactNode }) {
-  return (
-    <section className="grid place-items-center gap-2 rounded-lg border border-dashed px-4 py-16 text-center">
-      <FolderKanban className="size-8 text-muted-foreground/60" />
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
-      {action ? <div className="mt-2">{action}</div> : null}
-    </section>
-  );
-}

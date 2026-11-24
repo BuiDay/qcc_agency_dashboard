@@ -2,6 +2,10 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { AuthApiError, login } from '../api/auth-api';
 import { useAuth } from '../auth-provider';
 
@@ -12,41 +16,6 @@ type FieldErrors = {
 
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-}
-
-function EyeIcon({ visible }: { visible: boolean }) {
-  return visible ? (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M3 3l18 18M10.6 10.7a2 2 0 002.7 2.7M9.9 5.2A10.7 10.7 0 0112 5c5.2 0 8.8 4.8 9.5 6-.3.6-1.6 2.4-3.6 3.8M6.2 6.3C4.1 7.7 2.8 9.7 2.5 11c.7 1.2 4.3 6 9.5 6 1 0 1.9-.2 2.7-.5"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.7"
-      />
-    </svg>
-  ) : (
-    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-      <path
-        d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"
-        stroke="currentColor"
-        strokeLinejoin="round"
-        strokeWidth="1.7"
-      />
-      <circle cx="12" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-    </svg>
-  );
-}
-
-function BrandMark({ mobile = false }: { mobile?: boolean }) {
-  return (
-    <div className={mobile ? 'wordmark mobile-wordmark' : 'wordmark'}>
-      <span className="wordmark-mark" aria-hidden="true">
-        Q
-      </span>
-      <span>QCC AGENCY</span>
-    </div>
-  );
 }
 
 export function LoginForm() {
@@ -113,153 +82,116 @@ export function LoginForm() {
   }
 
   return (
-    <main className="login-shell">
-      <div className="login-card">
-        <section className="brand-panel" aria-label="Giới thiệu QCC Agency">
-          <div className="brand-top">
-            <BrandMark />
+    <main className="grid min-h-svh bg-background lg:grid-cols-[1fr_minmax(0,32rem)]">
+      {/* Giới thiệu (máy tính) */}
+      <section aria-label="Giới thiệu" className="relative hidden flex-col justify-between overflow-hidden bg-primary p-12 text-primary-foreground lg:flex">
+        <div className="pointer-events-none absolute -top-32 -right-32 size-96 rounded-full bg-white/10 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-40 -left-20 size-96 rounded-full bg-highlight/20 blur-3xl" />
+        <Brand light />
+        <div className="relative max-w-md space-y-5">
+          <h2 className="text-3xl leading-tight font-semibold tracking-tight">
+            Mọi việc của agency, <br />một bảng duy nhất.
+          </h2>
+          <ul className="space-y-3 text-sm text-primary-foreground/85">
+            {[
+              'Giao việc, tiếp nhận và nộp duyệt rõ ràng – không còn hỏi qua Zalo.',
+              'Theo dõi task chờ khách duyệt bao nhiêu ngày, ai đang quá tải.',
+              'Nghiệm thu theo đợt, báo cáo lưu lại tự động.',
+            ].map((item) => (
+              <li key={item} className="flex gap-2.5">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-highlight" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative text-xs text-primary-foreground/60">QCC Agency · Workspace nội bộ</p>
+      </section>
+
+      {/* Form đăng nhập */}
+      <section aria-labelledby="login-title" className="flex flex-col justify-center px-6 py-12 sm:px-12">
+        <div className="mx-auto w-full max-w-sm space-y-8">
+          <div className="lg:hidden"><Brand /></div>
+          <div className="space-y-1.5">
+            <h1 id="login-title" className="text-2xl font-semibold tracking-tight">Đăng nhập</h1>
+            <p className="text-sm text-muted-foreground">Chào mừng trở lại. Dùng tài khoản do Admin cấp.</p>
           </div>
 
-          <div className="brand-copy">
-            <div className="brand-eyebrow">Không gian làm việc của bạn</div>
-            <h1>
-              Làm việc
-              <br />
-              rõ ràng.
-              <br />
-              <span>Đúng hạn.</span>
-            </h1>
-            <p>
-              Mọi dự án, mọi đầu việc — cùng một nơi để cả đội phối hợp dễ
-              dàng hơn.
-            </p>
-          </div>
-
-          <div className="brand-bottom">
-            <span className="brand-bottom-dot" aria-hidden="true" />
-            <span>QCC Agency · Workspace nội bộ</span>
-          </div>
-        </section>
-
-        <section className="form-panel" aria-labelledby="login-title">
-          <div className="login-form-wrap">
-            <BrandMark mobile />
-            <p className="form-kicker">Chào mừng trở lại</p>
-            <h2 className="form-heading" id="login-title">
-              Chào bạn
-            </h2>
-            <p className="form-description">
-              Đăng nhập để xem công việc của bạn.
-            </p>
-
-            {submitError && (
-              <div className="login-alert login-alert-error" role="alert">
-                <span aria-hidden="true">!</span>
-                <span>{submitError}</span>
-              </div>
-            )}
-
-            <form noValidate onSubmit={handleSubmit}>
-              <div className="login-fields">
-                <div className="field">
-                  <label className="field-label" htmlFor="email">
-                    Email
-                  </label>
-                  <input
-                    autoComplete="username"
-                    autoFocus
-                    className="field-input"
-                    id="email"
-                    name="email"
-                    type="email"
-                    inputMode="email"
-                    placeholder="ten@congty.com"
-                    value={email}
-                    aria-invalid={Boolean(errors.email)}
-                    aria-describedby={errors.email ? 'email-error' : undefined}
-                    onChange={(event) => {
-                      setEmail(event.target.value);
-                      clearFieldError('email');
-                    }}
-                  />
-                  {errors.email && (
-                    <p className="field-error" id="email-error">
-                      {errors.email}
-                    </p>
-                  )}
-                </div>
-
-                <div className="field">
-                  <label className="field-label" htmlFor="password">
-                    Mật khẩu
-                  </label>
-                  <div className="field-control">
-                    <input
-                      autoComplete="current-password"
-                      className="field-input field-input-password"
-                      id="password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      placeholder="Nhập mật khẩu"
-                      value={password}
-                      aria-invalid={Boolean(errors.password)}
-                      aria-describedby={
-                        errors.password ? 'password-error' : undefined
-                      }
-                      onChange={(event) => {
-                        setPassword(event.target.value);
-                        clearFieldError('password');
-                      }}
-                    />
-                    <button
-                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                      aria-pressed={showPassword}
-                      className="password-toggle"
-                      type="button"
-                      onClick={() => setShowPassword((visible) => !visible)}
-                    >
-                      <EyeIcon visible={showPassword} />
-                    </button>
-                  </div>
-                  {errors.password && (
-                    <p className="field-error" id="password-error">
-                      {errors.password}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <button
-                className="submit-button"
-                disabled={isSubmitting}
-                type="submit"
-              >
-                {isSubmitting ? (
-                  <>
-                    <span className="spinner" aria-hidden="true" />
-                    <span>Đang đăng nhập...</span>
-                  </>
-                ) : (
-                  'Đăng nhập'
-                )}
-              </button>
-            </form>
-
-            <div className="demo-note" role="note">
-              <span className="demo-note-mark" aria-hidden="true">
-                i
-              </span>
-              <span>
-                Đăng nhập bằng tài khoản do quản trị viên workspace cấp.
-              </span>
+          {submitError ? (
+            <div role="alert" className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2.5 text-sm text-danger">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              {submitError}
             </div>
+          ) : null}
 
-            <footer className="login-footer">
-              © 2026 QCC Agency · Dành cho đội ngũ nội bộ
-            </footer>
-          </div>
-        </section>
-      </div>
+          <form noValidate onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                placeholder="ten@congty.com"
+                className="h-10"
+                value={email}
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? 'email-error' : undefined}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  clearFieldError('email');
+                }}
+              />
+              {errors.email ? <p id="email-error" className="text-xs text-danger">{errors.email}</p> : null}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Mật khẩu</Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  autoComplete="current-password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Nhập mật khẩu"
+                  className="h-10 pr-10"
+                  value={password}
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? 'password-error' : undefined}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    clearFieldError('password');
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-1/2 right-1 size-8 -translate-y-1/2 text-muted-foreground"
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? <EyeOff /> : <Eye />}
+                </Button>
+              </div>
+              {errors.password ? <p id="password-error" className="text-xs text-danger">{errors.password}</p> : null}
+            </div>
+            <Button type="submit" className="h-10 w-full" disabled={isSubmitting}>
+              {isSubmitting ? <><Loader2 className="animate-spin" />Đang đăng nhập…</> : 'Đăng nhập'}
+            </Button>
+          </form>
+          <p className="text-center text-xs text-muted-foreground">Quên mật khẩu? Liên hệ Admin của agency để đặt lại.</p>
+        </div>
+      </section>
     </main>
+  );
+}
+
+function Brand({ light }: { light?: boolean }) {
+  return (
+    <div className="relative flex items-center gap-2.5">
+      <span className={light ? 'grid size-8 place-items-center rounded-lg bg-white text-sm font-bold text-primary' : 'grid size-8 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground'}>
+        Q
+      </span>
+      <span className="font-semibold tracking-tight">QCC Agency</span>
+    </div>
   );
 }

@@ -1,39 +1,36 @@
-import Link from 'next/link';
-import { ChevronLeft, Plus } from 'lucide-react';
-import type { ApiProject } from '@/features/projects/api/projects-api';
-import { Button } from '@/components/ui/button';
+import type { ApiProject, ApiProjectTeamMember } from '@/features/projects/api/projects-api';
+import { AvatarStack } from '@/components/app/user-avatar';
 
 interface ProjectHeaderProps {
   project: ApiProject;
-  leaderCount: number;
-  memberCount: number;
-  /** Hiện nút "Tạo task" (Admin/Leader, đợt đang thực hiện) */
-  onCreateTask?: () => void;
+  team: ApiProjectTeamMember[];
 }
 
-export function ProjectHeader({ project, leaderCount, memberCount, onCreateTask }: ProjectHeaderProps) {
+/** Tên dự án, dịch vụ, Leader và đội ngũ */
+export function ProjectHeader({ project, team }: ProjectHeaderProps) {
+  const leaders = team.filter((person) => project.leaderIds.includes(person.userId));
+  const others = team.filter((person) => !project.leaderIds.includes(person.userId));
   return (
-    <header className="flex flex-wrap items-start justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <Link
-          href="/projects"
-          className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft className="size-3.5" />
-          Dự án
-        </Link>
-        <h1 className="truncate text-xl font-semibold tracking-tight">{project.name}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {[project.serviceType, `${leaderCount} Leader`, `${memberCount} thành viên`].filter(Boolean).join(' · ')}
-          {project.archived ? ' · Đã lưu trữ' : ''}
-        </p>
+        <div className="flex items-center gap-2">
+          {project.serviceType ? (
+            <span className="rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">{project.serviceType}</span>
+          ) : null}
+          {project.archived ? <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">Đã lưu trữ</span> : null}
+        </div>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight">{project.name}</h1>
       </div>
-      {onCreateTask ? (
-        <Button onClick={onCreateTask}>
-          <Plus />
-          Tạo task
-        </Button>
-      ) : null}
-    </header>
+      <div className="flex items-center gap-6 text-xs text-muted-foreground">
+        <div className="space-y-1.5">
+          <p>Leader</p>
+          <AvatarStack names={leaders.map((person) => person.name)} />
+        </div>
+        <div className="space-y-1.5">
+          <p>Đội ngũ · {others.length}</p>
+          <AvatarStack names={others.map((person) => person.name)} max={5} />
+        </div>
+      </div>
+    </div>
   );
 }

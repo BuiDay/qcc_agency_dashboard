@@ -70,7 +70,7 @@ export function CyclePanel({ detail, projectId, onSelectCycle }: CyclePanelProps
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
         {cycles.length ? (
           <Select value={selectedCycle?._id ?? ''} onValueChange={onSelectCycle}>
-            <SelectTrigger className="h-9 w-full sm:w-72" aria-label="Chọn đợt">
+            <SelectTrigger className="h-9 w-full sm:w-auto sm:min-w-72" aria-label="Chọn đợt">
               <SelectValue placeholder="Chọn đợt" />
             </SelectTrigger>
             <SelectContent>

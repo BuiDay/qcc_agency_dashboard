@@ -64,7 +64,7 @@
 - Commit `ca7b823` đã push lên `feat/task-api`; xác minh backend 30/30 test, build API, lint frontend và production build frontend đều đạt.
 
 ## Đang làm
-- Thiết kế lại UI (Tailwind + shadcn/ui, phong cách Linear): ✅ khung app (sidebar, mobile nav, toast); ✅ Dự án (bảng danh sách, dialog tạo/sửa/thêm thành viên) và Chi tiết dự án (Kanban 6 cột, thẻ có nhãn Quá hạn/Chờ tiếp nhận/Vòng N/Chờ khách X ngày, menu "Chuyển sang", Lịch, panel task dạng Sheet, dialog đợt/gia hạn/nghiệm thu) – tách thành component nhỏ. Còn lại: Việc của tôi, Nhân sự, Workload, Thông báo, Báo cáo nghiệm thu, Đăng nhập.
+- ✅ Thiết kế lại toàn bộ UI (Tailwind + shadcn/ui, phong cách Linear): khung app nội dung nổi trên nền, thanh tiêu đề/breadcrumb, avatar màu; Việc của tôi (lời chào, số liệu, nhóm theo hạn, thao tác nhanh), Dự án, Chi tiết dự án, Nhân sự, Workload (thanh tải), Thông báo (mở thẳng task), Báo cáo nghiệm thu, Đăng nhập. Mọi trang tách thành hook dữ liệu + component nhỏ; đã xoá legacy.css. Đã kiểm tra bằng ảnh chụp (dữ liệu giả lập) desktop + mobile.
 - Sửa lỗi Leader không thấy ai khi "Thêm thành viên" (dùng `GET /projects/:id/members`).
 - Quy trình 6 bước (todo → in_progress → internal_review → client_review ⇄ revision → done), vai trò designer/editor/content_writer (bỏ staff), liên kết task `previousTaskId` + nút "Tạo task tiếp theo". API 61 test, web lint/build đạt.
 - Schema dùng `SchemaTypes.ObjectId` (hết Mixed); đã bỏ script migration và code tương thích dữ liệu cũ (lọc `$in` ObjectId/string, tự gắn task legacy vào đợt). **Database sẽ được xoá và tạo lại bằng `pnpm --filter api seed`.** Giữ tương thích cookie `refresh_token` cũ vì nằm ở trình duyệt, không ở DB.

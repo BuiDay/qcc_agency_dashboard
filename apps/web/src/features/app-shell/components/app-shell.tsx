@@ -55,16 +55,18 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <AppShellContext.Provider value={{ setTaskCount, refreshUnread }}>
       <TooltipProvider delayDuration={300}>
-        {/* mytasks-app: giữ biến CSS cũ cho các trang chưa chuyển sang giao diện mới */}
-        <div className="mytasks-app flex min-h-svh bg-background">
+        {/* Sidebar trên nền xám; nội dung là tấm nền trắng bo góc, cuộn riêng (máy tính) */}
+        <div className="flex min-h-svh bg-sidebar">
           <AppNavigation
             taskCount={taskCount}
             unreadCount={unreadCount}
             onLogout={() => void handleLogout()}
             loggingOut={loggingOut}
           />
-          <div className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
-            {children}
+          <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
+            <div className="flex min-w-0 flex-1 flex-col bg-background pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:h-[calc(100svh-1rem)] md:overflow-y-auto md:rounded-xl md:border md:pb-0 md:shadow-xs">
+              {children}
+            </div>
           </div>
         </div>
         <Toaster position="top-center" richColors closeButton />

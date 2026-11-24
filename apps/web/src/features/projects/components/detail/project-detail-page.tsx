@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { KanbanSquare, Plus } from 'lucide-react';
 import { acceptTask, ApiTask, getTask } from '@/features/tasks/api/tasks-api';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { EmptyState } from '@/components/app/empty-state';
+import { PageBody, PageTopbar } from '@/components/app/page-header';
 import { toDateKey, toDateTimeInput } from '@/lib/dates';
 import { CyclePanel } from './cycle-panel';
 import { ProjectHeader } from './project-header';
@@ -23,6 +25,8 @@ import { EMPTY_DRAFT, TaskDraft, useProjectDetail } from './use-project-detail';
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const detail = useProjectDetail(projectId);
+  const router = useRouter();
+  const taskParam = useSearchParams().get('task');
   const { project, team, tasks, visibleTasks, taskMembers, canManageTasks, canMutateTasks, selectedCycle } = detail;
 
   // ----- Trạng thái giao diện -----
@@ -58,6 +62,16 @@ export function ProjectDetailPage() {
   }, [missingLinkedId]);
   const linkedTaskTitle = (taskId: string) =>
     tasks.find((task) => task._id === taskId)?.title ?? linkedTasks[taskId]?.title ?? 'Task trước';
+
+  // Mở task từ link (?task=<id>) – dùng cho Việc của tôi, Thông báo
+  useEffect(() => {
+    if (!taskParam || detail.loading) return;
+    if (visibleTasks.some((task) => task._id === taskParam)) {
+      setActiveTaskId(taskParam);
+      setPanel('detail');
+    }
+    router.replace(`/projects/${projectId}`, { scroll: false });
+  }, [detail.loading, projectId, router, taskParam, visibleTasks]);
 
   // ----- Panel -----
   const firstActiveMember = (exclude?: string) =>
@@ -113,28 +127,35 @@ export function ProjectDetailPage() {
 
   if (detail.pageError || !project) {
     return (
-      <main className="mx-auto grid w-full max-w-md place-items-center gap-3 px-4 py-24 text-center">
-        <h1 className="text-lg font-semibold">Không thể mở dự án</h1>
-        <p className="text-sm text-muted-foreground">{detail.pageError || 'Dự án không còn khả dụng.'}</p>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={() => void detail.load()}>Thử lại</Button>
-          <Button variant="ghost" asChild><Link href="/projects">Về danh sách dự án</Link></Button>
-        </div>
-      </main>
+      <>
+        <PageTopbar crumbs={[{ label: 'Dự án', href: '/projects' }, { label: 'Không mở được' }]} />
+        <PageBody>
+          <EmptyState
+            icon={KanbanSquare}
+            title="Không thể mở dự án"
+            description={detail.pageError || 'Dự án không còn khả dụng.'}
+            action={
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => void detail.load()}>Thử lại</Button>
+                <Button variant="ghost" asChild><Link href="/projects">Về danh sách dự án</Link></Button>
+              </div>
+            }
+          />
+        </PageBody>
+      </>
     );
   }
 
-  const leaderCount = team.filter((person) => project.leaderIds.includes(person.userId)).length;
   const canCreate = canManageTasks && canMutateTasks;
 
   return (
-    <main className="flex w-full min-w-0 flex-col gap-4 px-4 py-5 md:px-8 md:py-6">
-      <ProjectHeader
-        project={project}
-        leaderCount={leaderCount}
-        memberCount={team.length - leaderCount}
-        onCreateTask={canCreate ? () => openCreate() : undefined}
+    <>
+      <PageTopbar
+        crumbs={[{ label: 'Dự án', href: '/projects' }, { label: project.name }]}
+        actions={canCreate ? <Button size="sm" onClick={() => openCreate()}><Plus />Tạo task</Button> : null}
       />
+      <PageBody className="gap-4">
+      <ProjectHeader project={project} team={team} />
       <CyclePanel detail={detail} projectId={projectId} onSelectCycle={selectCycle} />
       {selectedCycle ? <ProjectStats tasks={visibleTasks} mineOnly={!canManageTasks} /> : null}
 
@@ -167,7 +188,8 @@ export function ProjectDetailPage() {
           onOpenTask={openTask}
         />
       ) : visibleTasks.length === 0 && !detail.taskError ? (
-        <EmptyBoard
+        <EmptyState
+          icon={KanbanSquare}
           title={!canManageTasks ? 'Chưa có task được giao cho bạn' : selectedCycle ? `Chưa có task trong ${selectedCycle.name}` : 'Dự án chưa có đợt'}
           description={
             !canManageTasks
@@ -179,7 +201,8 @@ export function ProjectDetailPage() {
           action={canCreate ? <Button onClick={() => openCreate()}><Plus />Tạo task</Button> : null}
         />
       ) : filteredTasks.length === 0 && visibleTasks.length > 0 ? (
-        <EmptyBoard
+        <EmptyState
+          icon={KanbanSquare}
           title="Không tìm thấy task phù hợp"
           description="Thử từ khoá hoặc người phụ trách khác."
           action={<Button variant="outline" onClick={() => { setSearch(''); setOwnerFilter('all'); }}>Xoá bộ lọc</Button>}
@@ -225,31 +248,23 @@ export function ProjectDetailPage() {
           </div>
         ) : null}
       </TaskSheet>
-    </main>
-  );
-}
-
-function EmptyBoard({ title, description, action }: { title: string; description: string; action: React.ReactNode }) {
-  return (
-    <section className="grid place-items-center gap-2 rounded-lg border border-dashed px-4 py-16 text-center">
-      <KanbanSquare className="size-8 text-muted-foreground/60" />
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
-      {action ? <div className="mt-2">{action}</div> : null}
-    </section>
+      </PageBody>
+    </>
   );
 }
 
 function DetailSkeleton() {
   return (
-    <main aria-busy="true" className="flex w-full flex-col gap-4 px-4 py-6 md:px-8">
-      <Skeleton className="h-4 w-20" />
-      <Skeleton className="h-7 w-72" />
-      <Skeleton className="h-14 w-full" />
-      <Skeleton className="h-20 w-full" />
-      <div className="flex gap-3 overflow-hidden">
-        {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-80 w-72 shrink-0" />)}
-      </div>
-    </main>
+    <>
+      <PageTopbar crumbs={[{ label: 'Dự án', href: '/projects' }, { label: 'Đang tải…' }]} />
+      <PageBody>
+        <Skeleton className="h-8 w-80" />
+        <Skeleton className="h-14 w-full" />
+        <Skeleton className="h-20 w-full" />
+        <div className="flex gap-3 overflow-hidden">
+          {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-80 w-72 shrink-0" />)}
+        </div>
+      </PageBody>
+    </>
   );
 }

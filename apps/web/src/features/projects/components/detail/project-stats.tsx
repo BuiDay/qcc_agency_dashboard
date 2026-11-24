@@ -24,13 +24,13 @@ export function ProjectStats({ tasks, mineOnly }: { tasks: ApiTask[]; mineOnly: 
   return (
     <section aria-label="Tiến độ đợt" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-5">
       {items.map((item) => (
-        <div key={item.label} className="bg-card px-4 py-3">
+        <div key={item.label} className="bg-card px-3 py-2 sm:px-4 sm:py-3">
           <p className="text-xs text-muted-foreground">{item.label}</p>
-          <p className={cn('mt-1 text-xl font-semibold tabular-nums', item.alert && 'text-danger')}>{item.value}</p>
-          <p className="text-xs text-muted-foreground">{item.hint}</p>
+          <p className={cn('mt-0.5 text-lg font-semibold tabular-nums sm:mt-1 sm:text-xl', item.alert && 'text-danger')}>{item.value}</p>
+          <p className="hidden text-xs text-muted-foreground sm:block">{item.hint}</p>
         </div>
       ))}
-      <div className="col-span-2 bg-card px-4 py-3 lg:col-span-1">
+      <div className="col-span-2 bg-card px-3 py-2 sm:px-4 sm:py-3 lg:col-span-1">
         <div className="flex items-baseline justify-between">
           <p className="text-xs text-muted-foreground">Hoàn thành</p>
           <p className="text-xl font-semibold tabular-nums">{progress}%</p>
