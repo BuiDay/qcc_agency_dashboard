@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { AcceptanceStatus, SUBMITTABLE_STATUSES, TaskStatusType, TaskType } from '@qcc/shared';
 import { Check, ChevronRight, Radio, Send } from 'lucide-react';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
-import { StatusBadge, TaskChip } from '@/features/tasks/components/task-status';
+import { STATUS_STYLES, StatusBadge, TaskChip } from '@/features/tasks/components/task-status';
 import { Button } from '@/components/ui/button';
 import { daysSince, formatDateTime, formatShortDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -37,8 +37,9 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
   return (
     <li
       className={cn(
-        'group relative flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-card transition hover:-translate-y-px hover:border-primary/30 sm:flex-row sm:items-center sm:gap-4',
-        dueGroup(task) === 'overdue' && 'border-l-4 border-l-danger',
+        'group relative flex flex-col gap-3 rounded-2xl border border-l-4 bg-card p-4 shadow-card transition hover:-translate-y-px hover:border-primary/30 sm:flex-row sm:items-center sm:gap-4',
+        // Viền trái: đỏ nếu quá hạn, còn lại theo màu trạng thái
+        dueGroup(task) === 'overdue' ? 'border-l-danger' : STATUS_STYLES[task.statusType].edge,
       )}
     >
       <div className="min-w-0 flex-1">
@@ -63,7 +64,7 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <StatusBadge status={task.statusType} />
-        {due ? <span className={cn('text-xs font-semibold whitespace-nowrap tabular-nums sm:w-28 sm:text-right', due.tone)}>{due.text}</span> : <span className="hidden sm:block sm:w-28" />}
+        {due ? <span className={cn('text-xs font-semibold whitespace-nowrap tabular-nums sm:min-w-28 sm:text-right', due.tone)}>{due.text}</span> : <span className="hidden sm:block sm:w-28" />}
         {/* Nút nhanh nằm trên lớp link phủ dòng */}
         <div className="relative z-10 ml-auto flex justify-end gap-1.5 sm:w-44">
           {pending ? (

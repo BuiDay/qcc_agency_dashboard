@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { Archive, ArchiveRestore, ArrowUpRight, MoreHorizontal, Pencil, UserPlus } from 'lucide-react';
 import type { ApiProject } from '@/features/projects/api/projects-api';
-import { AvatarStack } from '@/components/app/user-avatar';
+import { AvatarStack, projectColor } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -35,19 +35,23 @@ export function ProjectCard(props: ProjectCardProps) {
   const leaders = project.leaderIds.map((id) => nameOf.get(id)).filter((name): name is string => Boolean(name));
   const team = project.memberIds.map((id) => nameOf.get(id)).filter((name): name is string => Boolean(name));
   const href = `/projects/${project._id}`;
+  const color = projectColor(project.name);
 
   return (
     <article
       className={cn(
-        'group relative flex flex-col rounded-2xl border bg-card p-5 shadow-card transition',
+        'group relative flex flex-col overflow-hidden rounded-2xl border bg-card p-5 shadow-card transition',
         project.archived ? 'opacity-75' : 'hover:-translate-y-0.5 hover:border-primary/30',
       )}
     >
-      <div className="flex items-start justify-between gap-3">
+      {/* Dải màu đầu thẻ theo màu riêng của dự án */}
+      <div className={cn('pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b to-transparent', project.archived ? 'from-muted' : color.band)} />
+      <div className="relative flex items-start justify-between gap-3">
         <span
           className={cn(
             'grid size-11 place-items-center rounded-xl text-lg font-extrabold',
-            project.archived ? 'bg-muted text-muted-foreground' : 'bg-highlight text-highlight-foreground',
+            'shadow-sm',
+            project.archived ? 'bg-muted text-muted-foreground' : color.tile,
           )}
         >
           {project.name.trim().charAt(0).toLocaleUpperCase('vi')}
@@ -56,7 +60,7 @@ export function ProjectCard(props: ProjectCardProps) {
           <span
             className={cn(
               'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold',
-              project.archived ? 'bg-muted text-muted-foreground' : 'bg-highlight/40 text-highlight-foreground',
+              project.archived ? 'bg-muted text-muted-foreground' : 'bg-white/80 text-emerald-700',
             )}
           >
             <span className={cn('size-1.5 rounded-full', project.archived ? 'bg-muted-foreground' : 'bg-success')} />
@@ -89,9 +93,9 @@ export function ProjectCard(props: ProjectCardProps) {
       </div>
 
       {project.serviceType ? (
-        <span className="mt-4 w-fit rounded-md bg-muted px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{project.serviceType}</span>
+        <span className="relative mt-4 w-fit rounded-md bg-white/80 px-2 py-0.5 text-[11px] font-bold text-foreground/70 ring-1 ring-border">{project.serviceType}</span>
       ) : null}
-      <h2 className="mt-2 line-clamp-2 text-lg leading-snug font-extrabold tracking-tight">
+      <h2 className="relative mt-2 line-clamp-2 text-lg leading-snug font-extrabold tracking-tight">
         {project.archived ? (
           project.name
         ) : (

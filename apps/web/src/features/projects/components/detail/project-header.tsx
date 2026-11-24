@@ -1,6 +1,7 @@
 import type { ApiProject, ApiProjectTeamMember } from '@/features/projects/api/projects-api';
 import { PageHeader } from '@/components/app/page-header';
-import { AvatarStack } from '@/components/app/user-avatar';
+import { AvatarStack, projectColor } from '@/components/app/user-avatar';
+import { cn } from '@/lib/utils';
 
 interface ProjectHeaderProps {
   project: ApiProject;
@@ -16,7 +17,7 @@ export function ProjectHeader({ project, team, actions }: ProjectHeaderProps) {
     <PageHeader
       back={{ href: '/projects', label: 'Danh sách dự án' }}
       leading={
-        <span className="hidden size-14 shrink-0 place-items-center rounded-2xl bg-highlight text-2xl font-extrabold text-highlight-foreground sm:grid">
+        <span className={cn('hidden size-14 shrink-0 place-items-center rounded-2xl text-2xl font-extrabold shadow-sm sm:grid', projectColor(project.name).tile)}>
           {project.name.trim().charAt(0).toLocaleUpperCase('vi')}
         </span>
       }

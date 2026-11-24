@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Archive, FolderKanban, LayoutGrid, Plus, Search, TrendingUp } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { StatTile } from '@/components/app/stat-tile';
 import type { ApiProject } from '@/features/projects/api/projects-api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,19 +42,9 @@ export function ProjectsPage() {
       />
 
       <section aria-label="Tổng quan" className="grid gap-3 sm:grid-cols-3">
-        {[
-          { label: 'Tổng dự án', value: projects.length, icon: LayoutGrid, tone: 'bg-accent text-primary' },
-          { label: 'Đang hoạt động', value: active.length, icon: TrendingUp, tone: 'bg-highlight text-highlight-foreground' },
-          { label: 'Đã lưu trữ', value: archived.length, icon: Archive, tone: 'bg-muted text-muted-foreground' },
-        ].map((item) => (
-          <div key={item.label} className="flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-card">
-            <span className={cn('grid size-11 place-items-center rounded-xl', item.tone)}><item.icon className="size-5" /></span>
-            <div>
-              <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
-              <p className="text-2xl font-extrabold tracking-tight tabular-nums">{loading ? '–' : item.value}</p>
-            </div>
-          </div>
-        ))}
+        <StatTile label="Tổng dự án" value={loading ? '–' : projects.length} icon={LayoutGrid} tone="indigo" muteWhenZero={false} />
+        <StatTile label="Đang hoạt động" value={loading ? '–' : active.length} icon={TrendingUp} tone="lime" muteWhenZero={false} />
+        <StatTile label="Đã lưu trữ" value={loading ? '–' : archived.length} icon={Archive} tone="slate" muteWhenZero={false} />
       </section>
 
       <div className="flex flex-wrap items-end justify-between gap-3">

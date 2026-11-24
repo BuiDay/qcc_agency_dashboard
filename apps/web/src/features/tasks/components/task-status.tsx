@@ -4,13 +4,13 @@ import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 /** Class Tailwind theo trạng thái (viết đầy đủ để Tailwind quét được) */
-export const STATUS_STYLES: Record<TaskStatusType, { dot: string; text: string; soft: string }> = {
-  [TaskStatusType.Todo]: { dot: 'bg-status-todo', text: 'text-status-todo', soft: 'bg-status-todo/10' },
-  [TaskStatusType.InProgress]: { dot: 'bg-status-in-progress', text: 'text-status-in-progress', soft: 'bg-status-in-progress/10' },
-  [TaskStatusType.InternalReview]: { dot: 'bg-status-internal-review', text: 'text-status-internal-review', soft: 'bg-status-internal-review/10' },
-  [TaskStatusType.ClientReview]: { dot: 'bg-status-client-review', text: 'text-status-client-review', soft: 'bg-status-client-review/10' },
-  [TaskStatusType.Revision]: { dot: 'bg-status-revision', text: 'text-status-revision', soft: 'bg-status-revision/10' },
-  [TaskStatusType.Done]: { dot: 'bg-status-done', text: 'text-status-done', soft: 'bg-status-done/10' },
+export const STATUS_STYLES: Record<TaskStatusType, { dot: string; text: string; soft: string; column: string; bar: string; edge: string }> = {
+  [TaskStatusType.Todo]: { dot: 'bg-status-todo', text: 'text-status-todo', soft: 'bg-status-todo/10', column: 'bg-slate-100/80 border-slate-200', bar: 'bg-status-todo', edge: 'border-l-status-todo' },
+  [TaskStatusType.InProgress]: { dot: 'bg-status-in-progress', text: 'text-status-in-progress', soft: 'bg-status-in-progress/10', column: 'bg-indigo-50 border-indigo-100', bar: 'bg-status-in-progress', edge: 'border-l-status-in-progress' },
+  [TaskStatusType.InternalReview]: { dot: 'bg-status-internal-review', text: 'text-status-internal-review', soft: 'bg-status-internal-review/10', column: 'bg-amber-50 border-amber-100', bar: 'bg-status-internal-review', edge: 'border-l-status-internal-review' },
+  [TaskStatusType.ClientReview]: { dot: 'bg-status-client-review', text: 'text-status-client-review', soft: 'bg-status-client-review/10', column: 'bg-violet-50 border-violet-100', bar: 'bg-status-client-review', edge: 'border-l-status-client-review' },
+  [TaskStatusType.Revision]: { dot: 'bg-status-revision', text: 'text-status-revision', soft: 'bg-status-revision/10', column: 'bg-rose-50 border-rose-100', bar: 'bg-status-revision', edge: 'border-l-status-revision' },
+  [TaskStatusType.Done]: { dot: 'bg-status-done', text: 'text-status-done', soft: 'bg-status-done/10', column: 'bg-emerald-50 border-emerald-100', bar: 'bg-status-done', edge: 'border-l-status-done' },
 };
 
 export function StatusDot({ status, className }: { status: TaskStatusType; className?: string }) {

@@ -18,11 +18,16 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 
-/** Biểu tượng theo loại thông báo */
+/** Biểu tượng + màu theo loại thông báo */
 function iconFor(type: string) {
-  if (type.startsWith('project.')) return type.includes('member') ? UserPlus : FolderKanban;
-  if (type.includes('review') || type.includes('declined')) return MessageSquareWarning;
-  return Bell;
+  if (type.startsWith('project.')) {
+    return type.includes('member')
+      ? { icon: UserPlus, tone: 'bg-emerald-100 text-emerald-700' }
+      : { icon: FolderKanban, tone: 'bg-sky-100 text-sky-700' };
+  }
+  if (type.includes('review') || type.includes('declined')) return { icon: MessageSquareWarning, tone: 'bg-amber-100 text-amber-700' };
+  if (type.includes('cycle') || type.includes('delay')) return { icon: Bell, tone: 'bg-violet-100 text-violet-700' };
+  return { icon: Bell, tone: 'bg-indigo-100 text-primary' };
 }
 
 const timeFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -100,7 +105,7 @@ export function NotificationsPage() {
               <SectionTitle count={group.items.length}>{group.label}</SectionTitle>
               <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card">
                 {group.items.map((item) => {
-                  const Icon = iconFor(item.type);
+                  const { icon: Icon, tone } = iconFor(item.type);
                   return (
                     <li key={item._id}>
                       <button
@@ -108,7 +113,7 @@ export function NotificationsPage() {
                         onClick={() => void openItem(item)}
                         className={cn('flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40', !item.readAt && 'bg-accent/40')}
                       >
-                        <span className={cn('mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg', item.readAt ? 'bg-muted text-muted-foreground' : 'bg-primary/10 text-primary')}>
+                        <span className={cn('mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl', item.readAt ? 'bg-muted text-muted-foreground' : tone)}>
                           <Icon className="size-4" />
                         </span>
                         <span className="min-w-0 flex-1">

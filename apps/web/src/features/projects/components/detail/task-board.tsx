@@ -4,7 +4,7 @@ import { DragEvent, useState } from 'react';
 import { AcceptanceStatus, STAFF_LOCKED_STATUSES, TASK_STATUS_ORDER, TaskStatusType } from '@qcc/shared';
 import { Lock } from 'lucide-react';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
-import { StatusDot } from '@/features/tasks/components/task-status';
+import { STATUS_STYLES, StatusDot } from '@/features/tasks/components/task-status';
 import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import type { MovePosition, ProjectDetail } from './use-project-detail';
@@ -77,13 +77,15 @@ export function TaskBoard({ detail, tasks, onOpenTask, onAccept }: TaskBoardProp
             onDragLeave={() => setOverStatus(null)}
             onDrop={(event) => dropOnColumn(event, status)}
             className={cn(
-              'flex w-[85vw] shrink-0 snap-center flex-col rounded-2xl border bg-[#f1f2f8] sm:w-[288px]',
+              'relative flex w-[85vw] shrink-0 snap-center flex-col overflow-hidden rounded-2xl border sm:w-[288px]',
+              STATUS_STYLES[status].column,
               overStatus === status && draggedId && (locked ? 'ring-2 ring-danger/40' : 'ring-2 ring-primary/40'),
             )}
           >
+            <span aria-hidden="true" className={cn('h-1 w-full', STATUS_STYLES[status].bar)} />
             <header className="flex h-12 items-center gap-2 px-3.5">
               <StatusDot status={status} />
-              <h2 className="text-[13px] font-bold">{TASK_STATUS_LABELS[status]}</h2>
+              <h2 className={cn('text-[13px] font-bold', STATUS_STYLES[status].text)}>{TASK_STATUS_LABELS[status]}</h2>
               <span className="grid h-5 min-w-5 place-items-center rounded-md bg-card px-1.5 text-[11px] font-bold text-muted-foreground tabular-nums">{columnTasks.length}</span>
               {locked ? (
                 <span className="ml-auto text-muted-foreground" title="Chỉ Leader/Admin chuyển task vào cột này">

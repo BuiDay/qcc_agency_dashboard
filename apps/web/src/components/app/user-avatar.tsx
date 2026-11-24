@@ -52,3 +52,20 @@ export function AvatarStack({ names, max = 4, size = 'sm' }: { names: string[]; 
     </div>
   );
 }
+
+/** Màu riêng của mỗi dự án: ô chữ đậm + dải gradient đầu thẻ (cố định theo tên) */
+const PROJECT_COLORS = [
+  { tile: 'bg-highlight text-highlight-foreground', band: 'from-lime-200/70' },
+  { tile: 'bg-primary text-white', band: 'from-indigo-200/70' },
+  { tile: 'bg-pink-500 text-white', band: 'from-pink-200/70' },
+  { tile: 'bg-orange-500 text-white', band: 'from-orange-200/70' },
+  { tile: 'bg-sky-500 text-white', band: 'from-sky-200/70' },
+  { tile: 'bg-emerald-500 text-white', band: 'from-emerald-200/70' },
+  { tile: 'bg-violet-500 text-white', band: 'from-violet-200/70' },
+];
+
+export function projectColor(seed: string) {
+  let hash = 0;
+  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return PROJECT_COLORS[Math.abs(hash) % PROJECT_COLORS.length];
+}

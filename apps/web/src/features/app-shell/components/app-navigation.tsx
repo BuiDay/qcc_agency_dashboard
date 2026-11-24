@@ -107,7 +107,7 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
         <BrandMark className="px-1" />
 
         <div className="mt-7 flex items-center gap-3 rounded-xl border p-2.5">
-          <span className="grid size-9 place-items-center rounded-lg bg-accent text-sm font-extrabold text-primary">Q</span>
+          <span className="grid size-9 place-items-center rounded-lg bg-primary text-sm font-extrabold text-white">Q</span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-bold">QCC Agency</span>
             <span className="block truncate text-xs text-muted-foreground">Workspace nội bộ</span>
@@ -125,19 +125,23 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-muted',
-                  active && 'bg-sidebar-accent font-bold text-sidebar-accent-foreground hover:bg-sidebar-accent',
+                  active && 'bg-primary font-bold text-white shadow-primary hover:bg-primary',
                 )}
               >
                 <item.icon className="size-[18px]" strokeWidth={active ? 2.2 : 1.8} />
                 {item.label}
-                {countFor(item.href)}
+                {active && item.href === '/my-tasks' && taskCount ? (
+                  <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-md bg-highlight px-1.5 text-[11px] font-bold text-highlight-foreground tabular-nums">{taskCount}</span>
+                ) : (
+                  countFor(item.href)
+                )}
               </Link>
             );
           })}
         </nav>
 
         <div className="mt-auto space-y-3">
-          <div className="rounded-xl border bg-background p-3.5">
+          <div className="rounded-2xl bg-gradient-to-br from-lime-100 via-lime-50 to-indigo-50 p-4 ring-1 ring-lime-200/70">
             <span className="grid size-8 place-items-center rounded-lg bg-highlight text-highlight-foreground">
               <Sparkles className="size-4" />
             </span>

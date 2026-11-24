@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { AcceptanceStatus, TaskStatusType } from '@qcc/shared';
-import { AlertTriangle, CalendarCheck2, CalendarDays, CheckCircle2, Inbox, ListTodo, RotateCcw } from 'lucide-react';
+import { AlertTriangle, CalendarCheck2, CheckCircle2, Inbox, ListTodo, RotateCcw } from 'lucide-react';
+import { StatTile } from '@/components/app/stat-tile';
 import { useAuth } from '@/features/auth/auth-provider';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
 import { EmptyState } from '@/components/app/empty-state';
@@ -50,58 +51,44 @@ export function MyTasksPage() {
   const firstName = user?.name.trim().split(/\s+/).at(-1) ?? '';
   const today = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 
-  const stats = [
-    { label: 'Quá hạn', value: counts.overdue, icon: AlertTriangle, tone: 'text-danger', onClick: () => setFilter('open') },
-    { label: 'Hạn hôm nay', value: counts.today, icon: CalendarCheck2, tone: 'text-warning', onClick: () => setFilter('open') },
-    { label: 'Chờ tiếp nhận', value: counts.pending, icon: Inbox, tone: 'text-primary', onClick: () => setFilter('pending') },
-    { label: 'Bị trả về sửa', value: counts.revision, icon: RotateCcw, tone: 'text-status-revision', onClick: () => setFilter('open') },
-  ];
 
   return (
     <>
       <PageBody>
-        <PageHeader
-          eyebrow="Không gian của bạn"
-          title="Việc của tôi"
-          description={
-            state.loading
-              ? 'Đang tải công việc…'
-              : `${greeting()}${firstName ? `, ${firstName}` : ''}! ${
-                  counts.open
-                    ? `Bạn có ${counts.open} việc đang mở${counts.overdue ? `, ${counts.overdue} việc đã quá hạn` : ''}.`
-                    : 'Bạn không có việc nào đang mở.'
-                }`
-          }
-          actions={
-            <div className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-2.5 shadow-card">
-              <span className="grid size-9 place-items-center rounded-xl bg-accent text-primary"><CalendarDays className="size-[18px]" /></span>
-              <span>
-                <span className="block text-[10px] font-bold tracking-[0.14em] text-muted-foreground">HÔM NAY</span>
-                <span className="block text-sm font-bold first-letter:uppercase">{today}</span>
-              </span>
+        <PageHeader eyebrow="Không gian của bạn" title="Việc của tôi" />
+
+        {/* Băng chào mừng: biết ngay hôm nay cần làm gì */}
+        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-[#5b4ff0] to-[#7c5cf5] p-6 text-white shadow-primary md:p-7">
+          <div className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-highlight/30 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-20 left-1/3 size-56 rounded-full bg-pink-400/30 blur-3xl" />
+          <div className="relative flex flex-wrap items-center justify-between gap-5">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-white/80 first-letter:uppercase">{today}</p>
+              <p className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">
+                {greeting()}{firstName ? `, ${firstName}` : ''} 👋
+              </p>
+              <p className="mt-1.5 text-sm text-white/85">
+                {state.loading
+                  ? 'Đang tải công việc…'
+                  : counts.open
+                    ? `Bạn có ${counts.open} việc đang mở${counts.overdue ? ` – ${counts.overdue} việc quá hạn cần xử lý trước` : ''}.`
+                    : 'Bạn không có việc nào đang mở. Nghỉ ngơi chút nhé!'}
+              </p>
             </div>
-          }
-        />
+            <div className="flex items-center gap-3 rounded-2xl bg-white/15 px-4 py-3 backdrop-blur">
+              <span className="grid size-12 place-items-center rounded-xl bg-highlight text-2xl font-extrabold text-highlight-foreground tabular-nums">
+                {state.loading ? '–' : counts.open}
+              </span>
+              <span className="text-sm leading-tight font-semibold">việc<br />đang mở</span>
+            </div>
+          </div>
+        </section>
 
         <section aria-label="Tóm tắt" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {stats.map((stat) => (
-            <button
-              key={stat.label}
-              type="button"
-              onClick={stat.onClick}
-              className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-left shadow-card transition hover:-translate-y-px hover:border-primary/30"
-            >
-              <span className={cn('grid size-10 place-items-center rounded-xl bg-muted', stat.tone)}>
-                <stat.icon className="size-4" />
-              </span>
-              <span>
-                <span className={cn('block text-2xl font-extrabold tracking-tight tabular-nums', stat.value > 0 && stat.tone)}>
-                  {state.loading ? '–' : stat.value}
-                </span>
-                <span className="text-xs text-muted-foreground">{stat.label}</span>
-              </span>
-            </button>
-          ))}
+          <StatTile label="Quá hạn" value={state.loading ? '–' : counts.overdue} icon={AlertTriangle} tone="red" onClick={() => setFilter('open')} />
+          <StatTile label="Hạn hôm nay" value={state.loading ? '–' : counts.today} icon={CalendarCheck2} tone="amber" onClick={() => setFilter('open')} />
+          <StatTile label="Chờ tiếp nhận" value={state.loading ? '–' : counts.pending} icon={Inbox} tone="indigo" onClick={() => setFilter('pending')} />
+          <StatTile label="Bị trả về sửa" value={state.loading ? '–' : counts.revision} icon={RotateCcw} tone="pink" onClick={() => setFilter('open')} />
         </section>
 
         <div className="flex flex-wrap items-end justify-between gap-3">
