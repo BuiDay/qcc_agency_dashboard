@@ -29,10 +29,12 @@ export function PageHeader({ eyebrow, title, description, back, actions, leading
         <div className="flex min-w-0 items-center gap-4">
           {leading}
           <div className="min-w-0">
-            {eyebrow ? <p className="eyebrow mb-2">{eyebrow}</p> : null}
-            <h1 className="page-title text-3xl break-words md:text-[40px]">
+            {eyebrow ? (
+              <p className="eyebrow mb-3 inline-flex rounded-full bg-gradient-to-r from-indigo-100 via-violet-100 to-pink-100 px-3 py-1">{eyebrow}</p>
+            ) : null}
+            <h1 className="page-title bg-gradient-to-r from-[#171721] via-[#2f2a8f] to-primary bg-clip-text pb-1 text-3xl break-words text-transparent md:text-[40px]">
               {title}
-              <span className="text-primary">.</span>
+              <span className="text-lime-500">.</span>
             </h1>
             {description ? <div className="mt-2 text-sm text-muted-foreground">{description}</div> : null}
           </div>

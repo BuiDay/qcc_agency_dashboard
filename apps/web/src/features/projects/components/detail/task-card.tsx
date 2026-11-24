@@ -4,7 +4,7 @@ import { AcceptanceStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType } from '@
 import { ArrowRightLeft, CalendarClock, Check, MoreHorizontal, Radio } from 'lucide-react';
 import type { DragEvent } from 'react';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
-import { isOverdue, StatusDot, TaskChip } from '@/features/tasks/components/task-status';
+import { isOverdue, STATUS_STYLES, StatusDot, TaskChip } from '@/features/tasks/components/task-status';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -50,7 +50,8 @@ export function TaskCard(props: TaskCardProps) {
       onDragOver={(event) => event.preventDefault()}
       onDrop={props.onDropOnCard}
       className={cn(
-        'group relative rounded-xl border bg-card p-3.5 shadow-card transition hover:-translate-y-px hover:border-primary/30',
+        'group relative rounded-xl border border-l-4 bg-card p-3.5 shadow-card transition hover:-translate-y-px hover:shadow-md',
+        overdue ? 'border-l-danger' : STATUS_STYLES[task.statusType].edge,
         props.canMove && 'cursor-grab active:cursor-grabbing',
         props.dragging && 'opacity-40',
       )}

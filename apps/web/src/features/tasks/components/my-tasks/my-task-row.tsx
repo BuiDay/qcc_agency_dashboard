@@ -66,7 +66,7 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
         <StatusBadge status={task.statusType} />
         {due ? <span className={cn('text-xs font-semibold whitespace-nowrap tabular-nums sm:min-w-28 sm:text-right', due.tone)}>{due.text}</span> : <span className="hidden sm:block sm:w-28" />}
         {/* Nút nhanh nằm trên lớp link phủ dòng */}
-        <div className="relative z-10 ml-auto flex justify-end gap-1.5 sm:w-44">
+        <div className="relative z-10 ml-auto flex shrink-0 justify-end gap-1.5 sm:min-w-44">
           {pending ? (
             <>
               <Button size="sm" variant="ghost" className="h-7" disabled={busy} onClick={onDecline}>Báo bận</Button>

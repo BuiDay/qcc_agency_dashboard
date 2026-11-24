@@ -3,14 +3,16 @@ import { cn } from '@/lib/utils';
 
 // Bảng màu avatar: mỗi người 1 màu cố định (băm theo tên) để dễ nhận ra trên bảng
 const PALETTE = [
-  'bg-indigo-100 text-indigo-700',
-  'bg-emerald-100 text-emerald-700',
-  'bg-amber-100 text-amber-800',
-  'bg-rose-100 text-rose-700',
-  'bg-sky-100 text-sky-700',
-  'bg-violet-100 text-violet-700',
-  'bg-teal-100 text-teal-700',
-  'bg-orange-100 text-orange-700',
+  'bg-indigo-500 text-white',
+  'bg-emerald-500 text-white',
+  'bg-amber-500 text-white',
+  'bg-rose-500 text-white',
+  'bg-sky-500 text-white',
+  'bg-violet-500 text-white',
+  'bg-teal-500 text-white',
+  'bg-orange-500 text-white',
+  'bg-pink-500 text-white',
+  'bg-lime-400 text-lime-950',
 ];
 
 /** Màu cố định theo chuỗi (tên người, tên dự án) */

@@ -22,13 +22,12 @@ export function StatusBadge({ status, className }: { status: TaskStatusType; cla
   return (
     <span
       className={cn(
-        'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap',
-        STATUS_STYLES[status].soft,
-        STATUS_STYLES[status].text,
+        'inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold whitespace-nowrap text-white shadow-sm',
+        STATUS_STYLES[status].dot,
         className,
       )}
     >
-      <StatusDot status={status} />
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-white/80" />
       {TASK_STATUS_LABELS[status]}
     </span>
   );
@@ -45,14 +44,14 @@ export function TaskChip({
   className?: string;
 }) {
   const tones = {
-    muted: 'bg-muted text-muted-foreground',
-    danger: 'bg-danger/10 text-danger',
-    warning: 'bg-warning/10 text-warning',
-    primary: 'bg-accent text-accent-foreground',
-    violet: 'bg-status-client-review/10 text-status-client-review',
+    muted: 'bg-slate-100 text-slate-600',
+    danger: 'bg-danger text-white',
+    warning: 'bg-amber-400 text-amber-950',
+    primary: 'bg-sky-500 text-white',
+    violet: 'bg-violet-500 text-white',
   };
   return (
-    <span className={cn('inline-flex h-5 items-center rounded px-1.5 text-[11px] font-medium whitespace-nowrap', tones[tone], className)}>
+    <span className={cn('inline-flex h-5 items-center rounded-full px-2 text-[11px] font-bold whitespace-nowrap', tones[tone], className)}>
       {children}
     </span>
   );

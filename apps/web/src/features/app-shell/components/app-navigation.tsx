@@ -65,7 +65,7 @@ export function BrandMark({ className }: { className?: string }) {
   return (
     <Link href="/my-tasks" aria-label="QCC Agency – Việc của tôi" className={cn('flex items-center gap-2.5', className)}>
       <span className="grid size-9 place-items-center rounded-xl bg-highlight text-base font-extrabold text-highlight-foreground">Q</span>
-      <span className="text-[15px] tracking-[0.12em]">
+      <span className="text-[15px] tracking-[0.12em] text-current">
         <b className="font-extrabold">QCC</b> <span className="font-medium">AGENCY</span>
       </span>
     </Link>
@@ -78,7 +78,7 @@ function Count({ value, tone = 'muted' }: { value?: number; tone?: 'muted' | 'da
     <span
       className={cn(
         'ml-auto grid h-5 min-w-5 place-items-center rounded-md px-1.5 text-[11px] font-bold tabular-nums',
-        tone === 'danger' ? 'bg-danger text-white' : 'bg-primary/10 text-primary',
+        tone === 'danger' ? 'bg-pink-500 text-white' : 'bg-white/20 text-white',
       )}
     >
       {value > 99 ? '99+' : value}
@@ -102,19 +102,19 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
       {/* Sidebar máy tính */}
       <aside
         aria-label="Điều hướng chính"
-        className="sticky top-0 hidden h-svh w-[248px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-4 pt-7 pb-4 md:flex"
+        className="sticky top-0 hidden h-svh w-[248px] shrink-0 flex-col bg-gradient-to-b from-[#2d27a8] via-primary to-[#7b4ff0] px-4 pt-7 pb-4 text-white md:flex"
       >
-        <BrandMark className="px-1" />
+        <BrandMark className="px-1 text-white" />
 
-        <div className="mt-7 flex items-center gap-3 rounded-xl border p-2.5">
-          <span className="grid size-9 place-items-center rounded-lg bg-primary text-sm font-extrabold text-white">Q</span>
+        <div className="mt-7 flex items-center gap-3 rounded-xl bg-white/10 p-2.5 ring-1 ring-white/15">
+          <span className="grid size-9 place-items-center rounded-lg bg-white text-sm font-extrabold text-primary">Q</span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-bold">QCC Agency</span>
-            <span className="block truncate text-xs text-muted-foreground">Workspace nội bộ</span>
+            <span className="block truncate text-xs text-white/70">Workspace nội bộ</span>
           </span>
         </div>
 
-        <p className="mt-8 mb-2 px-2.5 text-[11px] font-bold tracking-[0.14em] text-muted-foreground">KHÔNG GIAN LÀM VIỆC</p>
+        <p className="mt-8 mb-2 px-2.5 text-[11px] font-bold tracking-[0.14em] text-white/60">KHÔNG GIAN LÀM VIỆC</p>
         <nav className="flex flex-col gap-1">
           {items.map((item) => {
             const active = isActive(pathname, item.href);
@@ -124,14 +124,14 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-muted',
-                  active && 'bg-primary font-bold text-white shadow-primary hover:bg-primary',
+                  'flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white',
+                  active && 'bg-highlight font-bold text-highlight-foreground shadow-lg shadow-black/10 hover:bg-highlight hover:text-highlight-foreground',
                 )}
               >
                 <item.icon className="size-[18px]" strokeWidth={active ? 2.2 : 1.8} />
                 {item.label}
                 {active && item.href === '/my-tasks' && taskCount ? (
-                  <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-md bg-highlight px-1.5 text-[11px] font-bold text-highlight-foreground tabular-nums">{taskCount}</span>
+                  <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-md bg-highlight-foreground px-1.5 text-[11px] font-bold text-highlight tabular-nums">{taskCount}</span>
                 ) : (
                   countFor(item.href)
                 )}
@@ -141,23 +141,23 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
         </nav>
 
         <div className="mt-auto space-y-3">
-          <div className="rounded-2xl bg-gradient-to-br from-lime-100 via-lime-50 to-indigo-50 p-4 ring-1 ring-lime-200/70">
+          <div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
             <span className="grid size-8 place-items-center rounded-lg bg-highlight text-highlight-foreground">
               <Sparkles className="size-4" />
             </span>
-            <p className="mt-2.5 text-sm font-bold">Tập trung từng việc</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Xử lý việc quá hạn và hạn hôm nay trước, rồi mới tới việc sắp tới.</p>
+            <p className="mt-2.5 text-sm font-bold text-white">Tập trung từng việc</p>
+            <p className="mt-1 text-xs leading-relaxed text-white/70">Xử lý việc quá hạn và hạn hôm nay trước, rồi mới tới việc sắp tới.</p>
           </div>
-          <div className="border-t pt-3">
+          <div className="border-t border-white/15 pt-3">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button type="button" className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-muted">
+                <button type="button" className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-white/10">
                   <UserAvatar name={user?.name ?? '?'} size="md" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold">{user?.name ?? 'Bạn'}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{roleLabel}</span>
+                    <span className="block truncate text-xs text-white/70">{roleLabel}</span>
                   </span>
-                  <MoreHorizontal className="size-4 text-muted-foreground" />
+                  <MoreHorizontal className="size-4 text-white/70" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" className="w-56">

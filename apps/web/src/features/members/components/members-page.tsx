@@ -26,8 +26,11 @@ import { useMembers } from './use-members';
 type Dialog = { kind: 'create' } | { kind: 'edit' | 'status'; member: WorkspaceMember } | null;
 
 const ROLE_TONE: Partial<Record<WorkspaceRole, string>> = {
-  [WorkspaceRole.Admin]: 'bg-primary/10 text-primary',
-  [WorkspaceRole.Leader]: 'bg-amber-100 text-amber-800',
+  [WorkspaceRole.Admin]: 'bg-gradient-to-r from-primary to-violet-500 text-white',
+  [WorkspaceRole.Leader]: 'bg-amber-400 text-amber-950',
+  [WorkspaceRole.Designer]: 'bg-pink-500 text-white',
+  [WorkspaceRole.Editor]: 'bg-sky-500 text-white',
+  [WorkspaceRole.ContentWriter]: 'bg-emerald-500 text-white',
 };
 
 /** Trang Nhân sự (chỉ Admin): tạo tài khoản, đổi vai trò, tạm ngưng */
@@ -114,7 +117,7 @@ export function MembersPage() {
                       </div>
                     </div>
                     <span>
-                      <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', ROLE_TONE[item.role] ?? 'bg-muted text-muted-foreground')}>
+                      <span className={cn('rounded-full px-2.5 py-1 text-xs font-bold', ROLE_TONE[item.role] ?? 'bg-muted text-muted-foreground')}>
                         {WORKSPACE_ROLE_LABELS[item.role]}
                       </span>
                     </span>

@@ -63,7 +63,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             onLogout={() => void handleLogout()}
             loggingOut={loggingOut}
           />
-          <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+          <div className="relative isolate flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+            {/* Mảng màu loang trang trí phía sau nội dung */}
+            <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+              <div className="absolute -top-40 right-[-10rem] size-[34rem] rounded-full bg-lime-200/40 blur-3xl" />
+              <div className="absolute top-1/3 -left-40 size-[30rem] rounded-full bg-indigo-200/40 blur-3xl md:left-40" />
+              <div className="absolute -bottom-40 right-1/4 size-[30rem] rounded-full bg-pink-200/40 blur-3xl" />
+            </div>
             {children}
           </div>
         </div>
