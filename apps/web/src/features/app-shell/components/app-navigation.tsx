@@ -1,194 +1,232 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useState } from 'react';
 import { WorkspaceRole } from '@qcc/shared';
+import {
+  Bell,
+  ChartNoAxesColumn,
+  ChevronsUpDown,
+  FolderKanban,
+  ListTodo,
+  LogOut,
+  Menu,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-provider';
+import { WORKSPACE_ROLE_LABELS } from '@/lib/labels';
+import { cn } from '@/lib/utils';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 
-type AppPage = 'tasks' | 'projects' | 'notifications' | 'workload' | 'team';
+interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  /** Chỉ Admin thấy */
+  adminOnly?: boolean;
+  /** Hiện ở thanh dưới trên điện thoại; còn lại nằm trong "Thêm" */
+  mobile?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { href: '/my-tasks', label: 'Việc của tôi', icon: ListTodo, mobile: true },
+  { href: '/projects', label: 'Dự án', icon: FolderKanban, mobile: true },
+  { href: '/notifications', label: 'Thông báo', icon: Bell, mobile: true },
+  { href: '/workload', label: 'Workload', icon: ChartNoAxesColumn },
+  { href: '/team', label: 'Nhân sự', icon: UsersRound, adminOnly: true },
+];
 
 interface AppNavigationProps {
-  activePage: AppPage;
+  /** Số việc cần làm, hiện cạnh "Việc của tôi" */
   taskCount?: number;
-  onNotice: (message: string) => void;
+  unreadCount: number;
   onLogout: () => void;
   loggingOut: boolean;
 }
 
-function NavIcon({
-  name,
-  size = 20,
-}: {
-  name: 'home' | 'board' | 'bell' | 'users' | 'spark';
-  size?: number;
-}) {
-  const paths: Record<typeof name, string> = {
-    home: 'M3 10.5 12 3l9 7.5M5 9v11h14V9M9 20v-6h6v6',
-    board: 'M4 4h7v16H4zM14 4h6v10h-6zM14 17h6v3h-6z',
-    bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
-    users:
-      'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
-    spark:
-      'm12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3ZM19 14l1.2 2.8L23 18l-2.8 1.2L19 22l-1.2-2.8L15 18l2.8-1.2L19 14Z',
-  };
+function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
+function initials(name?: string) {
+  return (name ?? '?').trim().split(/\s+/).slice(-1)[0]?.slice(0, 1).toUpperCase() ?? '?';
+}
+
+/** Số nhỏ cạnh mục menu */
+function CountBadge({ value, tone = 'muted' }: { value?: number; tone?: 'muted' | 'primary' }) {
+  if (!value) return null;
   return (
-    <svg
-      aria-hidden="true"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <span
+      className={cn(
+        'ml-auto min-w-5 rounded-full px-1.5 text-center text-[11px] font-medium tabular-nums leading-5',
+        tone === 'primary' ? 'bg-primary text-primary-foreground' : 'bg-sidebar-accent text-muted-foreground',
+      )}
     >
-      <path d={paths[name]} />
-    </svg>
+      {value > 99 ? '99+' : value}
+    </span>
   );
 }
 
-export function AppNavigation({
-  activePage,
-  taskCount,
-  onNotice,
-  onLogout,
-  loggingOut,
-}: AppNavigationProps) {
+export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: AppNavigationProps) {
+  const pathname = usePathname();
   const { user, member } = useAuth();
   const isAdmin = member?.role === WorkspaceRole.Admin;
+  const items = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  const countFor = (href: string) =>
+    href === '/my-tasks' ? <CountBadge value={taskCount} /> : href === '/notifications' ? <CountBadge value={unreadCount} tone="primary" /> : null;
 
   return (
     <>
-      <aside className="mytasks-sidebar" aria-label="Điều hướng chính">
-        <Link className="mytasks-brand" href="/my-tasks" aria-label="QCC Agency">
-          <span className="mytasks-brand-mark">Q</span>
-          <span>QCC <b>AGENCY</b></span>
-        </Link>
-        <div className="mytasks-workspace">
-          <span className="workspace-avatar">Q</span>
-          <span className="workspace-copy">
-            <strong>QCC Agency</strong>
-            <small>Workspace nội bộ</small>
+      {/* Sidebar máy tính */}
+      <aside
+        aria-label="Điều hướng chính"
+        className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex"
+      >
+        <Link href="/my-tasks" className="flex h-14 items-center gap-2.5 px-4" aria-label="QCC Agency – Việc của tôi">
+          <span className="grid size-7 place-items-center rounded-md bg-primary text-[13px] font-semibold text-primary-foreground">
+            Q
           </span>
-          <span className="workspace-chevron">⌄</span>
-        </div>
-        <p className="nav-caption">KHÔNG GIAN LÀM VIỆC</p>
-        <nav className="mytasks-nav">
-          <Link
-            className={`mytasks-nav-item ${activePage === 'tasks' ? 'active' : ''}`}
-            href="/my-tasks"
-            aria-current={activePage === 'tasks' ? 'page' : undefined}
-          >
-            <NavIcon name="home" />
-            <span>Việc của tôi</span>
-            {taskCount !== undefined ? (
-              <span className="nav-count">{taskCount}</span>
-            ) : null}
-          </Link>
-          <Link
-            className={`mytasks-nav-item ${activePage === 'projects' ? 'active' : ''}`}
-            href="/projects"
-          >
-            <NavIcon name="board" />
-            <span>Dự án</span>
-          </Link>
-          <Link
-            className={`mytasks-nav-item ${activePage === 'notifications' ? 'active' : ''}`}
-            href="/notifications"
-          >
-            <NavIcon name="bell" />
-            <span>Thông báo</span>
-            <span className="nav-unread" aria-label="Có thông báo mới" />
-          </Link>
-          <Link
-            className={`mytasks-nav-item ${activePage === 'workload' ? 'active' : ''}`}
-            href="/workload"
-          >
-            <NavIcon name="users" />
-            <span>Workload</span>
-          </Link>
-          {isAdmin ? (
-            <Link
-              className={`mytasks-nav-item ${activePage === 'team' ? 'active' : ''}`}
-              href="/team"
-              aria-current={activePage === 'team' ? 'page' : undefined}
-            >
-              <NavIcon name="users" />
-              <span>Nhân sự</span>
-            </Link>
-          ) : null}
+          <span className="text-sm font-semibold tracking-tight">QCC Agency</span>
+        </Link>
+
+        <nav className="flex flex-1 flex-col gap-0.5 px-2 py-2">
+          {items.map((item) => {
+            const active = isActive(pathname, item.href);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-sidebar-foreground transition-colors',
+                  'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                  active && 'bg-sidebar-accent text-sidebar-accent-foreground',
+                )}
+              >
+                <item.icon className={cn('size-4', active ? 'text-primary' : 'text-muted-foreground')} />
+                {item.label}
+                {countFor(item.href)}
+              </Link>
+            );
+          })}
         </nav>
-        <div className="sidebar-bottom">
-          {activePage === 'tasks' ? (
-            <div className="sidebar-tip">
-              <span className="tip-icon"><NavIcon name="spark" size={18} /></span>
-              <strong>Tập trung từng việc</strong>
-              <p>Ưu tiên xử lý task quá hạn và việc cần làm hôm nay.</p>
-            </div>
-          ) : null}
-          <button
-            type="button"
-            className="mytasks-profile"
-            onClick={onLogout}
-            disabled={loggingOut}
-            aria-label="Đăng xuất"
-            title="Đăng xuất"
-          >
-            <span className="user-avatar">{user?.name?.slice(0, 1) ?? 'B'}</span>
-            <span className="profile-copy">
-              <strong>{user?.name ?? 'Bạn'}</strong>
-              <small>{user?.email ?? 'Thành viên'}</small>
-            </span>
-            <span className="profile-menu">
-              {loggingOut ? '…' : '•••'}
-            </span>
-          </button>
+
+        <div className="border-t border-sidebar-border p-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent"
+              >
+                <Avatar className="size-7">
+                  <AvatarFallback className="bg-accent text-xs font-medium text-accent-foreground">
+                    {initials(user?.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-medium">{user?.name ?? 'Bạn'}</span>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {member ? WORKSPACE_ROLE_LABELS[member.role] : ''}
+                  </span>
+                </span>
+                <ChevronsUpDown className="size-4 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="start" className="w-56">
+              <DropdownMenuLabel className="font-normal">
+                <p className="text-sm font-medium">{user?.name}</p>
+                <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onLogout} disabled={loggingOut}>
+                <LogOut />
+                {loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </aside>
 
-      <nav className="mytasks-mobile-nav" aria-label="Điều hướng">
-        <Link
-          className={`mobile-nav-item ${activePage === 'tasks' ? 'active' : ''}`}
-          href="/my-tasks"
-          aria-current={activePage === 'tasks' ? 'page' : undefined}
-        >
-          <NavIcon name="home" size={19} />
-          <span>Việc của tôi</span>
-        </Link>
-        <Link
-          className={`mobile-nav-item ${activePage === 'projects' ? 'active' : ''}`}
-          href="/projects"
-        >
-          <NavIcon name="board" size={19} />
-          <span>Dự án</span>
-        </Link>
-        <Link
-          className={`mobile-nav-item ${activePage === 'notifications' ? 'active' : ''}`}
-          href="/notifications"
-        >
-          <NavIcon name="bell" size={19} />
-          <span>Thông báo</span>
-        </Link>
-        {isAdmin ? (
-          <Link
-            className={`mobile-nav-item ${activePage === 'team' ? 'active' : ''}`}
-            href="/team"
-            aria-current={activePage === 'team' ? 'page' : undefined}
-          >
-            <NavIcon name="users" size={19} />
-            <span>Nhân sự</span>
-          </Link>
-        ) : (
-          <button
-            type="button"
-            className="mobile-nav-item"
-            onClick={() => onNotice('Workload sẽ sớm được bổ sung.')}
-          >
-            <NavIcon name="users" size={19} />
-            <span>Thêm</span>
-          </button>
-        )}
+      {/* Thanh điều hướng điện thoại */}
+      <nav
+        aria-label="Điều hướng"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      >
+        {items.filter((item) => item.mobile).map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'relative flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium',
+                active ? 'text-primary' : 'text-muted-foreground',
+              )}
+            >
+              <item.icon className="size-5" />
+              {item.label}
+              {item.href === '/notifications' && unreadCount > 0 ? (
+                <span className="absolute top-2 left-1/2 ml-2 size-2 rounded-full bg-primary" aria-label={`${unreadCount} thông báo chưa đọc`} />
+              ) : null}
+            </Link>
+          );
+        })}
+        <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+          <SheetTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                'flex h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium',
+                items.some((item) => !item.mobile && isActive(pathname, item.href)) ? 'text-primary' : 'text-muted-foreground',
+              )}
+            >
+              <Menu className="size-5" />
+              Thêm
+            </button>
+          </SheetTrigger>
+          <SheetContent side="bottom" className="rounded-t-xl pb-[calc(1rem+env(safe-area-inset-bottom))]">
+            <SheetHeader>
+              <SheetTitle className="text-left">{user?.name ?? 'Tài khoản'}</SheetTitle>
+              <p className="text-left text-xs text-muted-foreground">{user?.email}</p>
+            </SheetHeader>
+            <div className="flex flex-col gap-1 px-4">
+              {items.filter((item) => !item.mobile).map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMoreOpen(false)}
+                  className="flex h-11 items-center gap-3 rounded-md px-3 text-sm font-medium hover:bg-muted"
+                >
+                  <item.icon className="size-5 text-muted-foreground" />
+                  {item.label}
+                </Link>
+              ))}
+              <button
+                type="button"
+                onClick={onLogout}
+                disabled={loggingOut}
+                className="flex h-11 items-center gap-3 rounded-md px-3 text-sm font-medium text-destructive hover:bg-muted"
+              >
+                <LogOut className="size-5" />
+                {loggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+              </button>
+            </div>
+          </SheetContent>
+        </Sheet>
       </nav>
     </>
   );

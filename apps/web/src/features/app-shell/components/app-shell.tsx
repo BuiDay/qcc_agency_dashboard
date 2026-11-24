@@ -2,69 +2,73 @@
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { AppNavigation } from './app-navigation';
+import { toast } from 'sonner';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAuth } from '@/features/auth/auth-provider';
+import { listNotifications } from '@/features/notifications/api/notifications-api';
+import { AppNavigation } from './app-navigation';
 
 interface AppShellContextValue {
   setTaskCount: (count: number) => void;
+  /** Gọi lại sau khi đánh dấu đã đọc để cập nhật số trên menu */
+  refreshUnread: () => void;
 }
 
 const AppShellContext = createContext<AppShellContextValue | null>(null);
+
+/** Tải lại số thông báo chưa đọc sau mỗi khoảng này (chưa có realtime) */
+const UNREAD_REFRESH_MS = 60_000;
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { logout } = useAuth();
   const [taskCount, setTaskCountState] = useState<number>();
-  const [notice, setNotice] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  const setTaskCount = useCallback((count: number) => {
-    setTaskCountState(count);
+  const setTaskCount = useCallback((count: number) => setTaskCountState(count), []);
+
+  const refreshUnread = useCallback(() => {
+    listNotifications()
+      .then((items) => setUnreadCount(items.filter((item) => !item.readAt).length))
+      .catch(() => undefined); // Lỗi đếm thông báo không chặn việc dùng app
   }, []);
 
+  // Cập nhật số chưa đọc khi đổi trang và định kỳ
   useEffect(() => {
-    if (pathname !== '/my-tasks') setTaskCountState(undefined);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(''), 3200);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
+    refreshUnread();
+    const timer = window.setInterval(refreshUnread, UNREAD_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [pathname, refreshUnread]);
 
   async function handleLogout() {
     setLoggingOut(true);
     try {
       await logout();
     } catch {
-      setNotice('Chưa thể đăng xuất. Vui lòng kiểm tra kết nối và thử lại.');
+      toast.error('Chưa thể đăng xuất. Kiểm tra kết nối rồi thử lại.');
       setLoggingOut(false);
     }
   }
 
   return (
-    <AppShellContext.Provider value={{ setTaskCount }}>
-      <div className="mytasks-app">
-        <AppNavigation
-          activePage={
-            pathname === '/team'
-              ? 'team'
-              : pathname === '/projects' || pathname.startsWith('/projects/')
-                ? 'projects'
-                : pathname === '/notifications'
-                  ? 'notifications'
-                  : pathname === '/workload'
-                    ? 'workload'
-                    : 'tasks'
-          }
-          taskCount={taskCount}
-          onNotice={setNotice}
-          onLogout={() => void handleLogout()}
-          loggingOut={loggingOut}
-        />
-        {children}
-        {notice ? <div className="app-shell-toast" role="status">{notice}</div> : null}
-      </div>
+    <AppShellContext.Provider value={{ setTaskCount, refreshUnread }}>
+      <TooltipProvider delayDuration={300}>
+        {/* mytasks-app: giữ biến CSS cũ cho các trang chưa chuyển sang giao diện mới */}
+        <div className="mytasks-app flex min-h-svh bg-background">
+          <AppNavigation
+            taskCount={taskCount}
+            unreadCount={unreadCount}
+            onLogout={() => void handleLogout()}
+            loggingOut={loggingOut}
+          />
+          <div className="flex min-w-0 flex-1 flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+            {children}
+          </div>
+        </div>
+        <Toaster position="top-center" richColors closeButton />
+      </TooltipProvider>
     </AppShellContext.Provider>
   );
 }
