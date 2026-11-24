@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { listWorkload, WorkloadItem } from '@/features/workload/api/workload-api';
 import { EmptyState } from '@/components/app/empty-state';
 import { PageBody, PageHeader } from '@/components/app/page-header';
+import { RoleBadge } from '@/components/app/role';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -71,9 +72,12 @@ export function WorkloadPage() {
                 {items.map((item) => (
                   <li key={item.userId} className="grid grid-cols-[minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 py-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_repeat(4,4.5rem)]">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <UserAvatar name={item.name} size="md" />
+                      <UserAvatar name={item.name} role={item.role} size="md" />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{item.name}</p>
+                        <p className="flex items-center gap-2 truncate text-sm font-medium">
+                          {item.name}
+                          {item.role ? <RoleBadge role={item.role} size="sm" /> : null}
+                        </p>
                         <p className="truncate text-xs text-muted-foreground">{item.email}</p>
                       </div>
                     </div>

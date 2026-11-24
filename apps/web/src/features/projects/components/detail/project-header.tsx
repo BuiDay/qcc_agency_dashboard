@@ -26,11 +26,11 @@ export function ProjectHeader({ project, team, actions }: ProjectHeaderProps) {
       description={
         <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="inline-flex items-center gap-2">
-            <AvatarStack names={leaders.map((person) => person.name)} size="xs" />
+            <AvatarStack people={leaders} size="xs" />
             {leaders.length} Leader
           </span>
           <span className="inline-flex items-center gap-2">
-            <AvatarStack names={others.map((person) => person.name)} max={5} size="xs" />
+            <AvatarStack people={others} max={5} size="xs" />
             {others.length} thành viên
           </span>
           {project.archived ? <span className="rounded-md bg-muted px-2 py-0.5 text-xs">Đã lưu trữ</span> : null}

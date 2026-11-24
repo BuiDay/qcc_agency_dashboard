@@ -21,7 +21,10 @@ Bối cảnh chung xem CLAUDE.md ở gốc repo. File này là quy tắc riêng 
   thẻ trắng `rounded-2xl border shadow-card`, tab lọc dạng gạch chân `<TabsList variant="line">`.
 - Màu (đã chốt, giao diện nhiều màu): sidebar gradient xanh tím + mục chọn xanh lá chanh; số liệu dùng `StatTile`
   (`src/components/app/stat-tile.tsx`, tone theo ý nghĩa: red quá hạn, amber hôm nay, indigo chờ nhận, violet chờ khách…);
-  màu trạng thái lấy từ `STATUS_STYLES` (dot/column/bar/edge); màu dự án `projectColor(name)`; avatar `UserAvatar` màu đậm.
+  màu trạng thái lấy từ `STATUS_STYLES` (dot/column/bar/edge); màu dự án `projectColor(name)`.
+- MỖI VAI TRÒ 1 MÀU, dùng thống nhất ở mọi nơi (`src/components/app/role.tsx` – `ROLE_STYLES`, `RoleBadge`, `RoleLegend`):
+  Admin xanh tím gradient · Leader vàng · Designer hồng · Editor xanh dương · Content Writer xanh lá · Khách hàng xám.
+  Avatar luôn truyền `role` khi biết vai trò (`<UserAvatar name role>`, `<AvatarStack people={[{name, role}]}>`).
   Không tự đặt màu lẻ ngoài các bảng này.
 - Khung trang: `<PageBody>` + `<PageHeader eyebrow title description back actions>` (`src/components/app/page-header.tsx`);
   avatar dùng `UserAvatar`/`AvatarStack`, trạng thái trống dùng `EmptyState` (`src/components/app/`).

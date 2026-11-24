@@ -30,7 +30,7 @@ export function ProjectsPage() {
     `${project.name} ${project.serviceType ?? ''}`.toLocaleLowerCase('vi').includes(keyword),
   );
   const close = () => setDialog(null);
-  const nameOf = new Map(members.map((person) => [person.userId, person.name]));
+  const memberOf = new Map(members.map((person) => [person.userId, person]));
 
   return (
     <PageBody>
@@ -87,7 +87,7 @@ export function ProjectsPage() {
             <ProjectCard
               key={project._id}
               project={project}
-              nameOf={nameOf}
+              memberOf={memberOf}
               isAdmin={isAdmin}
               userId={state.userId}
               busy={busy}

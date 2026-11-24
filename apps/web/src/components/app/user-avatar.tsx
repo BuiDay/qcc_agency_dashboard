@@ -1,4 +1,6 @@
+import type { WorkspaceRole } from '@qcc/shared';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { ROLE_STYLES } from './role';
 import { cn } from '@/lib/utils';
 
 // Bảng màu avatar: mỗi người 1 màu cố định (băm theo tên) để dễ nhận ra trên bảng
@@ -29,26 +31,44 @@ export function initials(name: string) {
 
 const SIZES = { xs: 'size-5 text-[10px]', sm: 'size-6 text-[11px]', md: 'size-8 text-xs', lg: 'size-10 text-sm' };
 
-export function UserAvatar({ name, size = 'sm', className }: { name: string; size?: keyof typeof SIZES; className?: string }) {
+/** Avatar: có vai trò thì tô màu vai trò, không có thì màu cố định theo tên */
+export function UserAvatar({
+  name,
+  role,
+  size = 'sm',
+  className,
+}: {
+  name: string;
+  role?: WorkspaceRole | null;
+  size?: keyof typeof SIZES;
+  className?: string;
+}) {
   return (
     <Avatar className={cn(SIZES[size], className)} title={name}>
-      <AvatarFallback className={cn('font-semibold', SIZES[size], colorFor(name))}>{initials(name)}</AvatarFallback>
+      <AvatarFallback className={cn('font-semibold', SIZES[size], role ? ROLE_STYLES[role].avatar : colorFor(name))}>
+        {initials(name)}
+      </AvatarFallback>
     </Avatar>
   );
 }
 
-/** Chồng avatar, quá `max` người thì hiện +N */
-export function AvatarStack({ names, max = 4, size = 'sm' }: { names: string[]; max?: number; size?: keyof typeof SIZES }) {
-  if (!names.length) return <span className="text-xs text-muted-foreground">—</span>;
-  const shown = names.slice(0, max);
+export interface AvatarPerson {
+  name: string;
+  role?: WorkspaceRole | null;
+}
+
+/** Chồng avatar (màu theo vai trò), quá `max` người thì hiện +N */
+export function AvatarStack({ people, max = 4, size = 'sm' }: { people: AvatarPerson[]; max?: number; size?: keyof typeof SIZES }) {
+  if (!people.length) return <span className="text-xs text-muted-foreground">—</span>;
+  const shown = people.slice(0, max);
   return (
-    <div className="flex items-center -space-x-1.5" title={names.join(', ')}>
-      {shown.map((name, index) => (
-        <UserAvatar key={`${name}-${index}`} name={name} size={size} className="ring-2 ring-background" />
+    <div className="flex items-center -space-x-1.5" title={people.map((person) => person.name).join(', ')}>
+      {shown.map((person, index) => (
+        <UserAvatar key={`${person.name}-${index}`} name={person.name} role={person.role} size={size} className="ring-2 ring-background" />
       ))}
-      {names.length > max ? (
+      {people.length > max ? (
         <span className={cn('grid place-items-center rounded-full bg-muted font-medium text-muted-foreground ring-2 ring-background', SIZES[size])}>
-          +{names.length - max}
+          +{people.length - max}
         </span>
       ) : null}
     </div>

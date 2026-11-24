@@ -106,6 +106,7 @@ export function TaskBoard({ detail, tasks, onOpenTask, onAccept }: TaskBoardProp
                     key={task._id}
                     task={task}
                     ownerName={detail.memberName(task.ownerId)}
+                    ownerRole={detail.memberRole(task.ownerId)}
                     busy={detail.busyTaskId === task._id}
                     dragging={draggedId === task._id}
                     canMove={canMove}

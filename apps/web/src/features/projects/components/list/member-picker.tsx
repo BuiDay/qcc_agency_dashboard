@@ -5,7 +5,8 @@ import { Search } from 'lucide-react';
 import type { WorkspaceMember } from '@/features/members/api/members-api';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { WORKSPACE_ROLE_LABELS } from '@/lib/labels';
+import { RoleBadge } from '@/components/app/role';
+import { UserAvatar } from '@/components/app/user-avatar';
 
 interface MemberPickerProps {
   people: WorkspaceMember[];
@@ -46,10 +47,13 @@ export function MemberPicker({ people, selected, onChange, showEmail, emptyText 
                 onChange(checked ? [...selected, person.userId] : selected.filter((id) => id !== person.userId))
               }
             />
+            <UserAvatar name={person.name} role={person.role} size="xs" />
             <span className="min-w-0 flex-1 truncate">{person.name}</span>
-            <span className="truncate text-xs text-muted-foreground">
-              {showEmail ? person.email : WORKSPACE_ROLE_LABELS[person.role]}
-            </span>
+            {showEmail ? (
+              <span className="truncate text-xs text-muted-foreground">{person.email}</span>
+            ) : (
+              <RoleBadge role={person.role} size="sm" />
+            )}
           </label>
         ))}
         {!shown.length ? <p className="px-2 py-3 text-xs text-muted-foreground">Không tìm thấy.</p> : null}

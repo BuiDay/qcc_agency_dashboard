@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Archive, ArchiveRestore, ArrowUpRight, MoreHorizontal, Pencil, UserPlus } from 'lucide-react';
+import type { WorkspaceMember } from '@/features/members/api/members-api';
 import type { ApiProject } from '@/features/projects/api/projects-api';
 import { AvatarStack, projectColor } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
@@ -16,8 +17,8 @@ import { cn } from '@/lib/utils';
 
 interface ProjectCardProps {
   project: ApiProject;
-  /** userId → tên (chỉ Admin có danh sách nhân sự); không có thì hiện số lượng */
-  nameOf: Map<string, string>;
+  /** userId → nhân sự (chỉ Admin có danh sách); không có thì hiện số lượng */
+  memberOf: Map<string, WorkspaceMember>;
   isAdmin: boolean;
   userId?: string;
   busy: boolean;
@@ -29,11 +30,11 @@ interface ProjectCardProps {
 
 /** Thẻ dự án: cả thẻ mở dự án, thao tác phụ trong menu "…" */
 export function ProjectCard(props: ProjectCardProps) {
-  const { project, nameOf } = props;
+  const { project, memberOf } = props;
   const isLeader = project.leaderIds.includes(props.userId ?? '');
   const canAddMembers = !project.archived && (props.isAdmin || isLeader);
-  const leaders = project.leaderIds.map((id) => nameOf.get(id)).filter((name): name is string => Boolean(name));
-  const team = project.memberIds.map((id) => nameOf.get(id)).filter((name): name is string => Boolean(name));
+  const leaders = project.leaderIds.map((id) => memberOf.get(id)).filter((person): person is WorkspaceMember => Boolean(person));
+  const team = project.memberIds.map((id) => memberOf.get(id)).filter((person): person is WorkspaceMember => Boolean(person));
   const href = `/projects/${project._id}`;
   const color = projectColor(project.name);
 
@@ -110,11 +111,11 @@ export function ProjectCard(props: ProjectCardProps) {
         <div className="flex gap-5 text-xs text-muted-foreground">
           <div className="space-y-1.5">
             <p>Leader</p>
-            {leaders.length ? <AvatarStack names={leaders} max={3} /> : <p className="font-bold text-foreground">{project.leaderIds.length}</p>}
+            {leaders.length ? <AvatarStack people={leaders} max={3} /> : <p className="font-bold text-foreground">{project.leaderIds.length}</p>}
           </div>
           <div className="space-y-1.5">
             <p>Thành viên</p>
-            {team.length ? <AvatarStack names={team} max={4} /> : <p className="font-bold text-foreground">{project.memberIds.length}</p>}
+            {team.length ? <AvatarStack people={team} max={4} /> : <p className="font-bold text-foreground">{project.memberIds.length}</p>}
           </div>
         </div>
         {!project.archived ? (

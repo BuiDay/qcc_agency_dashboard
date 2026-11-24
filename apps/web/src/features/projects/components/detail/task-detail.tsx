@@ -12,6 +12,8 @@ import {
   TASK_TYPE_LABELS,
   TaskChip,
 } from '@/features/tasks/components/task-status';
+import { RoleBadge } from '@/components/app/role';
+import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -90,13 +92,16 @@ export function TaskDetail(props: TaskDetailProps) {
             )}
           </Meta>
           <Meta label="Người phụ trách">
-            {detail.memberName(task.ownerId)}
-            {task.ownerId === currentUserId ? <span className="text-muted-foreground"> (bạn)</span> : null}
+            <Person userId={task.ownerId} detail={detail} isMe={task.ownerId === currentUserId} />
           </Meta>
           <Meta label="Tiếp nhận">{ACCEPTANCE_LABELS[task.acceptance.status]}</Meta>
           {task.acceptance.reason ? <Meta label="Lý do báo bận">{task.acceptance.reason}</Meta> : null}
           {task.collaboratorIds?.length ? (
-            <Meta label="Phối hợp">{task.collaboratorIds.map((id) => detail.memberName(id)).join(', ')}</Meta>
+            <Meta label="Phối hợp">
+              <span className="flex flex-col gap-1.5">
+                {task.collaboratorIds.map((id) => <Person key={id} userId={id} detail={detail} isMe={id === currentUserId} />)}
+              </span>
+            </Meta>
           ) : null}
           <Meta label="Hạn hoàn thành">{formatDate(task.dueDate, 'Chưa đặt hạn')}</Meta>
           {isPublication ? <Meta label="Ngày giờ air">{formatDateTime(task.airAt)}</Meta> : null}
@@ -173,6 +178,18 @@ export function TaskDetail(props: TaskDetailProps) {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Avatar + tên + nhãn vai trò (màu theo vai trò) */
+function Person({ userId, detail, isMe }: { userId: string; detail: ProjectDetail; isMe: boolean }) {
+  const role = detail.memberRole(userId);
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <UserAvatar name={detail.memberName(userId)} role={role} size="sm" />
+      <span className="font-medium">{detail.memberName(userId)}{isMe ? <span className="font-normal text-muted-foreground"> (bạn)</span> : null}</span>
+      {role ? <RoleBadge role={role} size="sm" /> : null}
+    </span>
   );
 }
 

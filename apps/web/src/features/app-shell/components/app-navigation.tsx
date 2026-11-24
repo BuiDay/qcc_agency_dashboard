@@ -152,7 +152,7 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="flex w-full items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-white/10">
-                  <UserAvatar name={user?.name ?? '?'} size="md" />
+                  <UserAvatar name={user?.name ?? '?'} role={member?.role} size="md" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold">{user?.name ?? 'Bạn'}</span>
                     <span className="block truncate text-xs text-white/70">{roleLabel}</span>
@@ -179,7 +179,7 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
       {/* Thanh trên cùng (điện thoại) */}
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-card/95 px-4 backdrop-blur md:hidden">
         <BrandMark />
-        <UserAvatar name={user?.name ?? '?'} size="md" />
+        <UserAvatar name={user?.name ?? '?'} role={member?.role} size="md" />
       </header>
 
       {/* Thanh điều hướng dưới (điện thoại) */}
@@ -219,7 +219,7 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
           </SheetTrigger>
           <SheetContent side="bottom" className="rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <SheetHeader className="flex-row items-center gap-3">
-              <UserAvatar name={user?.name ?? '?'} size="lg" />
+              <UserAvatar name={user?.name ?? '?'} role={member?.role} size="lg" />
               <div className="text-left">
                 <SheetTitle>{user?.name ?? 'Tài khoản'}</SheetTitle>
                 <p className="text-xs text-muted-foreground">{user?.email} · {roleLabel}</p>

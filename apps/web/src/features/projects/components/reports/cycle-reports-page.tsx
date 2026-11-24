@@ -57,6 +57,8 @@ export function CycleReportsPage() {
   const memberName = (userId: string) =>
     team.find((person) => person.userId === userId)?.name ?? (userId === user?.id ? user.name : 'Thành viên dự án');
 
+  const memberRole = (userId: string) => team.find((person) => person.userId === userId)?.role ?? null;
+
   return (
       <PageBody>
         {!isAdmin ? (
@@ -76,7 +78,7 @@ export function CycleReportsPage() {
             ) : !cycles.length ? (
               <EmptyState icon={FileBarChart} title="Chưa có đợt nào được nghiệm thu" description="Báo cáo được lưu tự động khi Leader/Admin nghiệm thu một đợt." />
             ) : (
-              cycles.map((cycle) => <CycleReportCard key={cycle._id} cycle={cycle} memberName={memberName} />)
+              cycles.map((cycle) => <CycleReportCard key={cycle._id} cycle={cycle} memberName={memberName} memberRole={memberRole} />)
             )}
           </>
         )}

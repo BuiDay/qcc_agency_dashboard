@@ -1,6 +1,6 @@
 'use client';
 
-import { AcceptanceStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType } from '@qcc/shared';
+import { AcceptanceStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType, WorkspaceRole } from '@qcc/shared';
 import { ArrowRightLeft, CalendarClock, Check, MoreHorizontal, Radio } from 'lucide-react';
 import type { DragEvent } from 'react';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 interface TaskCardProps {
   task: ApiTask;
   ownerName: string;
+  ownerRole: WorkspaceRole | null;
   busy: boolean;
   dragging: boolean;
   /** Được kéo/chuyển trạng thái task này */
@@ -110,7 +111,7 @@ export function TaskCard(props: TaskCardProps) {
       </div>
 
       <div className="mt-2.5 flex items-center gap-2 text-xs text-muted-foreground">
-        <UserAvatar name={props.ownerName} size="xs" />
+        <UserAvatar name={props.ownerName} role={props.ownerRole} size="xs" />
         <span className="min-w-0 flex-1 truncate">{props.ownerName}</span>
         {isPublication && task.airAt ? (
           <span className="inline-flex items-center gap-1" title={`Air ${formatDateTime(task.airAt)}`}>

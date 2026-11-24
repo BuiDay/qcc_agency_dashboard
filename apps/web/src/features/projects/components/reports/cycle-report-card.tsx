@@ -1,4 +1,4 @@
-import { TASK_STATUS_ORDER, TaskStatusType } from '@qcc/shared';
+import { TASK_STATUS_ORDER, TaskStatusType, WorkspaceRole } from '@qcc/shared';
 import { CheckCircle2 } from 'lucide-react';
 import type { ApiProjectCycle } from '@/features/projects/api/projects-api';
 import { STATUS_STYLES, StatusDot } from '@/features/tasks/components/task-status';
@@ -8,7 +8,15 @@ import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
 /** Báo cáo 1 đợt đã nghiệm thu, từ snapshot lưu lúc nghiệm thu (không đổi về sau) */
-export function CycleReportCard({ cycle, memberName }: { cycle: ApiProjectCycle; memberName: (userId: string) => string }) {
+export function CycleReportCard({
+  cycle,
+  memberName,
+  memberRole,
+}: {
+  cycle: ApiProjectCycle;
+  memberName: (userId: string) => string;
+  memberRole: (userId: string) => WorkspaceRole | null;
+}) {
   const report = cycle.reportSnapshot;
   const rate = report?.taskCount ? Math.round((report.completedCount / report.taskCount) * 100) : 0;
   const statusCounts = report
@@ -79,7 +87,7 @@ export function CycleReportCard({ cycle, memberName }: { cycle: ApiProjectCycle;
                   const name = memberName(entry.userId);
                   return (
                     <li key={entry.userId} className="flex items-center gap-3 px-3 py-2.5">
-                      <UserAvatar name={name} size="sm" />
+                      <UserAvatar name={name} role={memberRole(entry.userId)} size="sm" />
                       <span className="min-w-0 flex-1 truncate text-sm">{name}</span>
                       <div className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-muted sm:block">
                         <span className={cn('block h-full', percent === 100 ? 'bg-status-done' : 'bg-primary')} style={{ width: `${percent}%` }} />

@@ -12,6 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { toDateKey } from '@/lib/dates';
 import { TASK_TYPE_LABELS } from '@/features/tasks/components/task-status';
+import { ROLE_STYLES } from '@/components/app/role';
+import { WORKSPACE_ROLE_LABELS } from '@/lib/labels';
+import { cn } from '@/lib/utils';
 import type { TaskDraft } from './use-project-detail';
 
 interface TaskFormProps {
@@ -85,7 +88,9 @@ export function TaskForm({ mode, initial, members, cycle, saving, linkedTaskTitl
               <SelectContent>
                 {members.map((person) => (
                   <SelectItem key={person.userId} value={person.userId} disabled={!person.active && person.userId !== draft.ownerId}>
-                    {person.name}{person.active ? '' : ' · ngưng hoạt động'}
+                    <span className={cn('size-2 rounded-full', ROLE_STYLES[person.role].dot)} />
+                    {person.name}
+                    <span className="text-xs text-muted-foreground">{WORKSPACE_ROLE_LABELS[person.role]}{person.active ? '' : ' · ngưng hoạt động'}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -141,6 +146,7 @@ export function TaskForm({ mode, initial, members, cycle, saving, linkedTaskTitl
                       })
                     }
                   />
+                  <span className={cn('size-2 rounded-full', ROLE_STYLES[person.role].dot)} />
                   {person.name}
                 </label>
               ))}

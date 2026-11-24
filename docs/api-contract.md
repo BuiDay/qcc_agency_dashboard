@@ -158,7 +158,7 @@ workflow action hoặc `/move` để tránh bỏ qua các bước duyệt.
 | GET | `/notifications` | thành viên workspace | tối đa 100 thông báo mới nhất của actor |
 | POST | `/notifications/:id/read` | chủ sở hữu thông báo | thông báo đã đánh dấu `readAt` |
 | POST | `/notifications/read-all` | thành viên workspace | số thông báo được cập nhật |
-| GET | `/tasks/workload` | admin hoặc Leader của project | tổng hợp task theo người được giao: tổng, chờ nhận, quá hạn, hôm nay, đang làm, hoàn thành |
+| GET | `/tasks/workload` | admin hoặc Leader của project | tổng hợp task theo người được giao: `{ userId, name, email, role, total, pending, overdue, dueToday, inProgress, done }[]` (`role` = vai trò workspace, null nếu không còn member) |
 
 `GET /tasks` hỗ trợ bỏ `projectId` để lấy task toàn workspace; query `ownerId`
 được frontend dùng cho trang “Việc của tôi”. Task truy vấn qua danh sách workspace

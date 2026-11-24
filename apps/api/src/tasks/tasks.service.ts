@@ -263,9 +263,22 @@ export class TasksService {
         }
       }
     }
-    return [...byUser.values()].sort(
-      (a, b) => b.overdue - a.overdue || b.inProgress - a.inProgress,
+    // Vai trò trong workspace (để giao diện tô màu theo vai trò)
+    const roles = new Map(
+      (
+        await this.members
+          .find({
+            workspaceId: new Types.ObjectId(actor.workspaceId),
+            userId: { $in: [...byUser.keys()].map((id) => new Types.ObjectId(id)) },
+          })
+          .select('userId role')
+          .lean()
+          .exec()
+      ).map((member) => [member.userId.toString(), member.role]),
     );
+    return [...byUser.values()]
+      .map((item) => ({ ...item, role: roles.get(item.userId) ?? null }))
+      .sort((a, b) => b.overdue - a.overdue || b.inProgress - a.inProgress);
   }
 
   async get(actor: Actor, taskId: string) {

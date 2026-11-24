@@ -163,6 +163,8 @@ export function useProjectDetail(projectId: string) {
     (userId: string) => teamById.get(userId)?.name ?? (userId === user?.id ? user.name : 'Thành viên dự án'),
     [teamById, user],
   );
+  /** Vai trò workspace của thành viên dự án (để tô màu avatar) */
+  const memberRole = (userId: string) => teamById.get(userId)?.role ?? null;
   const canMoveTask = (task: ApiTask) => canMutateTasks && (canManageTasks || task.ownerId === user?.id);
   const canMoveToStatus = (status: TaskStatusType) => canManageTasks || !STAFF_LOCKED_STATUSES.includes(status);
 
@@ -337,7 +339,7 @@ export function useProjectDetail(projectId: string) {
     // quyền
     isAdmin, isProjectLeader, canManageTasks, canMutateTasks, canMoveTask, canMoveToStatus,
     // tiện ích
-    memberName, load,
+    memberName, memberRole, load,
     // thao tác
     createCycle, requestDelay, reviewDelay, setDelayDate, acceptCycle,
     saveTask, runTaskAction, move, archive,

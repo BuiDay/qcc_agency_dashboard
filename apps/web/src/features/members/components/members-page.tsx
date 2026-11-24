@@ -6,6 +6,7 @@ import { MoreHorizontal, Pencil, Plus, Power, Search, ShieldAlert, UsersRound } 
 import type { WorkspaceMember } from '@/features/members/api/members-api';
 import { EmptyState } from '@/components/app/empty-state';
 import { PageBody, PageHeader } from '@/components/app/page-header';
+import { RoleBadge, RoleLegend } from '@/components/app/role';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -24,14 +25,6 @@ import { ASSIGNABLE_ROLES, MemberFormDialog, MemberStatusDialog } from './member
 import { useMembers } from './use-members';
 
 type Dialog = { kind: 'create' } | { kind: 'edit' | 'status'; member: WorkspaceMember } | null;
-
-const ROLE_TONE: Partial<Record<WorkspaceRole, string>> = {
-  [WorkspaceRole.Admin]: 'bg-gradient-to-r from-primary to-violet-500 text-white',
-  [WorkspaceRole.Leader]: 'bg-amber-400 text-amber-950',
-  [WorkspaceRole.Designer]: 'bg-pink-500 text-white',
-  [WorkspaceRole.Editor]: 'bg-sky-500 text-white',
-  [WorkspaceRole.ContentWriter]: 'bg-emerald-500 text-white',
-};
 
 /** Trang Nhân sự (chỉ Admin): tạo tài khoản, đổi vai trò, tạm ngưng */
 export function MembersPage() {
@@ -92,6 +85,7 @@ export function MembersPage() {
             </SelectContent>
           </Select>
         </div>
+        <RoleLegend roles={ASSIGNABLE_ROLES} />
 
         {state.loading ? (
           <div className="space-y-2">{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-14 w-full" />)}</div>
@@ -110,17 +104,13 @@ export function MembersPage() {
                 return (
                   <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto_2.5rem] items-center gap-4 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem]">
                     <div className={cn('flex min-w-0 items-center gap-3', !item.active && 'opacity-60')}>
-                      <UserAvatar name={item.name} size="md" />
+                      <UserAvatar name={item.name} role={item.role} size="md" />
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{item.name}{isSelf ? <span className="font-normal text-muted-foreground"> (bạn)</span> : null}</p>
                         <p className="truncate text-xs text-muted-foreground">{item.email}</p>
                       </div>
                     </div>
-                    <span>
-                      <span className={cn('rounded-full px-2.5 py-1 text-xs font-bold', ROLE_TONE[item.role] ?? 'bg-muted text-muted-foreground')}>
-                        {WORKSPACE_ROLE_LABELS[item.role]}
-                      </span>
-                    </span>
+                    <span><RoleBadge role={item.role} /></span>
                     <span className="hidden items-center gap-1.5 text-sm md:flex">
                       <span className={cn('size-2 rounded-full', item.active ? 'bg-success' : 'bg-muted-foreground/40')} />
                       {item.active ? 'Đang hoạt động' : 'Tạm ngưng'}

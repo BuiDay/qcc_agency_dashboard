@@ -1,5 +1,8 @@
+import type { WorkspaceRole } from '@qcc/shared';
+
 export interface WorkloadItem {
   userId: string;
+  role: WorkspaceRole | null;
   name: string;
   email: string;
   total: number;
