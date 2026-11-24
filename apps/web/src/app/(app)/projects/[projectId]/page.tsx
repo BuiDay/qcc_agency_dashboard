@@ -1,4 +1,4 @@
-import { ProjectDetailPage } from '@/features/projects/components/project-detail-page';
+import { ProjectDetailPage } from '@/features/projects/components/detail/project-detail-page';
 
 export default function ProjectDetailRoute() {
   return <ProjectDetailPage />;

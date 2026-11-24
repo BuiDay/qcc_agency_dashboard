@@ -9,7 +9,16 @@ Bối cảnh chung xem CLAUDE.md ở gốc repo. File này là quy tắc riêng 
   enum/type dùng chung import từ packages/shared.
 - Auth bằng httpOnly cookie từ backend; middleware Next chặn route theo đăng nhập và vai trò.
 
-## Cấu trúc
+## Cấu trúc (đã áp dụng cho trang Dự án)
+- Mỗi trang lớn: `features/<domain>/components/<trang>/` gồm 1 hook dữ liệu `use-<trang>.ts` (gọi API, quyền,
+  thao tác, toast) + file trang ghép các component nhỏ (mỗi file < ~250 dòng, 1 nhiệm vụ). Route trong `app/` chỉ import trang.
+- Dùng chung: `src/lib/errors.ts` (getErrorMessage), `src/lib/dates.ts`, `src/lib/labels.ts`,
+  `features/tasks/components/task-status.tsx` (StatusBadge/StatusDot/TaskChip, màu trạng thái).
+- UI: component shadcn trong `src/components/ui` (thêm bằng `pnpm dlx shadcn@latest add <tên>`, cần Node ≥ 20);
+  token màu trong `src/app/globals.css` (bg-status-*, text-danger…). Thông báo dùng `toast` (sonner), không tự làm toast.
+- `src/app/legacy.css`: CSS cũ của các trang CHƯA làm lại. Làm lại trang nào thì xoá CSS của trang đó; không thêm CSS mới vào đây.
+
+## Cấu trúc gốc
 - app/(auth)/login, app/(app)/... cho khu nội bộ; chừa sẵn app/(portal)/... cho khách (chưa làm).
 - src/features/<domain>/ (tasks, board, projects, clients, members...) chứa components, hooks, api.
 - src/lib/permissions.ts: can() phía client chỉ để ẩn/hiện nút (backend mới là nơi chặn thật).

@@ -193,6 +193,16 @@ export function updateProject(
   });
 }
 
+/** Nhân sự còn có thể thêm vào dự án (Admin, Leader dự án) */
+export async function listAvailableMembers(projectId: string): Promise<{ userId: string; name: string; email: string; role: WorkspaceRole }[]> {
+  const rows = await request<{ role: WorkspaceRole; userId: { _id: string; name: string; email: string } | null }[]>(
+    `/projects/${encodeURIComponent(projectId)}/members`,
+  );
+  return rows
+    .filter((row) => row.userId)
+    .map((row) => ({ userId: row.userId!._id, name: row.userId!.name, email: row.userId!.email, role: row.role }));
+}
+
 export function addProjectMembers(projectId: string, memberIds: string[]) {
   return request<ApiProject>(`/projects/${projectId}/members`, {
     method: 'POST',

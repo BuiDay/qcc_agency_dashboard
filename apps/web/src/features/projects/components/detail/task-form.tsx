@@ -1,0 +1,174 @@
+'use client';
+
+import { FormEvent, useState } from 'react';
+import { TaskType } from '@qcc/shared';
+import { Link2, X } from 'lucide-react';
+import type { ApiProjectCycle, ApiProjectTeamMember } from '@/features/projects/api/projects-api';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { toDateKey } from '@/lib/dates';
+import { TASK_TYPE_LABELS } from '@/features/tasks/components/task-status';
+import type { TaskDraft } from './use-project-detail';
+
+interface TaskFormProps {
+  mode: 'create' | 'edit';
+  initial: TaskDraft;
+  members: ApiProjectTeamMember[];
+  /** Đợt đang thực hiện: giới hạn ngày chọn */
+  cycle: ApiProjectCycle | null;
+  saving: boolean;
+  linkedTaskTitle: (taskId: string) => string;
+  onSubmit: (draft: TaskDraft) => void;
+  onCancel: () => void;
+}
+
+export function TaskForm({ mode, initial, members, cycle, saving, linkedTaskTitle, onSubmit, onCancel }: TaskFormProps) {
+  const [draft, setDraft] = useState(initial);
+  const set = (patch: Partial<TaskDraft>) => setDraft((current) => ({ ...current, ...patch }));
+  const minDate = cycle ? toDateKey(cycle.startDate) : undefined;
+  const maxDate = cycle ? toDateKey(cycle.acceptanceDueDate) : undefined;
+  const collaborators = members.filter((person) => person.active && person.userId !== draft.ownerId);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    onSubmit(draft);
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-1 flex-col">
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        {mode === 'create' && draft.previousTaskId ? (
+          <div className="flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-xs text-accent-foreground">
+            <Link2 className="size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              Task tiếp theo của <strong>{linkedTaskTitle(draft.previousTaskId)}</strong>
+            </span>
+            <Button type="button" variant="ghost" size="icon" className="size-6" aria-label="Bỏ liên kết" onClick={() => set({ previousTaskId: '' })}>
+              <X />
+            </Button>
+          </div>
+        ) : null}
+
+        <Field label="Tên task" htmlFor="task-title" required>
+          <Input
+            id="task-title"
+            autoFocus
+            required
+            maxLength={200}
+            value={draft.title}
+            onChange={(e) => set({ title: e.target.value })}
+            placeholder="VD: Thiết kế 3 ảnh bài ra mắt menu"
+          />
+        </Field>
+
+        <Field label="Mô tả / brief" htmlFor="task-description">
+          <Textarea
+            id="task-description"
+            rows={6}
+            maxLength={20000}
+            value={draft.description}
+            onChange={(e) => set({ description: e.target.value })}
+            placeholder="Mục tiêu, yêu cầu, tài liệu tham khảo…"
+          />
+        </Field>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Người phụ trách" required>
+            <Select value={draft.ownerId} onValueChange={(ownerId) => set({ ownerId })}>
+              <SelectTrigger className="w-full" aria-label="Người phụ trách">
+                <SelectValue placeholder={members.some((p) => p.active) ? 'Chọn người' : 'Chưa có thành viên'} />
+              </SelectTrigger>
+              <SelectContent>
+                {members.map((person) => (
+                  <SelectItem key={person.userId} value={person.userId} disabled={!person.active && person.userId !== draft.ownerId}>
+                    {person.name}{person.active ? '' : ' · ngưng hoạt động'}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Loại task">
+            <Select
+              value={draft.taskType}
+              onValueChange={(value) =>
+                set({ taskType: value as TaskType, airAt: value === TaskType.Publication ? draft.airAt : '' })
+              }
+            >
+              <SelectTrigger className="w-full" aria-label="Loại task"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.values(TaskType).map((type) => (
+                  <SelectItem key={type} value={type}>{TASK_TYPE_LABELS[type]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Hạn hoàn thành" htmlFor="task-due">
+            <Input id="task-due" type="date" min={minDate} max={maxDate} value={draft.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
+          </Field>
+          {draft.taskType === TaskType.Publication ? (
+            <Field label="Ngày giờ air" htmlFor="task-air" required>
+              <Input
+                id="task-air"
+                type="datetime-local"
+                required
+                min={minDate ? `${minDate}T00:00` : undefined}
+                max={maxDate ? `${maxDate}T23:59` : undefined}
+                value={draft.airAt}
+                onChange={(e) => set({ airAt: e.target.value })}
+              />
+            </Field>
+          ) : null}
+        </div>
+        <p className="text-xs text-muted-foreground">Hạn và ngày air phải nằm trong thời gian của đợt đang mở.</p>
+
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Người phối hợp</legend>
+          {collaborators.length ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {collaborators.map((person) => (
+                <label key={person.userId} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={draft.collaboratorIds.includes(person.userId)}
+                    onCheckedChange={(checked) =>
+                      set({
+                        collaboratorIds: checked
+                          ? [...draft.collaboratorIds, person.userId]
+                          : draft.collaboratorIds.filter((id) => id !== person.userId),
+                      })
+                    }
+                  />
+                  {person.name}
+                </label>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Chưa có thành viên khác trong dự án.</p>
+          )}
+        </fieldset>
+      </div>
+
+      <footer className="flex justify-end gap-2 border-t px-5 py-3">
+        <Button type="button" variant="outline" onClick={onCancel} disabled={saving}>Hủy</Button>
+        <Button type="submit" disabled={saving || !draft.title.trim() || !draft.ownerId}>
+          {saving ? 'Đang lưu…' : mode === 'create' ? 'Tạo task' : 'Lưu thay đổi'}
+        </Button>
+      </footer>
+    </form>
+  );
+}
+
+function Field({ label, htmlFor, required, children }: { label: string; htmlFor?: string; required?: boolean; children: React.ReactNode }) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={htmlFor}>
+        {label}
+        {required ? <span className="text-danger">*</span> : null}
+      </Label>
+      {children}
+    </div>
+  );
+}

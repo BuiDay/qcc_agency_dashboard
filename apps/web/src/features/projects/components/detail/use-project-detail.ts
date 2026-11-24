@@ -1,0 +1,347 @@
+'use client';
+
+// Dữ liệu + quyền + thao tác của trang chi tiết dự án. Không chứa giao diện.
+import {
+  ProjectCycleStatus,
+  STAFF_LOCKED_STATUSES,
+  TaskStatusType,
+  TaskType,
+  WorkspaceRole,
+} from '@qcc/shared';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { useAuth } from '@/features/auth/auth-provider';
+import {
+  acceptProjectCycle,
+  ApiProject,
+  ApiProjectCycle,
+  ApiProjectTeamMember,
+  createProjectCycle,
+  getProject,
+  getProjectCycles,
+  getProjectTeam,
+  requestCycleDelay,
+  reviewCycleDelay,
+  setCycleAcceptanceDate,
+} from '@/features/projects/api/projects-api';
+import {
+  ApiTask,
+  archiveTask,
+  createTask,
+  listProjectTasks,
+  moveTask,
+  updateTask,
+} from '@/features/tasks/api/tasks-api';
+import { cycleDateToIso, dateTimeToIso, dueDateToIso } from '@/lib/dates';
+import { getErrorMessage } from '@/lib/errors';
+
+export interface TaskDraft {
+  title: string;
+  description: string;
+  ownerId: string;
+  collaboratorIds: string[];
+  /** YYYY-MM-DD */
+  dueDate: string;
+  taskType: TaskType;
+  /** giá trị datetime-local */
+  airAt: string;
+  /** Task trước khi tạo "task tiếp theo" ('' = không liên kết) */
+  previousTaskId: string;
+}
+
+export const EMPTY_DRAFT: TaskDraft = {
+  title: '',
+  description: '',
+  ownerId: '',
+  collaboratorIds: [],
+  dueDate: '',
+  taskType: TaskType.Normal,
+  airAt: '',
+  previousTaskId: '',
+};
+
+export type MovePosition = { afterTaskId?: string; beforeTaskId?: string };
+
+/** Chạy thao tác: báo thành công/lỗi bằng toast, trả về true nếu thành công */
+async function attempt(action: () => Promise<unknown>, success: string): Promise<boolean> {
+  try {
+    await action();
+    toast.success(success);
+    return true;
+  } catch (error) {
+    toast.error(getErrorMessage(error));
+    return false;
+  }
+}
+
+export function useProjectDetail(projectId: string) {
+  const { member, user } = useAuth();
+  const [project, setProject] = useState<ApiProject | null>(null);
+  const [cycles, setCycles] = useState<ApiProjectCycle[]>([]);
+  const [selectedCycleId, setSelectedCycleId] = useState('');
+  const [team, setTeam] = useState<ApiProjectTeamMember[]>([]);
+  const [tasks, setTasks] = useState<ApiTask[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState('');
+  const [taskError, setTaskError] = useState('');
+  const [busyTaskId, setBusyTaskId] = useState('');
+  const [cycleSaving, setCycleSaving] = useState(false);
+  const loadRequestId = useRef(0);
+
+  /** Tải dự án, đợt, đội ngũ rồi task của đợt đang chọn. showLoading=false: tải ngầm sau thao tác. */
+  const load = useCallback(async (showLoading = true, preferredCycleId?: string) => {
+    const requestId = ++loadRequestId.current;
+    const isLatest = () => requestId === loadRequestId.current;
+    setTaskError('');
+    if (showLoading) {
+      setLoading(true);
+      setPageError('');
+    }
+    try {
+      const [projectData, projectCycles, projectTeam] = await Promise.all([
+        getProject(projectId),
+        getProjectCycles(projectId),
+        getProjectTeam(projectId),
+      ]);
+      if (!isLatest()) return;
+      // Ưu tiên: đợt vừa yêu cầu → đợt đang xem → đợt đang thực hiện → đợt mới nhất
+      const cycle =
+        projectCycles.find((item) => item._id === preferredCycleId) ??
+        projectCycles.find((item) => item._id === selectedCycleId) ??
+        projectCycles.find((item) => item.status === ProjectCycleStatus.Active) ??
+        projectCycles[0];
+      const cycleId = cycle?._id ?? '';
+      setProject(projectData);
+      setCycles(projectCycles);
+      setTeam(projectTeam);
+      if (cycleId !== selectedCycleId) setSelectedCycleId(cycleId);
+      try {
+        const projectTasks = await listProjectTasks(projectId, cycleId || undefined);
+        if (isLatest()) setTasks(projectTasks);
+      } catch (error) {
+        if (!isLatest()) return;
+        if (showLoading) setTasks([]);
+        setTaskError(getErrorMessage(error));
+      }
+    } catch (error) {
+      if (!isLatest()) return;
+      if (showLoading) setPageError(getErrorMessage(error));
+      else toast.error('Không thể tải dữ liệu mới nhất. Vui lòng thử lại.');
+    } finally {
+      if (isLatest()) setLoading(false);
+    }
+  }, [projectId, selectedCycleId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // ----- Quyền & dữ liệu suy ra -----
+  const isAdmin = member?.role === WorkspaceRole.Admin;
+  const isProjectLeader = Boolean(project && user && project.leaderIds.includes(user.id));
+  /** Admin/Leader: quản lý task và thấy toàn bộ task; người khác chỉ thấy task giao cho mình */
+  const canManageTasks = isAdmin || isProjectLeader;
+  const visibleTasks = useMemo(
+    () => (canManageTasks ? tasks : tasks.filter((task) => task.ownerId === user?.id)),
+    [canManageTasks, tasks, user?.id],
+  );
+  const selectedCycle = cycles.find((cycle) => cycle._id === selectedCycleId) ?? null;
+  const activeCycle = selectedCycle?.status === ProjectCycleStatus.Active ? selectedCycle : null;
+  const hasActiveCycle = cycles.some((cycle) => cycle.status === ProjectCycleStatus.Active);
+  /** Chỉ thao tác task khi đang xem đợt đang thực hiện */
+  const canMutateTasks = Boolean(activeCycle);
+  /** Người nhận được task: thành viên dự án, trừ Admin/Client */
+  const taskMembers = useMemo(
+    () => team.filter((person) => person.role !== WorkspaceRole.Admin && person.role !== WorkspaceRole.Client),
+    [team],
+  );
+  const teamById = useMemo(() => new Map(team.map((person) => [person.userId, person])), [team]);
+  // Nghiệm thu tính trên toàn bộ task của đợt, không chỉ task đang hiển thị
+  const incompleteCount = tasks.filter((task) => task.statusType !== TaskStatusType.Done).length;
+
+  const memberName = useCallback(
+    (userId: string) => teamById.get(userId)?.name ?? (userId === user?.id ? user.name : 'Thành viên dự án'),
+    [teamById, user],
+  );
+  const canMoveTask = (task: ApiTask) => canMutateTasks && (canManageTasks || task.ownerId === user?.id);
+  const canMoveToStatus = (status: TaskStatusType) => canManageTasks || !STAFF_LOCKED_STATUSES.includes(status);
+
+  // ----- Đợt dự án -----
+  async function withCycleSaving(action: () => Promise<unknown>, success: string, preferredCycleId?: () => string) {
+    setCycleSaving(true);
+    const ok = await attempt(action, success);
+    if (ok) await load(false, preferredCycleId?.());
+    setCycleSaving(false);
+    return ok;
+  }
+
+  function createCycle(input: { name: string; startDate: string; acceptanceDueDate: string }) {
+    let createdId = '';
+    return withCycleSaving(
+      async () => {
+        const created = await createProjectCycle(projectId, {
+          name: input.name,
+          startDate: cycleDateToIso(input.startDate) ?? '',
+          acceptanceDueDate: cycleDateToIso(input.acceptanceDueDate) ?? '',
+        });
+        createdId = created._id;
+        setSelectedCycleId(created._id);
+      },
+      'Đã tạo đợt mới và các task báo cáo cho Leader.',
+      () => createdId,
+    );
+  }
+
+  const requestDelay = (reason: string) =>
+    activeCycle
+      ? withCycleSaving(() => requestCycleDelay(projectId, activeCycle._id, reason), 'Đã gửi lý do trễ và thông báo Admin.')
+      : Promise.resolve(false);
+
+  const reviewDelay = (requestId: string, approved: boolean, note: string) =>
+    selectedCycle
+      ? withCycleSaving(
+          () => reviewCycleDelay(projectId, selectedCycle._id, requestId, approved, note),
+          approved ? 'Đã duyệt yêu cầu gia hạn.' : 'Đã từ chối yêu cầu gia hạn.',
+        )
+      : Promise.resolve(false);
+
+  const setDelayDate = (requestId: string, dateKey: string) =>
+    activeCycle
+      ? withCycleSaving(
+          () => setCycleAcceptanceDate(projectId, activeCycle._id, requestId, cycleDateToIso(dateKey) ?? ''),
+          'Đã cập nhật hạn nghiệm thu mới.',
+        )
+      : Promise.resolve(false);
+
+  const acceptCycle = (note: string) =>
+    activeCycle && incompleteCount === 0
+      ? withCycleSaving(() => acceptProjectCycle(projectId, activeCycle._id, note), 'Đợt đã được nghiệm thu và lưu báo cáo.')
+      : Promise.resolve(false);
+
+  // ----- Task -----
+  /** Đặt task trả về từ API vào danh sách (giữ task dù lần tải ngầm sau đó lỗi/thiếu) */
+  const upsertTask = (updated: ApiTask) =>
+    setTasks((current) =>
+      current.some((task) => task._id === updated._id)
+        ? current.map((task) => (task._id === updated._id ? updated : task))
+        : [updated, ...current],
+    );
+
+  /** Tạo/sửa task từ form. Trả về task đã lưu, hoặc null nếu lỗi. */
+  async function saveTask(draft: TaskDraft, editing: ApiTask | null): Promise<ApiTask | null> {
+    if (!canMutateTasks || !draft.title.trim() || !draft.ownerId) return null;
+    const airAt = dateTimeToIso(draft.airAt);
+    if (draft.taskType === TaskType.Publication && !airAt) {
+      toast.error('Lịch lên bài cần có ngày và giờ air.');
+      return null;
+    }
+    const dueDate = dueDateToIso(draft.dueDate);
+    const activeIds = new Set(taskMembers.filter((person) => person.active).map((person) => person.userId));
+    const collaboratorIds = draft.collaboratorIds.filter((id) => id !== draft.ownerId && activeIds.has(id));
+    const publication = draft.taskType === TaskType.Publication && airAt ? { airAt } : {};
+    try {
+      const saved = editing
+        ? await updateTask(editing._id, {
+            title: draft.title.trim(),
+            description: draft.description.trim(),
+            ...(draft.ownerId !== editing.ownerId ? { ownerId: draft.ownerId } : {}),
+            collaboratorIds,
+            dueDate: dueDate ?? null,
+            taskType: draft.taskType,
+            ...publication,
+          })
+        : await createTask({
+            title: draft.title.trim(),
+            description: draft.description.trim() || undefined,
+            projectId,
+            ownerId: draft.ownerId,
+            collaboratorIds,
+            taskType: draft.taskType,
+            ...(dueDate ? { dueDate } : {}),
+            ...publication,
+            ...(draft.previousTaskId ? { previousTaskId: draft.previousTaskId } : {}),
+          });
+      toast.success(
+        editing
+          ? 'Đã cập nhật task'
+          : canManageTasks || saved.ownerId === user?.id
+            ? 'Đã tạo task'
+            : `Đã tạo task và giao cho ${memberName(saved.ownerId)}.`,
+      );
+      upsertTask(saved);
+      await load(false, saved.cycleId);
+      upsertTask(saved);
+      return saved;
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      return null;
+    }
+  }
+
+  /** Thao tác quy trình (tiếp nhận, báo bận, nộp, duyệt...). Trả về task mới hoặc null. */
+  async function runTaskAction(taskId: string, action: () => Promise<ApiTask>, success: string) {
+    setBusyTaskId(taskId);
+    try {
+      const updated = await action();
+      upsertTask(updated);
+      toast.success(success);
+      await load(false);
+      upsertTask(updated);
+      return updated;
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      await load(false);
+      return null;
+    } finally {
+      setBusyTaskId('');
+    }
+  }
+
+  /** Kéo thả / đổi trạng thái: cập nhật ngay trên giao diện, lỗi thì trả về chỗ cũ */
+  async function move(task: ApiTask, statusType: TaskStatusType, position: MovePosition = {}) {
+    if (!canMoveTask(task)) {
+      toast.error('Bạn chỉ có thể di chuyển task được giao cho mình.');
+      return;
+    }
+    if (!canMoveToStatus(statusType)) {
+      toast.error('Bạn chưa thể chuyển task tới cột này.');
+      return;
+    }
+    if (task.statusType === statusType && !position.afterTaskId && !position.beforeTaskId) return;
+    const previous = tasks;
+    setTasks((current) => current.map((item) => (item._id === task._id ? { ...item, statusType } : item)));
+    setBusyTaskId(task._id);
+    try {
+      upsertTask(await moveTask(task._id, statusType, position));
+    } catch (error) {
+      setTasks(previous);
+      toast.error(getErrorMessage(error));
+    } finally {
+      setBusyTaskId('');
+    }
+  }
+
+  async function archive(task: ApiTask) {
+    setBusyTaskId(task._id);
+    const ok = await attempt(() => archiveTask(task._id), 'Đã lưu trữ task');
+    if (ok) await load(false);
+    setBusyTaskId('');
+    return ok;
+  }
+
+  return {
+    // dữ liệu
+    project, cycles, team, tasks, visibleTasks, taskMembers, loading, pageError, taskError,
+    selectedCycle, selectedCycleId, setSelectedCycleId, activeCycle, hasActiveCycle, incompleteCount,
+    busyTaskId, cycleSaving, currentUserId: user?.id,
+    // quyền
+    isAdmin, isProjectLeader, canManageTasks, canMutateTasks, canMoveTask, canMoveToStatus,
+    // tiện ích
+    memberName, load,
+    // thao tác
+    createCycle, requestDelay, reviewDelay, setDelayDate, acceptCycle,
+    saveTask, runTaskAction, move, archive,
+  };
+}
+
+export type ProjectDetail = ReturnType<typeof useProjectDetail>;
