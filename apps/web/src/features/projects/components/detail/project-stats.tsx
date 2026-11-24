@@ -21,12 +21,12 @@ export function ProjectStats({ tasks, mineOnly }: { tasks: ApiTask[]; mineOnly: 
       <StatTile label="Chờ tiếp nhận" value={pending} hint="Chưa ai nhận việc" icon={Inbox} tone="lime" />
       <StatTile label="Chờ khách duyệt" value={waitingClient} hint="Đang ở phía khách" icon={Hourglass} tone="violet" />
       <StatTile label="Quá hạn" value={overdue} hint="Cần theo dõi" icon={AlertTriangle} tone="red" />
-      <div className="col-span-2 rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-lime-50 p-4 lg:col-span-1">
+      <div className="col-span-2 rounded-2xl border border-emerald-100 bg-emerald-50/80 p-4 lg:col-span-1">
         <div className="flex items-baseline justify-between">
           <p className="text-xs font-semibold text-foreground/70">Hoàn thành</p>
           <p className="text-2xl font-extrabold tracking-tight text-emerald-600 tabular-nums">{progress}%</p>
         </div>
-        <Progress value={progress} className="mt-3 h-2 bg-white [&>[data-slot=progress-indicator]]:bg-gradient-to-r [&>[data-slot=progress-indicator]]:from-emerald-500 [&>[data-slot=progress-indicator]]:to-lime-400" aria-label={`Hoàn thành ${progress}%`} />
+        <Progress value={progress} className="mt-3 h-2 bg-white [&>[data-slot=progress-indicator]]:bg-emerald-500" aria-label={`Hoàn thành ${progress}%`} />
         <p className="mt-2 text-xs text-muted-foreground tabular-nums">{done} / {tasks.length} task</p>
       </div>
     </section>

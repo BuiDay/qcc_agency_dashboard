@@ -58,9 +58,7 @@ export function MyTasksPage() {
         <PageHeader eyebrow="Không gian của bạn" title="Việc của tôi" />
 
         {/* Băng chào mừng: biết ngay hôm nay cần làm gì */}
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-[#5b4ff0] to-[#7c5cf5] p-6 text-white shadow-primary md:p-7">
-          <div className="pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-highlight/30 blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-20 left-1/3 size-56 rounded-full bg-pink-400/30 blur-3xl" />
+        <section className="relative overflow-hidden rounded-3xl bg-primary p-6 text-white shadow-primary md:p-7">
           <div className="relative flex flex-wrap items-center justify-between gap-5">
             <div className="min-w-0">
               <p className="text-sm font-medium text-white/80 first-letter:uppercase">{today}</p>

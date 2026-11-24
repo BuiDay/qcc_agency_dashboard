@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
  * Class viết đầy đủ để Tailwind quét được.
  */
 export const ROLE_STYLES: Record<WorkspaceRole, { badge: string; avatar: string; dot: string }> = {
-  [WorkspaceRole.Admin]: { badge: 'bg-gradient-to-r from-primary to-violet-500 text-white', avatar: 'bg-gradient-to-br from-primary to-violet-500 text-white', dot: 'bg-primary' },
+  [WorkspaceRole.Admin]: { badge: 'bg-primary text-white', avatar: 'bg-primary text-white', dot: 'bg-primary' },
   [WorkspaceRole.Leader]: { badge: 'bg-amber-400 text-amber-950', avatar: 'bg-amber-400 text-amber-950', dot: 'bg-amber-400' },
   [WorkspaceRole.Designer]: { badge: 'bg-pink-500 text-white', avatar: 'bg-pink-500 text-white', dot: 'bg-pink-500' },
   [WorkspaceRole.Editor]: { badge: 'bg-sky-500 text-white', avatar: 'bg-sky-500 text-white', dot: 'bg-sky-500' },
