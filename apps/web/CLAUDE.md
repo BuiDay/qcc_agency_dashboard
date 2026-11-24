@@ -19,6 +19,10 @@ Bối cảnh chung xem CLAUDE.md ở gốc repo. File này là quy tắc riêng 
 - Phong cách QCC (đã chốt, người dùng thích hơn kiểu tối giản): font Be Vietnam Pro, tiêu đề `page-title` rất đậm có chấm xanh,
   nhãn `eyebrow` in hoa xanh, xanh lá chanh `bg-highlight` cho logo/ô dự án/biểu tượng, nút chính xanh tím có bóng, nền #f7f8fc,
   thẻ trắng `rounded-2xl border shadow-card`, tab lọc dạng gạch chân `<TabsList variant="line">`.
+- Màu (đã chốt, giao diện nhiều màu): sidebar gradient xanh tím + mục chọn xanh lá chanh; số liệu dùng `StatTile`
+  (`src/components/app/stat-tile.tsx`, tone theo ý nghĩa: red quá hạn, amber hôm nay, indigo chờ nhận, violet chờ khách…);
+  màu trạng thái lấy từ `STATUS_STYLES` (dot/column/bar/edge); màu dự án `projectColor(name)`; avatar `UserAvatar` màu đậm.
+  Không tự đặt màu lẻ ngoài các bảng này.
 - Khung trang: `<PageBody>` + `<PageHeader eyebrow title description back actions>` (`src/components/app/page-header.tsx`);
   avatar dùng `UserAvatar`/`AvatarStack`, trạng thái trống dùng `EmptyState` (`src/components/app/`).
 - Mở thẳng 1 task: `/projects/<id>?task=<taskId>` (dùng ở Việc của tôi, Thông báo).
