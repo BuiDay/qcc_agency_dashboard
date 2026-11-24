@@ -24,23 +24,57 @@
 - Frontend dùng same-origin `/api` rewrite; backend nhận alias cookie cũ `refresh_token`, chuẩn hóa sang `qcc_refresh`, và xóa cookie cũ/không hợp lệ khi refresh bị từ chối. Đã xác định `COOKIE_DOMAIN` local chứa scheme/port gây lỗi Express khi xóa cookie; backend giờ chuẩn hóa hostname và bỏ Domain cho localhost/IP. Người dùng cần đăng nhập lại sau khi API cập nhật để cookie refresh được cấp theo secret hiện tại.
 - Auth refresh và JWT strategy tra cứu member theo `_id` rồi xác thực riêng user/workspace/active. JWT strategy ưu tiên Bearer token mới khi request có cả Bearer và cookie access cũ; cookie vẫn là fallback. Khi request refresh không có cookie, backend không gửi lệnh xóa cookie để tránh race với login. Đã thêm unit test cho các luồng.
 - Trang “Việc của tôi” đã dựng theo đặc tả bằng mock data: nhóm theo hạn, lọc trạng thái/dự án, chi tiết task, tiếp nhận và báo bận.
+- Trang Dự án đã được làm mới responsive: tổng quan số dự án, tìm theo tên/dịch vụ, thẻ trạng thái rõ ràng, empty state và nút thao tác nhất quán; không giả lập số lượng task khi chưa có API tổng hợp.
+- Đã bổ sung đặc tả UI trang Dự án tại [docs/design/screens/du-an.md](./design/screens/du-an.md); UI giữ nguyên API và dữ liệu hiện có để sau này mở rộng sang trang chi tiết/board.
+- Đã triển khai `/projects/:projectId`: Kanban theo 8 `statusType`, tiến độ/việc quá hạn/chờ tiếp nhận, lọc task, hiển thị người phụ trách, tạo/sửa/giao lại task, kéo thả/chuyển cột, tiếp nhận/báo bận/nộp duyệt/duyệt/ghi nhận khách duyệt và lưu trữ theo quyền.
+- Bổ sung `GET /projects/:id/team` có kiểm tra quyền đọc project để trả tên đội ngũ theo userId; cập nhật API contract và đặc tả [chi tiết dự án](./design/screens/chi-tiet-du-an.md). Checklist, bình luận và tệp đính kèm chưa có API nên chưa đưa vào giao diện theo phạm vi đã chọn.
+- Xác minh API: 34/34 unit test và build thành công; frontend lint/build thành công.
+- Đã chốt nghiệp vụ task `normal/publication`, chu kỳ dự án, ngày nghiệm thu dự kiến/thực tế, snapshot báo cáo khi đóng đợt; cập nhật mô hình dữ liệu ở [CLAUDE.md](../CLAUDE.md), quyết định và sitemap.
+- Đã đặc tả Calendar dự án ở [lich-du-an.md](./design/screens/lich-du-an.md): `dueDate` cho hạn công việc, `airAt` cho lịch air; cùng một task có thể có cả hai event.
+- Đã chốt luồng delay nghiệm thu: task chưa xong thì Leader gửi lý do, Admin nhận thông báo và duyệt/từ chối; chỉ sau khi duyệt Leader mới nhập hạn mới. Từ chối giữ nguyên deadline, đợt vẫn mở.
+- Đã triển khai shared enum, schema/API chu kỳ, xin/duyệt/từ chối delay, đặt hạn mới sau duyệt, snapshot nghiệm thu và khóa task ở đợt đã nghiệm thu.
+- Khi tạo đợt, backend tự giao task báo cáo tiến độ cho Leader mỗi thứ Hai trong khoảng đợt và task tổng kết hạn ngày nghiệm thu; gia hạn sẽ bổ sung các thứ Hai mới, dời hạn task tổng kết và ghi activity. Đọc danh sách đợt active sẽ tự bù task báo cáo còn thiếu; frontend tải đúng task thuộc đợt vừa tạo. Backend build và frontend lint thành công.
+- API exception filter giữ lại mã lỗi cụ thể bên trong response NestJS thay vì đổi mọi lỗi 409 thành `CONFLICT`, giúp debug đúng nguyên nhân.
+- Sửa API build target Node16 để giữ native `import()` của `fractional-indexing` ESM; xác nhận file `dist` dùng `import()` và Node 18 nạp package thành công.
+- Dự án có mục Người giám sát cho chọn nhiều Admin active; backend lưu và xác thực đúng workspace, frontend hỗ trợ tạo/sửa; quyền Admin không đổi.
+- Đã siết quy tắc: task mới chỉ được tạo khi có đợt active; task legacy chưa gắn chu kỳ được gắn vào đợt mới khi mở đợt.
+- Ngày hoàn thành và lịch air được kiểm tra ở API để nằm trong ngày bắt đầu–ngày nghiệm thu của đợt; frontend giới hạn ngày chọn theo đợt.
+- Đã triển khai `taskType=normal|publication`, `airAt`, tự gắn task mới vào đợt active và gắn task legacy chưa thuộc đợt khi mở đợt.
+- Trang chi tiết dự án có bộ chọn/lịch sử đợt, thao tác delay/nghiệm thu, Calendar tháng với event hạn và air, và chọn loại task khi tạo/sửa; báo cáo nghiệm thu mở từ trang Admin riêng.
+- Xác minh: shared/API build đạt, backend 45 unit test đạt, frontend lint và production build đạt.
+- Trang chi tiết dự án tách lỗi tải task khỏi lỗi tải project, có thông báo và nút tải lại; empty state nêu rõ task thuộc đợt nào.
+- Sau khi tạo task, drawer mở ngay với task trả về từ API và giữ thông tin đó nếu lần tải lại danh sách lỗi/thiếu; trạng thái chi tiết chờ hoặc lỗi có nút tải lại thay vì để panel trắng.
+- Khi đổi trạng thái, giao diện cập nhật bằng task API trả về thay vì tải lại cả danh sách; tạo task gửi thông báo in-app cho người được giao (không tự thông báo người tạo).
+- Bổ sung tương thích dữ liệu task cũ: cờ `archived` bị thiếu không làm task biến mất; khi project đã có đợt active, task chưa có `cycleId` được tự gắn vào đợt và ghi activity khi đọc danh sách đợt.
+- Task mới lưu rõ `workspaceId`, `cycleId`, `archived=false`; API chọn đợt active mới nhất nhất quán với thứ tự hiển thị để tránh task nằm trong đợt khác sau khi reload.
+- Khôi phục nút “Tạo task” trên đầu trang chi tiết; nút hiện cho Admin/Leader được gán vào project khi đợt đang active, kể cả khi đã quá hạn nghiệm thu nhưng chưa đóng đợt.
+- Chi tiết task giải thích rõ khi Leader không thể tiếp nhận vì task đang giao cho người khác; xác nhận Leader được tiếp nhận task của chính mình nhưng không nhận thay.
+- Thêm nút “Tiếp nhận” ngay trên thẻ cho người được giao; sau thao tác giữ task từ response API thay vì phụ thuộc tải lại danh sách.
+- Sửa lỗi 404 khi người phụ trách tiếp nhận task: chuẩn hóa `workspaceId` sang ObjectId trong truy vấn task và dùng workspaceId từ task đã xác thực khi cập nhật; kiểm tra GET chi tiết trả 200 và task chuyển sang “Đã tiếp nhận”.
+- Trang chi tiết dự án lọc theo role: Admin thấy toàn bộ task; Leader thấy task toàn team trong project mình quản lý; role khác chỉ thấy task được giao cho mình. Nghiệm thu đợt vẫn dùng toàn bộ task.
+- Trang danh sách dự án: Admin thấy tất cả (kể cả lưu trữ); Leader thấy project mình quản lý hoặc có task được giao; role khác chỉ thấy project có task chưa lưu trữ được giao cho mình.
+- Đã ẩn topbar breadcrumb ở tất cả trang nội bộ; giữ sidebar và thanh điều hướng mobile để chuyển trang.
+- Container nội dung trang nội bộ và Nhân sự dùng toàn bộ chiều rộng vùng chính; padding vẫn thay đổi theo breakpoint để phù hợp desktop/mobile.
+- Trang Nhân sự cho Admin chỉnh sửa tên/email/mật khẩu tài khoản dùng chung toàn hệ thống và role workspace hiện tại; email được chuẩn hóa/kiểm tra trùng, mật khẩu mới được hash và yêu cầu tối thiểu 12 ký tự. Admin vẫn không thể tự hạ role hoặc tạm ngưng chính mình. Auth hiện chưa có cơ chế thu hồi phiên cũ khi đặt lại mật khẩu.
+- Báo cáo snapshot của đợt đã nghiệm thu chuyển sang trang `/projects/:projectId/reports`, chỉ Admin xem; trang tổng hợp các đợt đã đóng và hiển thị tổng task, hoàn thành, tỷ lệ, trễ hạn, phân bố trạng thái/người phụ trách, thời gian/người nghiệm thu và ghi chú.
+- Calendar dự án chỉ hiển thị một tháng mỗi lần, có nút ‹/› chuyển tháng trong phạm vi đợt và nút “Hôm nay”; từng event hiện tên task, người phụ trách, trạng thái và màu tương ứng. Event Air có nhãn “Air”, event hạn không lặp chữ “Hạn”; giữ bộ lọc và thao tác mở drawer, mobile cuộn ngang theo tháng.
+- Test xác nhận API lọc task theo `cycleId`; frontend lint và production build đạt sau khi hoàn thiện Calendar.
 - Đã hoàn thiện nền frontend nội bộ gồm đăng nhập/khôi phục phiên qua API, trang Nhân sự dùng API và “Việc của tôi” dùng mock data; app shell/sidebar dùng chung qua layout để giữ trạng thái khi chuyển trang.
 - Auth cookie/JWT đã xử lý tương thích cookie refresh cũ, chuẩn hóa cookie theo môi trường local và xác thực member/workspace/active; đã thêm test cho controller, service và JWT strategy.
 - Commit `ca7b823` đã push lên `feat/task-api`; xác minh backend 30/30 test, build API, lint frontend và production build frontend đều đạt.
 
 ## Đang làm
+- Quy trình 6 bước (todo → in_progress → internal_review → client_review ⇄ revision → done), vai trò designer/editor/content_writer (bỏ staff), liên kết task `previousTaskId` + nút "Tạo task tiếp theo". API 61 test, web lint/build đạt.
+- Schema dùng `SchemaTypes.ObjectId` (hết Mixed); đã bỏ script migration và code tương thích dữ liệu cũ (lọc `$in` ObjectId/string, tự gắn task legacy vào đợt). **Database sẽ được xoá và tạo lại bằng `pnpm --filter api seed`.** Giữ tương thích cookie `refresh_token` cũ vì nằm ở trình duyệt, không ở DB.
 - Vai trò workspace đã bổ sung Leader, Content, Edit, Design trong shared enum và form quản lý nhân sự; đang xác nhận các luồng thêm thành viên dự án/backend áp dụng vai trò mới nhất quán.
 - Đã dựng route frontend Dự án, Thông báo và Workload; “Việc của tôi” đã tải task theo API và hành động tiếp nhận/báo bận/nộp duyệt gọi backend thật.
 - Trang Dự án đã thêm thao tác tạo/sửa/lưu trữ/khôi phục và thêm thành viên theo quyền Admin/Leader project; danh sách hỗ trợ tab đang hoạt động/đã lưu trữ.
 - Đã thống nhất kiểm tra nhân sự dự án theo active + workspace, loại Admin/Client thay vì hardcode role Staff/Leader/Content/Edit/Design.
-- Đã xác nhận tạo/list project qua API thật; Mongo có dữ liệu member với workspaceId hỗn hợp string/ObjectId, service đã hỗ trợ cả hai kiểu để không trả lỗi 400 giả.
 - Notifications được tạo khi user được gán vào project hoặc project được chỉnh sửa; actor không tự nhận, thông báo có projectId.
 - Frontend MVP 1a: tiếp tục hoàn thiện UI nội bộ bằng mock data, ưu tiên Trang chủ Leader/Bảng Kanban; `/team` và auth đã kết nối API, “Việc của tôi” hiện vẫn dùng mock data.
 - Các màn hình nghiệp vụ khác chưa kết nối API; ưu tiên hoàn thiện trải nghiệm trước khi nối các endpoint còn thiếu.
 
 ## Tiếp theo
-1. Đặc tả Trang chủ Leader và Bảng Kanban; dựng các màn hình bằng mock data.
-2. Dựng các màn hình nội bộ theo đặc tả, chưa tích hợp API.
-3. Sau khi UX/frontend đã sẵn sàng mới nối API và xử lý backend còn thiếu như Clients/Lists, comments, attachments, notifications, labels và templates.
-4. Trước khi mở `/portal`: bổ sung API và permission riêng cho `client`, lọc theo `clientIds` và `clientVisible`, giới hạn comment `visibility=client`; không dùng trực tiếp API task nội bộ cho khách.
-5. Sau MVP 1a: lịch, @mention, template; tiếp đó mới làm portal khách và các module mở rộng.
+1. Kiểm thử tích hợp các endpoint chu kỳ, index unique và notification trên MongoDB dev; unit test/build không thay thế bước này.
+2. Đặc tả Trang chủ Leader; tiếp tục các màn hình MVP theo design docs.
+3. Trước khi mở `/portal`: bổ sung API/permission riêng cho `client`, lọc theo `clientIds` và `clientVisible`, giới hạn comment `visibility=client`; không dùng trực tiếp API task nội bộ cho khách.

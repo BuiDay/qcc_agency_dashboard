@@ -10,6 +10,9 @@ Phạm vi tài liệu này là `/app`. Portal khách hàng `/portal` để giai 
 ├── /projects                 Dự án
 │   └── /projects/:projectId
 │       ├── /board            Bảng Kanban (mặc định)
+│       ├── /calendar         Lịch air + hạn công việc (cùng trang, chuyển bằng tab)
+│       └── /reports          Báo cáo nghiệm thu (Admin)
+│       └── /cycles           Các đợt và báo cáo nghiệm thu (cùng trang, chọn từ bộ đợt)
 │       ├── /tasks/:taskId    Chi tiết task (drawer/modal hoặc route sâu)
 │       └── /members          Thành viên dự án (Admin/Leader)
 ├── /clients                  Khách hàng (Admin; Leader thấy khách thuộc dự án mình)
@@ -41,7 +44,7 @@ Vai trò Leader gắn theo từng dự án, không phải một role workspace r
 - Sidebar trái: logo/workspace switcher (để dành cho đa workspace), “Việc của tôi”, “Dự án”; nhóm quản trị gồm “Khách hàng”, “Nhân sự”, “Workload”, “Cài đặt” chỉ hiện khi có quyền.
 - “Nhân sự” luôn hiện với mọi tài khoản có workspace role `admin`, không phụ thuộc việc admin đó có tham gia dự án nào. Leader dự án và Nhân viên không thấy tab này; truy cập URL trực tiếp vẫn phải bị backend từ chối nếu không có quyền.
 - Thanh trên: tiêu đề/breadcrumb theo ngữ cảnh, tìm kiếm (có thể để trạng thái chưa khả dụng trong MVP), thông báo, menu hồ sơ.
-- Trong dự án: tab “Bảng” là mặc định; “Thành viên” chỉ hiện với Admin/Leader. Không đặt mọi project thành một mục con cố định trên sidebar; dùng trang danh sách và project switcher để mở rộng tốt khi số dự án tăng.
+- Trong dự án: tab “Bảng” là mặc định, “Lịch” cùng trang hiển thị hạn công việc và lịch air; lịch sử đợt nằm trong bộ chọn, báo cáo nghiệm thu có trang riêng chỉ Admin truy cập. “Thành viên” chỉ hiện với Admin/Leader. Không đặt mọi project thành một mục con cố định trên sidebar; dùng trang danh sách và project switcher để mở rộng tốt khi số dự án tăng.
 - Task detail mở dạng drawer để giữ ngữ cảnh Kanban; URL sâu `/projects/:projectId/tasks/:taskId` cho phép tải lại/chia sẻ liên kết nội bộ.
 
 ## Điều hướng mobile
@@ -49,7 +52,7 @@ Vai trò Leader gắn theo từng dự án, không phải một role workspace r
 - Thanh điều hướng đáy tối đa 4 mục: **Việc của tôi**, **Dự án**, **Thông báo**, **Thêm**.
 - “Thêm” mở danh sách các mục theo quyền: Khách hàng, Nhân sự, Workload, Cài đặt. Không đưa mục bị cấm vào menu.
 - Trong “Thêm”, mọi Admin đều thấy mục “Nhân sự”; Leader và Nhân viên không thấy mục này.
-- Trong dự án, dùng header có nút quay lại, tên dự án và lựa chọn chế độ xem; board hiển thị một cột mỗi lần, vuốt ngang đổi cột.
+- Trong dự án, dùng header có nút quay lại, tên dự án, bộ chọn đợt và lựa chọn “Bảng / Lịch”; board hiển thị một cột mỗi lần, vuốt ngang đổi cột.
 - Task detail mở toàn màn hình; nút hành động chính đặt gần đáy và nằm trong vùng dễ chạm.
 - Menu project chỉ liệt kê dự án mà user có thể xem. Không dùng menu điều hướng để ngầm cấp quyền thao tác.
 

@@ -48,13 +48,11 @@ Chỉ dùng palette thương hiệu và các sắc nền pha cùng màu; giữ m
 
 | `statusType` | Nhãn | Màu nhận diện | Gợi ý hiển thị |
 |---|---|---|---|
-| `brief` | Brief | `--grey` | Badge nền xám rất nhạt, chữ `--ink` |
-| `ideation` | Lên ý tưởng | `--deep` | Badge nền xanh dương nhạt, chữ `--deep` |
-| `production` | Sản xuất | `--blue` | Badge nền xanh dương nhạt, chữ `--blue` |
+| `todo` | Tiếp nhận công việc | `--grey` | Badge nền xám rất nhạt, chữ `--ink`; kèm badge "chờ tiếp nhận" nếu chưa nhận |
+| `in_progress` | Đang thực hiện | `--blue` | Badge nền xanh dương nhạt, chữ `--blue` |
 | `internal_review` | Duyệt nội bộ | `--black` | Badge nền đen, chữ trắng |
 | `client_review` | Khách duyệt | `--deep` + `--green` | Chữ xanh dương đậm, chấm xanh lá; kèm thời gian chờ |
-| `revision` | Chỉnh sửa | `--blue` | Badge viền xanh dương, nền trắng |
-| `scheduled` | Đã lên lịch | `--black` | Badge nền trắng, viền đen |
+| `revision` | Chỉnh sửa | `--blue` | Badge viền xanh dương, nền trắng; kèm "Vòng N" (= revisionCount) |
 | `done` | Hoàn thành | `--green` | Badge xanh lá, chữ đen |
 
 Badge bổ sung:
@@ -99,7 +97,7 @@ Badge bổ sung:
 - Hiển thị tên trạng thái và tên cột; không giả định tên cột tùy chỉnh chính là `statusType`.
 - Desktop hỗ trợ kéo thả; thao tác bàn phím phải có phương án thay thế.
 - Mobile hiển thị một cột mỗi lần, vuốt ngang đổi cột; nhấn giữ để kéo. Luôn có menu “Chuyển sang...” cho người không kéo thả được.
-- Cột staff không được chuyển tới (`client_review`, `scheduled`, `done`) hiển thị khóa và giải thích. Nếu thả sai, trả card về vị trí cũ và báo: “Bạn chưa thể chuyển task tới cột này.”
+- Cột staff không được chuyển tới (`client_review`, `done`) hiển thị khóa và giải thích. Nếu thả sai, trả card về vị trí cũ và báo: “Bạn chưa thể chuyển task tới cột này.”
 - Task detail chừa vùng cho lịch sử phiên bản file và bình luận; phân biệt “Nội bộ” và “Khách hàng” để sẵn sàng cho portal.
 
 ## Accessibility

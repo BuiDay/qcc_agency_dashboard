@@ -8,8 +8,9 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { ProjectSupervisorAssignment } from '@qcc/shared';
 
-export class CreateProjectDto {
+export class CreateProjectDto implements ProjectSupervisorAssignment {
   @IsString()
   @MinLength(1)
   @MaxLength(160)
@@ -31,4 +32,10 @@ export class CreateProjectDto {
   @ArrayUnique()
   @IsMongoId({ each: true })
   memberIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @IsMongoId({ each: true })
+  supervisorIds?: string[];
 }

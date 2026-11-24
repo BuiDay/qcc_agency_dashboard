@@ -18,13 +18,24 @@ import { AddProjectMembersDto } from './dto/add-project-members.dto';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectsService } from './projects.service';
+import { ProjectCyclesService } from './project-cycles.service';
+import { CreateProjectCycleDto } from './dto/create-project-cycle.dto';
+import {
+  AcceptProjectCycleDto,
+  RequestCycleDelayDto,
+  ReviewCycleDelayDto,
+  SetCycleAcceptanceDateDto,
+} from './dto/project-cycle-action.dto';
 
 @ApiTags('projects')
 @ApiCookieAuth('qcc_access')
 @Controller('projects')
 @UseGuards(PermissionGuard)
 export class ProjectsController {
-  constructor(private readonly projects: ProjectsService) {}
+  constructor(
+    private readonly projects: ProjectsService,
+    private readonly cycles: ProjectCyclesService,
+  ) {}
 
   @Post()
   @RequirePermission(Action.ProjectsCreate)
@@ -45,6 +56,100 @@ export class ProjectsController {
   @RequirePermission(Action.ProjectsRead)
   get(@CurrentActor() actor: Actor, @Param('id') id: string) {
     return this.projects.get(actor, id);
+  }
+
+  @Get(':id/team')
+  @RequirePermission(Action.ProjectsRead)
+  team(@CurrentActor() actor: Actor, @Param('id') id: string) {
+    return this.projects.team(actor, id);
+  }
+
+  @Get(':id/cycles')
+  @RequirePermission(Action.ProjectCyclesRead)
+  cyclesList(@CurrentActor() actor: Actor, @Param('id') id: string) {
+    return this.cycles.list(actor, id);
+  }
+
+  @Post(':id/cycles')
+  @RequirePermission(Action.ProjectCyclesManage)
+  createCycle(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() dto: CreateProjectCycleDto,
+  ) {
+    return this.cycles.create(actor, id, dto);
+  }
+
+  @Post(':id/cycles/:cycleId/delay-requests')
+  @RequirePermission(Action.ProjectCyclesRequestDelay)
+  requestCycleDelay(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('cycleId') cycleId: string,
+    @Body() dto: RequestCycleDelayDto,
+  ) {
+    return this.cycles.requestDelay(actor, id, cycleId, dto);
+  }
+
+  @Post(':id/cycles/:cycleId/delay-requests/:requestId/approve')
+  @RequirePermission(Action.ProjectCyclesReviewDelay)
+  approveCycleDelay(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('cycleId') cycleId: string,
+    @Param('requestId') requestId: string,
+    @Body() dto: ReviewCycleDelayDto,
+  ) {
+    return this.cycles.approveDelay(
+      actor,
+      id,
+      cycleId,
+      requestId,
+      dto,
+      true,
+    );
+  }
+
+  @Post(':id/cycles/:cycleId/delay-requests/:requestId/reject')
+  @RequirePermission(Action.ProjectCyclesReviewDelay)
+  rejectCycleDelay(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('cycleId') cycleId: string,
+    @Param('requestId') requestId: string,
+    @Body() dto: ReviewCycleDelayDto,
+  ) {
+    return this.cycles.approveDelay(
+      actor,
+      id,
+      cycleId,
+      requestId,
+      dto,
+      false,
+    );
+  }
+
+  @Post(':id/cycles/:cycleId/delay-requests/:requestId/date')
+  @RequirePermission(Action.ProjectCyclesSetAcceptanceDate)
+  setCycleAcceptanceDate(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('cycleId') cycleId: string,
+    @Param('requestId') requestId: string,
+    @Body() dto: SetCycleAcceptanceDateDto,
+  ) {
+    return this.cycles.setAcceptanceDate(actor, id, cycleId, requestId, dto);
+  }
+
+  @Post(':id/cycles/:cycleId/accept')
+  @RequirePermission(Action.ProjectCyclesManage)
+  acceptCycle(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('cycleId') cycleId: string,
+    @Body() dto: AcceptProjectCycleDto,
+  ) {
+    return this.cycles.accept(actor, id, cycleId, dto);
   }
 
   @Patch(':id')

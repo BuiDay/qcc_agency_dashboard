@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useAuth } from '@/features/auth/auth-provider';
 import { listMembers, WorkspaceMember } from '@/features/members/api/members-api';
 import {
@@ -12,6 +13,7 @@ import {
   restoreProject,
   updateProject,
 } from '@/features/projects/api/projects-api';
+import { listMyTasks } from '@/features/tasks/api/tasks-api';
 
 type ModalState =
   | { kind: 'create' }
@@ -22,6 +24,7 @@ type ModalState =
 export default function ProjectsPage() {
   const { member: currentMember, user: currentUser } = useAuth();
   const isAdmin = currentMember?.role === 'admin';
+  const currentUserId = currentUser?.id;
   const [projects, setProjects] = useState<ApiProject[]>([]);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,28 +32,45 @@ export default function ProjectsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState<'active' | 'archived'>('active');
+  const [search, setSearch] = useState('');
   const [modal, setModal] = useState<ModalState>(null);
   const [name, setName] = useState('');
   const [serviceType, setServiceType] = useState('');
   const [leaderIds, setLeaderIds] = useState<string[]>([]);
   const [memberIds, setMemberIds] = useState<string[]>([]);
+  const [supervisorIds, setSupervisorIds] = useState<string[]>([]);
 
   const load = useCallback(async () => {
+    if (!isAdmin && !currentUserId) return;
     setLoading(true);
     setError('');
     try {
-      const [projectList, memberList] = await Promise.all([
-        listProjects(true),
+      const myTasksRequest = isAdmin
+        ? Promise.resolve([])
+        : currentUserId
+          ? listMyTasks(currentUserId)
+          : Promise.resolve([]);
+      const [projectList, memberList, myTasks] = await Promise.all([
+        listProjects(isAdmin),
         isAdmin ? listMembers() : Promise.resolve([]),
+        myTasksRequest,
       ]);
-      setProjects(projectList);
+      if (isAdmin) {
+        setProjects(projectList);
+      } else {
+        const assignedProjectIds = new Set(myTasks.map((task) => task.projectId));
+        setProjects(projectList.filter((project) =>
+          project.leaderIds.includes(currentUserId ?? '') ||
+          assignedProjectIds.has(project._id),
+        ));
+      }
       setMembers(memberList.filter((item) => item.active));
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Không thể tải dự án.');
     } finally {
       setLoading(false);
     }
-  }, [isAdmin]);
+  }, [currentUserId, isAdmin]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -65,6 +85,7 @@ export default function ProjectsPage() {
     setServiceType('');
     setLeaderIds([]);
     setMemberIds([]);
+    setSupervisorIds([]);
     setModal({ kind: 'create' });
   }
 
@@ -72,6 +93,7 @@ export default function ProjectsPage() {
     setName(project.name);
     setServiceType(project.serviceType ?? '');
     setLeaderIds(project.leaderIds);
+    setSupervisorIds(project.supervisorIds ?? []);
     setModal({ kind: 'edit', project });
   }
 
@@ -93,6 +115,7 @@ export default function ProjectsPage() {
           serviceType: serviceType.trim() || undefined,
           leaderIds,
           memberIds,
+          supervisorIds,
         });
         setNotice('Đã tạo dự án');
       } else if (modal.kind === 'edit') {
@@ -100,6 +123,7 @@ export default function ProjectsPage() {
           name: name.trim(),
           serviceType: serviceType.trim() || undefined,
           leaderIds,
+          supervisorIds,
         });
         setNotice('Đã cập nhật dự án');
       } else {
@@ -148,7 +172,15 @@ export default function ProjectsPage() {
     setter(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
   }
 
-  const visibleProjects = projects.filter((project) => tab === 'archived' ? project.archived : !project.archived);
+  const activeProjects = projects.filter((project) => !project.archived);
+  const archivedProjects = projects.filter((project) => project.archived);
+  const searchTerm = search.trim().toLocaleLowerCase('vi');
+  const hasSearch = searchTerm.length > 0;
+  const visibleProjects = projects.filter((project) => {
+    const matchesTab = tab === 'archived' ? project.archived : !project.archived;
+    const searchText = `${project.name} ${project.serviceType ?? ''}`.toLocaleLowerCase('vi');
+    return matchesTab && searchText.includes(searchTerm);
+  });
 
   return (
     <>
@@ -157,32 +189,113 @@ export default function ProjectsPage() {
           <div className="breadcrumb"><span>Công việc</span><strong>Dự án</strong></div>
         </header>
         <div className="mytasks-content">
-          <div className="mytasks-heading">
+          <div className="mytasks-heading projects-heading">
             <div>
-              <p className="page-eyebrow">QUẢN LÝ CÔNG VIỆC</p>
+              <p className="page-eyebrow">KHÔNG GIAN LÀM VIỆC</p>
               <h1>Dự án<span className="heading-period">.</span></h1>
-              <p className="page-description">Tạo và theo dõi dự án của agency.</p>
+              <p className="page-description">Quản lý dự án, đội ngũ và trạng thái triển khai.</p>
             </div>
-            {isAdmin ? <button type="button" className="members-primary-button" onClick={openCreate}>＋ Tạo dự án</button> : null}
-          </div>
-
-          <div className="project-tabs">
-            <button type="button" className={tab === 'active' ? 'active' : ''} onClick={() => setTab('active')}>
-              Đang hoạt động <span>{projects.filter((item) => !item.archived).length}</span>
-            </button>
             {isAdmin ? (
-              <button type="button" className={tab === 'archived' ? 'active' : ''} onClick={() => setTab('archived')}>
-                Đã lưu trữ <span>{projects.filter((item) => item.archived).length}</span>
+              <button type="button" className="projects-create-button" onClick={openCreate}>
+                <span aria-hidden="true">＋</span>
+                Tạo dự án
               </button>
             ) : null}
           </div>
 
+          <section className="projects-summary" aria-label="Tổng quan dự án" aria-busy={loading}>
+            <article>
+              <span className="projects-summary-icon projects-summary-icon-total" aria-hidden="true">▦</span>
+              <div><small>Tổng dự án</small><strong>{loading ? '—' : projects.length}</strong></div>
+            </article>
+            <article>
+              <span className="projects-summary-icon projects-summary-icon-active" aria-hidden="true">↗</span>
+              <div><small>Đang hoạt động</small><strong>{loading ? '—' : activeProjects.length}</strong></div>
+            </article>
+            <article>
+              <span className="projects-summary-icon projects-summary-icon-archived" aria-hidden="true">✓</span>
+              <div><small>Đã lưu trữ</small><strong>{loading ? '—' : archivedProjects.length}</strong></div>
+            </article>
+          </section>
+
+          <div className="projects-toolbar">
+            <div className="project-tabs" role="group" aria-label="Lọc dự án">
+              <button
+                type="button"
+                aria-pressed={tab === 'active'}
+                className={tab === 'active' ? 'active' : ''}
+                onClick={() => setTab('active')}
+              >
+                Đang hoạt động <span>{activeProjects.length}</span>
+              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  aria-pressed={tab === 'archived'}
+                  className={tab === 'archived' ? 'active' : ''}
+                  onClick={() => setTab('archived')}
+                >
+                  Đã lưu trữ <span>{archivedProjects.length}</span>
+                </button>
+              ) : null}
+            </div>
+            <label className="projects-search">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
+              <span className="sr-only">Tìm dự án</span>
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Tìm theo tên hoặc dịch vụ"
+              />
+            </label>
+          </div>
+
           {loading ? (
-            <div className="members-skeleton" aria-busy="true">{[0, 1, 2].map((item) => <span key={item} />)}</div>
+            <div className="projects-skeleton" aria-busy="true" aria-label="Đang tải dự án">
+              {[0, 1, 2].map((item) => (
+                <div className="projects-skeleton-card" key={item}>
+                  <span />
+                  <span />
+                  <span />
+                </div>
+              ))}
+            </div>
           ) : error ? (
             <section className="mytasks-empty" role="alert"><h2>Không thể tải dự án</h2><p>{error}</p><button className="empty-action" type="button" onClick={() => void load()}>Thử lại</button></section>
           ) : visibleProjects.length === 0 ? (
-            <section className="mytasks-empty"><h2>{tab === 'active' ? 'Chưa có dự án nào' : 'Chưa có dự án lưu trữ'}</h2><p>{tab === 'active' ? 'Tạo dự án đầu tiên để bắt đầu phân công công việc.' : 'Dự án đã lưu trữ sẽ xuất hiện tại đây.'}</p></section>
+            <section className="projects-empty">
+              <span aria-hidden="true">{hasSearch ? '⌕' : '▦'}</span>
+              <h2>
+                {hasSearch
+                  ? 'Không tìm thấy dự án phù hợp'
+                  : !isAdmin
+                    ? 'Chưa có dự án có task được giao cho bạn'
+                    : tab === 'active'
+                      ? 'Chưa có dự án nào'
+                      : 'Chưa có dự án lưu trữ'}
+              </h2>
+              <p>
+                {hasSearch
+                  ? 'Thử từ khóa khác hoặc xóa nội dung tìm kiếm.'
+                  : !isAdmin
+                    ? 'Dự án sẽ xuất hiện tại đây khi có task được giao cho bạn.'
+                    : tab === 'active'
+                      ? 'Tạo dự án đầu tiên để bắt đầu phân công công việc.'
+                      : 'Dự án đã lưu trữ sẽ xuất hiện tại đây.'}
+              </p>
+              {hasSearch ? (
+                <button type="button" className="projects-secondary-button" onClick={() => setSearch('')}>Xóa tìm kiếm</button>
+              ) : isAdmin && tab === 'active' ? (
+                <button type="button" className="projects-create-button" onClick={openCreate}>
+                  <span aria-hidden="true">＋</span>
+                  Tạo dự án
+                </button>
+              ) : null}
+            </section>
           ) : (
             <div className="project-grid">
               {visibleProjects.map((project) => {
@@ -190,22 +303,37 @@ export default function ProjectsPage() {
                 const canManageMembers = isAdmin || isProjectLeader;
                 return (
                   <article className="project-card" key={project._id}>
-                    <span className="project-card-mark">{project.name.slice(0, 1).toUpperCase()}</span>
+                    <div className="project-card-heading">
+                      <span className="project-card-mark">{project.name.slice(0, 1).toUpperCase()}</span>
+                      <span className={`project-status ${project.archived ? 'is-archived' : 'is-active'}`}>
+                        <span aria-hidden="true" />
+                        {project.archived ? 'Đã lưu trữ' : 'Đang hoạt động'}
+                      </span>
+                    </div>
                     <div className="project-card-copy">
-                      <p>{project.serviceType || 'Dự án agency'}</p>
+                      <p className="project-service">{project.serviceType || 'Chưa phân loại'}</p>
                       <h2>{project.name}</h2>
-                      <span>{project.memberIds.length} thành viên · {project.leaderIds.length} Leader</span>
+                      <div className="project-card-meta">
+                        <span><strong>{project.memberIds.length}</strong> thành viên</span>
+                        <span className="project-meta-divider" aria-hidden="true" />
+                        <span><strong>{project.leaderIds.length}</strong> Leader</span>
+                      </div>
                       <div className="project-card-actions">
+                        {!project.archived ? (
+                          <Link className="project-action-open" href={`/projects/${project._id}`}>
+                            Mở dự án
+                          </Link>
+                        ) : null}
                         {isAdmin ? (
                           <>
-                            <button type="button" onClick={() => openEdit(project)} disabled={busy}>Sửa</button>
+                            <button type="button" className="project-action-secondary" onClick={() => openEdit(project)} disabled={busy}>Chỉnh sửa</button>
                             {project.archived
-                              ? <button type="button" onClick={() => void handleRestore(project)} disabled={busy}>Khôi phục</button>
-                              : <button type="button" className="project-danger" onClick={() => void handleArchive(project)} disabled={busy}>Lưu trữ</button>}
+                              ? <button type="button" className="project-action-primary" onClick={() => void handleRestore(project)} disabled={busy}>Khôi phục</button>
+                              : <button type="button" className="project-action-danger" onClick={() => void handleArchive(project)} disabled={busy}>Lưu trữ</button>}
                           </>
                         ) : null}
                         {canManageMembers && !project.archived ? (
-                          <button type="button" onClick={() => openMembers(project)} disabled={busy}>Thêm thành viên</button>
+                          <button type="button" className={isAdmin ? 'project-action-secondary' : 'project-action-primary'} onClick={() => openMembers(project)} disabled={busy}>Thêm thành viên</button>
                         ) : null}
                       </div>
                     </div>
@@ -223,10 +351,10 @@ export default function ProjectsPage() {
         <div className="task-modal-backdrop" onMouseDown={(event) => {
           if (event.target === event.currentTarget && !busy) setModal(null);
         }}>
-          <form className="project-modal" role="dialog" aria-modal="true" onSubmit={handleSubmit}>
-            <button type="button" className="modal-close" onClick={() => setModal(null)} disabled={busy}>×</button>
+          <form className="project-modal" role="dialog" aria-modal="true" aria-labelledby="project-modal-title" onSubmit={handleSubmit}>
+            <button type="button" className="modal-close" aria-label="Đóng" onClick={() => setModal(null)} disabled={busy}>×</button>
             <p className="modal-eyebrow">THÔNG TIN DỰ ÁN</p>
-            <h2>{modal.kind === 'create' ? 'Tạo dự án mới' : modal.kind === 'edit' ? 'Sửa dự án' : 'Thêm thành viên'}</h2>
+            <h2 id="project-modal-title">{modal.kind === 'create' ? 'Tạo dự án mới' : modal.kind === 'edit' ? 'Sửa dự án' : 'Thêm thành viên'}</h2>
 
             {modal.kind !== 'members' ? (
               <>
@@ -268,6 +396,26 @@ export default function ProjectsPage() {
                     </div>
                   </fieldset>
                 ) : null}
+                <fieldset>
+                  <legend>Người giám sát (Admin)</legend>
+                  <div className="project-member-list">
+                    {members.filter((item) => item.role === 'admin').map((item) => (
+                      <label key={item.userId}>
+                        <input
+                          type="checkbox"
+                          checked={supervisorIds.includes(item.userId)}
+                          onChange={() => toggleSelection(
+                            item.userId,
+                            supervisorIds,
+                            setSupervisorIds,
+                          )}
+                        />
+                        <span><strong>{item.name}</strong><small>{item.email}</small></span>
+                      </label>
+                    ))}
+                  </div>
+                  <small>Admin được chọn sẽ được ghi nhận là người giám sát; quyền Admin không thay đổi.</small>
+                </fieldset>
               </>
             ) : (
               <fieldset>
@@ -294,8 +442,8 @@ export default function ProjectsPage() {
 
             {error ? <p className="members-form-error" role="alert">{error}</p> : null}
             <div className="modal-actions">
-              <button type="button" className="modal-cancel" onClick={() => setModal(null)} disabled={busy}>Hủy</button>
-              <button type="submit" className="modal-submit" disabled={busy || (modal.kind !== 'members' ? !name.trim() || !leaderIds.length : !memberIds.length)}>
+              <button type="button" className="projects-secondary-button" onClick={() => setModal(null)} disabled={busy}>Hủy</button>
+              <button type="submit" className="projects-create-button" disabled={busy || (modal.kind !== 'members' ? !name.trim() || !leaderIds.length : !memberIds.length)}>
                 {busy ? 'Đang lưu...' : modal.kind === 'create' ? 'Tạo dự án' : modal.kind === 'edit' ? 'Lưu thay đổi' : 'Thêm thành viên'}
               </button>
             </div>

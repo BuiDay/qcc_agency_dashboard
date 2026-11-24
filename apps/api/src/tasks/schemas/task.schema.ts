@@ -3,9 +3,10 @@ import {
   TaskApprovalStatus,
   TaskReviewResult,
   TaskStatusType,
+  TaskType,
 } from '@qcc/shared';
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 export type TaskDocument = HydratedDocument<Task>;
 
@@ -27,7 +28,7 @@ export class TaskAcceptance {
 
 @Schema({ _id: false })
 export class TaskReview {
-  @Prop({ type: Types.ObjectId, ref: 'User', required: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
   by!: Types.ObjectId;
 
   @Prop({ type: String, enum: Object.values(TaskReviewResult), required: true })
@@ -45,16 +46,39 @@ export class TaskReview {
 
 @Schema({ timestamps: true, versionKey: false })
 export class Task {
-  @Prop({ type: Types.ObjectId, required: true, ref: 'Workspace', index: true })
+  @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'Workspace', index: true })
   workspaceId!: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'Client', index: true })
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Client', index: true })
   clientId?: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, required: true, ref: 'Project', index: true })
+  @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'Project', index: true })
   projectId!: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'List' })
+  @Prop({
+    type: SchemaTypes.ObjectId,
+    required: true,
+    ref: 'ProjectCycle',
+    index: true,
+  })
+  cycleId!: Types.ObjectId;
+
+  @Prop({
+    type: String,
+    enum: Object.values(TaskType),
+    default: TaskType.Normal,
+    index: true,
+  })
+  taskType!: TaskType;
+
+  @Prop({ type: Date })
+  airAt?: Date;
+
+  // Task trước trong chuỗi công việc (VD: Brief → Design). Cùng dự án, có thể khác đợt.
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Task', index: true })
+  previousTaskId?: Types.ObjectId;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'List' })
   listId?: Types.ObjectId;
 
   @Prop({ type: String, required: true })
@@ -69,15 +93,15 @@ export class Task {
   @Prop({
     type: String,
     enum: Object.values(TaskStatusType),
-    default: TaskStatusType.Brief,
+    default: TaskStatusType.Todo,
     index: true,
   })
   statusType!: TaskStatusType;
 
-  @Prop({ type: Types.ObjectId, required: true, ref: 'User', index: true })
+  @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'User', index: true })
   ownerId!: Types.ObjectId;
 
-  @Prop({ type: [Types.ObjectId], ref: 'User', default: [] })
+  @Prop({ type: [SchemaTypes.ObjectId], ref: 'User', default: [] })
   collaboratorIds!: Types.ObjectId[];
 
   @Prop({ type: Date, index: true })

@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import {
   AcceptanceStatus,
   ErrorCode,
+  SUBMITTABLE_STATUSES,
   TaskApprovalStatus,
   TaskReviewResult,
   TaskStatusType,
@@ -28,6 +29,7 @@ export interface TaskWorkflowChanges {
   submissionNote?: string;
   revisionCount?: number;
   statusChangedAt?: Date;
+  completedAt?: Date;
   reviewHistory?: TaskReviewEntry[];
 }
 
@@ -35,8 +37,12 @@ export interface TaskWorkflowChanges {
 export class TaskWorkflowService {
   accept(task: TaskWorkflowState, now = new Date()): TaskWorkflowChanges {
     this.requireAcceptancePending(task);
+    // Tiếp nhận ở cột "Tiếp nhận công việc" → tự sang "Đang thực hiện"
     return {
       acceptance: { status: AcceptanceStatus.Accepted, at: now },
+      ...(task.statusType === TaskStatusType.Todo
+        ? { statusType: TaskStatusType.InProgress, statusChangedAt: now }
+        : {}),
     };
   }
 
@@ -58,9 +64,7 @@ export class TaskWorkflowService {
   ): TaskWorkflowChanges {
     if (
       task.acceptance.status !== AcceptanceStatus.Accepted ||
-      ![TaskStatusType.Production, TaskStatusType.Revision].includes(
-        task.statusType,
-      )
+      !SUBMITTABLE_STATUSES.includes(task.statusType)
     ) {
       this.invalidTransition();
     }
@@ -115,8 +119,10 @@ export class TaskWorkflowService {
       this.invalidTransition();
     }
     const approved = result === TaskReviewResult.Approved;
+    // Khách duyệt đạt → Hoàn thành; yêu cầu sửa → Chỉnh sửa (vòng feedback mới)
     return {
-      statusType: approved ? TaskStatusType.Scheduled : TaskStatusType.Revision,
+      statusType: approved ? TaskStatusType.Done : TaskStatusType.Revision,
+      ...(approved ? { completedAt: now } : {}),
       approvalStatus: approved
         ? TaskApprovalStatus.Approved
         : TaskApprovalStatus.RevisionRequired,

@@ -6,6 +6,8 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { useAppShell } from '@/features/app-shell/components/app-shell';
 import { ApiTask, acceptTask, declineTask, listMyTasks, submitTask } from '@/features/tasks/api/tasks-api';
 import { listProjects } from '@/features/projects/api/projects-api';
+import { SUBMITTABLE_STATUSES } from '@qcc/shared';
+import { TASK_STATUS_LABELS as statusLabels } from '@/lib/labels';
 
 type TaskFilter = 'all' | 'todo' | 'pending' | 'done';
 type TaskGroup = 'overdue' | 'today' | 'upcoming' | 'no-date' | 'done';
@@ -20,17 +22,6 @@ type MyTask = {
   waitingClientDays?: number;
   leader: string;
   checklist: { text: string; done: boolean }[];
-};
-
-const statusLabels: Record<TaskStatusType, string> = {
-  [TaskStatusType.Brief]: 'Brief',
-  [TaskStatusType.Ideation]: 'Lên ý tưởng',
-  [TaskStatusType.Production]: 'Sản xuất',
-  [TaskStatusType.InternalReview]: 'Duyệt nội bộ',
-  [TaskStatusType.ClientReview]: 'Khách duyệt',
-  [TaskStatusType.Revision]: 'Chỉnh sửa',
-  [TaskStatusType.Scheduled]: 'Lên lịch đăng',
-  [TaskStatusType.Done]: 'Hoàn thành',
 };
 
 const filterLabels: Record<TaskFilter, string> = {
@@ -565,7 +556,7 @@ export default function MyTasksPage() {
                 <button type="button" className="decline-button" onClick={() => { setDecliningTask(selectedTask); setDeclineReason(''); setSelectedTask(null); }}>Báo bận</button>
               </div>
             ) : selectedTask.acceptance === AcceptanceStatus.Accepted &&
-              [TaskStatusType.Production, TaskStatusType.Revision].includes(selectedTask.statusType) ? (
+              SUBMITTABLE_STATUSES.includes(selectedTask.statusType) ? (
               <div className="drawer-actions">
                 <button type="button" className="accept-button" onClick={() => submitForReview(selectedTask)}>
                   <Icon name="check" size={16} />Nộp duyệt

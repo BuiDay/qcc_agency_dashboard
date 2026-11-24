@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { TaskStatusType } from '@qcc/shared';
+import { TaskStatusType, TaskType } from '@qcc/shared';
 import {
   IsDate,
   IsEnum,
@@ -29,4 +29,12 @@ export class ListTasksQueryDto {
   @Type(() => Date)
   @IsDate()
   dueTo?: Date;
+
+  @IsOptional()
+  @IsMongoId()
+  cycleId?: string;
+
+  @IsOptional()
+  @IsEnum(TaskType)
+  taskType?: TaskType;
 }

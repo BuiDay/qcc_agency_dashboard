@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/features/auth/auth-provider';
 import Link from 'next/link';
 import { listWorkload, WorkloadItem } from '@/features/workload/api/workload-api';
+import { isWorkspaceStaffRole, WorkspaceRole } from '@qcc/shared';
 
 export default function WorkloadPage() {
   const { member } = useAuth();
@@ -13,12 +14,8 @@ export default function WorkloadPage() {
   const allowed =
     member !== null &&
     (
-      member.role === 'admin' ||
-      member.role === 'leader' ||
-      member.role === 'staff' ||
-      member.role === 'content' ||
-      member.role === 'edit' ||
-      member.role === 'design'
+      member.role === WorkspaceRole.Admin ||
+      isWorkspaceStaffRole(member.role)
     );
 
   useEffect(() => {

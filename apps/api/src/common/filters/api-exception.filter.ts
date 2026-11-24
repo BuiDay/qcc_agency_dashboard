@@ -16,18 +16,22 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const response = context.getResponse<Response>();
     const status = exception.getStatus();
     const exceptionResponse = exception.getResponse();
-    const responseCode =
-      typeof exceptionResponse === 'string' &&
-      Object.values(ErrorCode).some((value) => value === exceptionResponse)
-        ? exceptionResponse
-        : undefined;
-    const code = responseCode ?? this.errorCode(status);
-    const details =
+    const responseMessage =
       typeof exceptionResponse === 'object' &&
       exceptionResponse !== null &&
       'message' in exceptionResponse
-        ? (exceptionResponse as { message?: unknown }).message
+        ? exceptionResponse.message
         : undefined;
+    const responseCode =
+      [
+        typeof exceptionResponse === 'string' ? exceptionResponse : undefined,
+        typeof responseMessage === 'string' ? responseMessage : undefined,
+      ].find((candidate) =>
+        Object.values(ErrorCode).some((value) => value === candidate),
+      );
+    const code = responseCode ?? this.errorCode(status);
+    const details =
+      Array.isArray(responseMessage) ? responseMessage : undefined;
     response.status(status).json({
       statusCode: status,
       code,

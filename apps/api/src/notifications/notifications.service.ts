@@ -54,7 +54,11 @@ export class NotificationsService {
   async createForUsers(
     actor: Actor,
     userIds: Types.ObjectId[],
-    resource: { taskId?: Types.ObjectId; projectId?: Types.ObjectId },
+    resource: {
+      taskId?: Types.ObjectId;
+      projectId?: Types.ObjectId;
+      projectCycleId?: Types.ObjectId;
+    },
     type: string,
     title: string,
     body: string,

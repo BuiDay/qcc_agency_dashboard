@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           activePage={
             pathname === '/team'
               ? 'team'
-              : pathname === '/projects'
+              : pathname === '/projects' || pathname.startsWith('/projects/')
                 ? 'projects'
                 : pathname === '/notifications'
                   ? 'notifications'

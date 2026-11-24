@@ -114,7 +114,13 @@ export async function createMember(input: {
 
 export async function updateMember(
   memberId: string,
-  input: { role?: WorkspaceRole; active?: boolean },
+  input: {
+    name?: string;
+    email?: string;
+    password?: string;
+    role?: WorkspaceRole;
+    active?: boolean;
+  },
 ): Promise<void> {
   await request(`/members/${encodeURIComponent(memberId)}`, {
     method: 'PATCH',

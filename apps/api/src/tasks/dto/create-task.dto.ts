@@ -1,8 +1,10 @@
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import { TaskType } from '@qcc/shared';
 import {
   ArrayUnique,
   IsArray,
   IsDate,
+  IsEnum,
   IsMongoId,
   IsOptional,
   IsString,
@@ -28,6 +30,11 @@ export class CreateTaskDto {
   @IsMongoId()
   clientId?: string;
 
+  /** Task trước trong chuỗi (VD: task brief khi tạo task design). Phải cùng dự án. */
+  @IsOptional()
+  @IsMongoId()
+  previousTaskId?: string;
+
   @IsMongoId()
   ownerId!: string;
 
@@ -38,7 +45,28 @@ export class CreateTaskDto {
   collaboratorIds?: string[];
 
   @IsOptional()
-  @Type(() => Date)
+  @Transform(({ value }) =>
+    value === null || value === undefined
+      ? value
+      : value instanceof Date
+        ? value
+        : new Date(value),
+  )
   @IsDate()
-  dueDate?: Date;
+  dueDate?: Date | null;
+
+  @IsOptional()
+  @IsEnum(TaskType)
+  taskType?: TaskType;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    value === null || value === undefined
+      ? value
+      : value instanceof Date
+        ? value
+        : new Date(value),
+  )
+  @IsDate()
+  airAt?: Date | null;
 }

@@ -11,23 +11,11 @@ import {
   updateMember,
   WorkspaceMember,
 } from '../api/members-api';
+import { WORKSPACE_ROLE_LABELS as roleLabels } from '@/lib/labels';
 
 type RoleFilter = 'all' | WorkspaceRole;
 type StatusFilter = 'all' | 'active' | 'inactive';
-type MemberAction =
-  | { kind: 'role'; member: WorkspaceMember }
-  | { kind: 'status'; member: WorkspaceMember; active: boolean }
-  | null;
-
-const roleLabels: Record<WorkspaceRole, string> = {
-  [WorkspaceRole.Admin]: 'Admin',
-  [WorkspaceRole.Leader]: 'Leader',
-  [WorkspaceRole.Content]: 'Content',
-  [WorkspaceRole.Edit]: 'Edit',
-  [WorkspaceRole.Design]: 'Design',
-  [WorkspaceRole.Staff]: 'Nhân viên',
-  [WorkspaceRole.Client]: 'Khách hàng',
-};
+type MemberAction = { member: WorkspaceMember; active: boolean } | null;
 
 function errorMessage(error: unknown): string {
   if (!(error instanceof MembersApiError)) {
@@ -51,6 +39,7 @@ export function MembersPage() {
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [showCreate, setShowCreate] = useState(false);
+  const [editingMember, setEditingMember] = useState<WorkspaceMember | null>(null);
   const [action, setAction] = useState<MemberAction>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -58,7 +47,7 @@ export function MembersPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [newRole, setNewRole] = useState<WorkspaceRole>(WorkspaceRole.Staff);
+  const [newRole, setNewRole] = useState<WorkspaceRole>(WorkspaceRole.Designer);
 
   const loadMembers = useCallback(async () => {
     setLoading(true);
@@ -125,7 +114,7 @@ export function MembersPage() {
       setName('');
       setEmail('');
       setPassword('');
-      setNewRole(WorkspaceRole.Staff);
+      setNewRole(WorkspaceRole.Designer);
       setNotice('Đã tạo tài khoản');
       await loadMembers();
     } catch (error) {
@@ -140,16 +129,34 @@ export function MembersPage() {
     setBusy(true);
     setFormError('');
     try {
-      if (action.kind === 'role') {
-        await updateMember(action.member.id, { role: newRole });
-        setNotice('Đã cập nhật vai trò');
-      } else {
-        await updateMember(action.member.id, { active: action.active });
-        setNotice(
-          action.active ? 'Đã kích hoạt lại tài khoản' : 'Đã tạm ngưng tài khoản',
-        );
-      }
+      await updateMember(action.member.id, { active: action.active });
+      setNotice(
+        action.active ? 'Đã kích hoạt lại tài khoản' : 'Đã tạm ngưng tài khoản',
+      );
       setAction(null);
+      await loadMembers();
+    } catch (error) {
+      setFormError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingMember) return;
+    setFormError('');
+    setBusy(true);
+    try {
+      await updateMember(editingMember.id, {
+        name: name.trim(),
+        email: email.trim().toLowerCase(),
+        ...(editingMember.userId === user?.id ? {} : { role: newRole }),
+        ...(password ? { password } : {}),
+      });
+      setEditingMember(null);
+      setPassword('');
+      setNotice('Đã cập nhật thông tin nhân sự');
       await loadMembers();
     } catch (error) {
       setFormError(errorMessage(error));
@@ -161,6 +168,22 @@ export function MembersPage() {
   function closeCreate() {
     if (busy) return;
     setShowCreate(false);
+    setFormError('');
+    setPassword('');
+  }
+
+  function openEdit(member: WorkspaceMember) {
+    setName(member.name);
+    setEmail(member.email);
+    setNewRole(member.role);
+    setPassword('');
+    setFormError('');
+    setEditingMember(member);
+  }
+
+  function closeEdit() {
+    if (busy) return;
+    setEditingMember(null);
     setFormError('');
     setPassword('');
   }
@@ -225,10 +248,9 @@ export function MembersPage() {
                   <option value="all">Tất cả</option>
                   <option value={WorkspaceRole.Admin}>Admin</option>
                   <option value={WorkspaceRole.Leader}>Leader</option>
-                  <option value={WorkspaceRole.Content}>Content</option>
-                  <option value={WorkspaceRole.Edit}>Edit</option>
-                  <option value={WorkspaceRole.Design}>Design</option>
-                  <option value={WorkspaceRole.Staff}>Nhân viên</option>
+                  <option value={WorkspaceRole.Designer}>Designer</option>
+                  <option value={WorkspaceRole.Editor}>Editor</option>
+                  <option value={WorkspaceRole.ContentWriter}>Content Writer</option>
                 </select>
               </label>
               <label className="members-select-label">
@@ -283,12 +305,12 @@ export function MembersPage() {
                             <td><span className={`member-role-badge role-${item.role}`}>{roleLabels[item.role]}</span></td>
                             <td><span className={`member-status ${item.active ? 'is-active' : 'is-inactive'}`}><i />{item.active ? 'Đang hoạt động' : 'Tạm ngưng'}</span></td>
                             <td className="members-row-actions">
-                              <button type="button" disabled={isSelf || busy} onClick={() => { setNewRole(item.role); setFormError(''); setAction({ kind: 'role', member: item }); }}>Đổi vai trò</button>
+                              <button type="button" disabled={busy} onClick={() => openEdit(item)}>Chỉnh sửa</button>
                               <button
                                 type="button"
                                 disabled={isSelf || busy}
                                 className={item.active ? 'member-danger-action' : ''}
-                                onClick={() => { setFormError(''); setAction({ kind: 'status', member: item, active: !item.active }); }}
+                                onClick={() => { setFormError(''); setAction({ member: item, active: !item.active }); }}
                               >
                                 {item.active ? 'Tạm ngưng' : 'Kích hoạt lại'}
                               </button>
@@ -315,8 +337,8 @@ export function MembersPage() {
                         <div className="member-mobile-bottom">
                           <span className={`member-role-badge role-${item.role}`}>{roleLabels[item.role]}</span>
                           <div>
-                            <button type="button" disabled={isSelf || busy} onClick={() => { setNewRole(item.role); setFormError(''); setAction({ kind: 'role', member: item }); }}>Đổi vai trò</button>
-                            <button type="button" disabled={isSelf || busy} onClick={() => setAction({ kind: 'status', member: item, active: !item.active })}>{item.active ? 'Tạm ngưng' : 'Kích hoạt'}</button>
+                            <button type="button" disabled={busy} onClick={() => openEdit(item)}>Chỉnh sửa</button>
+                            <button type="button" disabled={isSelf || busy} onClick={() => setAction({ member: item, active: !item.active })}>{item.active ? 'Tạm ngưng' : 'Kích hoạt'}</button>
                           </div>
                         </div>
                       </article>
@@ -345,10 +367,9 @@ export function MembersPage() {
               <label>Vai trò
                 <select value={newRole} onChange={(event) => setNewRole(event.target.value as WorkspaceRole)}>
                   <option value={WorkspaceRole.Leader}>Leader</option>
-                  <option value={WorkspaceRole.Content}>Content</option>
-                  <option value={WorkspaceRole.Edit}>Edit</option>
-                  <option value={WorkspaceRole.Design}>Design</option>
-                  <option value={WorkspaceRole.Staff}>Nhân viên</option>
+                  <option value={WorkspaceRole.Designer}>Designer</option>
+                  <option value={WorkspaceRole.Editor}>Editor</option>
+                  <option value={WorkspaceRole.ContentWriter}>Content Writer</option>
                   <option value={WorkspaceRole.Admin}>Admin</option>
                 </select>
               </label>
@@ -363,32 +384,54 @@ export function MembersPage() {
         </div>
       ) : null}
 
+      {editingMember ? (
+        <div className="members-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeEdit(); }}>
+          <section className="members-modal" role="dialog" aria-modal="true" aria-labelledby="edit-member-title">
+            <button className="members-modal-close" type="button" aria-label="Đóng" onClick={closeEdit} disabled={busy}>×</button>
+            <p className="members-eyebrow">TÀI KHOẢN WORKSPACE</p>
+            <h2 id="edit-member-title">Chỉnh sửa nhân sự</h2>
+            <p className="members-modal-description">Tên, email và mật khẩu dùng chung cho tài khoản ở mọi workspace.</p>
+            <form onSubmit={handleEdit}>
+              <label>Họ và tên<input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" /></label>
+              <label>Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" /><small>Email này dùng để đăng nhập ở mọi workspace.</small></label>
+              <label>Vai trò
+                <select
+                  value={newRole}
+                  disabled={editingMember.userId === user?.id}
+                  onChange={(event) => setNewRole(event.target.value as WorkspaceRole)}
+                >
+                  <option value={WorkspaceRole.Leader}>Leader</option>
+                  <option value={WorkspaceRole.Designer}>Designer</option>
+                  <option value={WorkspaceRole.Editor}>Editor</option>
+                  <option value={WorkspaceRole.ContentWriter}>Content Writer</option>
+                  <option value={WorkspaceRole.Admin}>Admin</option>
+                </select>
+                {editingMember.userId === user?.id ? <small>Không thể tự thay đổi vai trò hoặc trạng thái tài khoản.</small> : null}
+              </label>
+              <label>Mật khẩu mới<input type="password" minLength={12} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /><small>Để trống nếu không đổi. Nếu đặt lại, mật khẩu phải có ít nhất 12 ký tự và áp dụng trên mọi workspace. Phiên đang đăng nhập hiện chưa bị thu hồi ngay.</small></label>
+              {formError ? <p className="members-form-error" role="alert">{formError}</p> : null}
+              <div className="members-modal-actions">
+                <button type="button" className="members-secondary-button" onClick={closeEdit} disabled={busy}>Hủy</button>
+                <button type="submit" className="members-primary-button" disabled={busy}>{busy ? 'Đang lưu...' : 'Lưu thay đổi'}</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      ) : null}
+
       {action ? (
         <div className="members-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setAction(null); }}>
           <section className="members-modal members-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="member-action-title">
             <button className="members-modal-close" type="button" aria-label="Đóng" onClick={() => setAction(null)} disabled={busy}>×</button>
             <p className="members-eyebrow">XÁC NHẬN THAY ĐỔI</p>
-            <h2 id="member-action-title">{action.kind === 'role' ? 'Đổi vai trò' : action.active ? 'Kích hoạt tài khoản' : 'Tạm ngưng tài khoản'}</h2>
+            <h2 id="member-action-title">{action.active ? 'Kích hoạt tài khoản' : 'Tạm ngưng tài khoản'}</h2>
             <p className="members-modal-description"><strong>{action.member.name}</strong> · {action.member.email}</p>
-            {action.kind === 'role' ? (
-              <label className="members-role-field">Vai trò mới
-                <select value={newRole} onChange={(event) => setNewRole(event.target.value as WorkspaceRole)}>
-                  <option value={WorkspaceRole.Leader}>Leader</option>
-                  <option value={WorkspaceRole.Content}>Content</option>
-                  <option value={WorkspaceRole.Edit}>Edit</option>
-                  <option value={WorkspaceRole.Design}>Design</option>
-                  <option value={WorkspaceRole.Staff}>Nhân viên</option>
-                  <option value={WorkspaceRole.Admin}>Admin</option>
-                </select>
-              </label>
-            ) : (
-              <p>{action.active ? 'Tài khoản sẽ có thể đăng nhập lại.' : 'Tài khoản sẽ không thể đăng nhập. Dữ liệu và lịch sử vẫn được giữ lại.'}</p>
-            )}
+            <p>{action.active ? 'Tài khoản sẽ có thể đăng nhập lại.' : 'Tài khoản sẽ không thể đăng nhập. Dữ liệu và lịch sử vẫn được giữ lại.'}</p>
             {formError ? <p className="members-form-error" role="alert">{formError}</p> : null}
             <div className="members-modal-actions">
               <button type="button" className="members-secondary-button" onClick={() => setAction(null)} disabled={busy}>Hủy</button>
               <button type="button" className="members-primary-button" onClick={() => void handleActionConfirm()} disabled={busy}>
-                {busy ? 'Đang lưu...' : action.kind === 'role' ? 'Lưu thay đổi' : 'Xác nhận'}
+                {busy ? 'Đang lưu...' : 'Xác nhận'}
               </button>
             </div>
           </section>

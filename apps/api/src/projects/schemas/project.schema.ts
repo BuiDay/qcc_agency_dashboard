@@ -1,11 +1,11 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 
 export type ProjectDocument = HydratedDocument<Project>;
 
 @Schema({ timestamps: true, versionKey: false })
 export class Project {
-  @Prop({ type: Types.ObjectId, required: true, ref: 'Workspace', index: true })
+  @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'Workspace', index: true })
   workspaceId!: Types.ObjectId;
 
   @Prop({ type: String, required: true, trim: true, maxlength: 160 })
@@ -14,10 +14,13 @@ export class Project {
   @Prop({ type: String, trim: true, maxlength: 100 })
   serviceType?: string;
 
-  @Prop({ type: [Types.ObjectId], ref: 'User', default: [] })
+  @Prop({ type: [SchemaTypes.ObjectId], ref: 'User', default: [] })
   leaderIds!: Types.ObjectId[];
 
-  @Prop({ type: [Types.ObjectId], ref: 'User', default: [] })
+  @Prop({ type: [SchemaTypes.ObjectId], ref: 'User', default: [] })
+  supervisorIds!: Types.ObjectId[];
+
+  @Prop({ type: [SchemaTypes.ObjectId], ref: 'User', default: [] })
   memberIds!: Types.ObjectId[];
 
   @Prop({ type: Boolean, default: false, index: true })

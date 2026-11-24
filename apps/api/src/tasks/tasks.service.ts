@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -9,9 +10,11 @@ import {
   AcceptanceStatus,
   Action,
   ErrorCode,
+  STAFF_LOCKED_STATUSES,
   TaskApprovalStatus,
   TaskReviewResult,
   TaskStatusType,
+  TaskType,
   WorkspaceRole,
   isWorkspaceStaffRole,
 } from '@qcc/shared';
@@ -39,6 +42,7 @@ import {
 } from './schemas/task.schema';
 import { TaskWorkflowService } from './task-workflow.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ProjectCyclesService } from '../projects/project-cycles.service';
 
 @Injectable()
 export class TasksService {
@@ -50,6 +54,7 @@ export class TasksService {
     private readonly workflow: TaskWorkflowService,
     private readonly projectsService: ProjectsService,
     private readonly notifications: NotificationsService,
+    private readonly projectCycles: ProjectCyclesService,
   ) {}
 
   async create(actor: Actor, dto: CreateTaskDto) {
@@ -67,24 +72,56 @@ export class TasksService {
       dto.ownerId,
       ...(dto.collaboratorIds ?? []),
     ]);
+    const taskType = dto.taskType ?? TaskType.Normal;
+    if (taskType === TaskType.Publication && !dto.airAt) {
+      throw new BadRequestException(ErrorCode.ValidationFailed);
+    }
+    if (taskType === TaskType.Normal && dto.airAt) {
+      throw new BadRequestException(ErrorCode.ValidationFailed);
+    }
 
     const projectId = new Types.ObjectId(dto.projectId);
+    const cycleId = await this.projectCycles.activeCycleId(
+      actor.workspaceId,
+      projectId,
+    );
+    if (!cycleId) {
+      throw new ConflictException(ErrorCode.ProjectCycleRequired);
+    }
+    await this.projectCycles.assertTaskDatesWithinCycle(
+      actor.workspaceId,
+      projectId,
+      cycleId,
+      { dueDate: dto.dueDate, airAt: dto.airAt },
+    );
+    const previousTaskId = dto.previousTaskId
+      ? await this.assertPreviousTask(actor, projectId, dto.previousTaskId)
+      : undefined;
+    const taskFields = { ...dto };
+    delete taskFields.taskType;
+    delete taskFields.airAt;
+    delete taskFields.previousTaskId;
     const position = await this.nextPosition(
       actor.workspaceId,
       projectId,
-      TaskStatusType.Brief,
+      TaskStatusType.Todo,
     );
     const task = await this.tasks.create({
-      ...dto,
-      workspaceId: actor.workspaceId,
+      ...taskFields,
+      workspaceId: new Types.ObjectId(actor.workspaceId),
       projectId,
+      cycleId,
+      archived: false,
+      taskType,
+      ...(dto.airAt ? { airAt: dto.airAt } : {}),
+      ...(previousTaskId ? { previousTaskId } : {}),
       ownerId: new Types.ObjectId(dto.ownerId),
       collaboratorIds: (dto.collaboratorIds ?? []).map(
         (id) => new Types.ObjectId(id),
       ),
       ...(dto.clientId ? { clientId: new Types.ObjectId(dto.clientId) } : {}),
       position,
-      statusType: TaskStatusType.Brief,
+      statusType: TaskStatusType.Todo,
       acceptance: { status: AcceptanceStatus.Pending },
       approvalStatus: TaskApprovalStatus.Pending,
       statusChangedAt: new Date(),
@@ -92,6 +129,9 @@ export class TasksService {
     await this.log(actor, task, 'task.created', {
       title: task.title,
       ownerId: task.ownerId.toString(),
+      ...(task.cycleId ? { cycleId: task.cycleId.toString() } : {}),
+      taskType: task.taskType,
+      ...(previousTaskId ? { previousTaskId: previousTaskId.toString() } : {}),
     });
     return task;
   }
@@ -119,11 +159,13 @@ export class TasksService {
 
     const filter: FilterQuery<Task> = {
       workspaceId: new Types.ObjectId(actor.workspaceId),
-      archived: false,
+      archived: { $ne: true },
     };
     if (query.projectId) filter.projectId = new Types.ObjectId(query.projectId);
+    if (query.cycleId) filter.cycleId = new Types.ObjectId(query.cycleId);
     if (query.ownerId) filter.ownerId = new Types.ObjectId(query.ownerId);
     if (query.statusType) filter.statusType = query.statusType;
+    if (query.taskType) filter.taskType = query.taskType;
     if (query.dueFrom || query.dueTo) {
       filter.dueDate = {
         ...(query.dueFrom ? { $gte: query.dueFrom } : {}),
@@ -159,7 +201,7 @@ export class TasksService {
       .find({
         workspaceId: new Types.ObjectId(actor.workspaceId),
         projectId: { $in: visibleProjectIds },
-        archived: false,
+        archived: { $ne: true },
       })
       .populate('ownerId', 'name email')
       .lean()
@@ -245,6 +287,11 @@ export class TasksService {
       Action.TasksUpdate,
       this.resource(task, project),
     );
+    await this.projectCycles.assertTaskCycleActive(
+      actor.workspaceId,
+      task.projectId,
+      task.cycleId,
+    );
     if (Object.keys(dto).length === 0) {
       throw new BadRequestException(ErrorCode.ValidationFailed);
     }
@@ -258,6 +305,37 @@ export class TasksService {
     }
 
     const changes: Record<string, unknown> = { ...dto };
+    const taskType = dto.taskType ?? task.taskType;
+    if (
+      taskType === TaskType.Publication &&
+      (dto.airAt === null || !(dto.airAt ?? task.airAt))
+    ) {
+      throw new BadRequestException(ErrorCode.ValidationFailed);
+    }
+    if (taskType === TaskType.Normal && dto.airAt) {
+      throw new BadRequestException(ErrorCode.ValidationFailed);
+    }
+    const nextDueDate = dto.dueDate === null
+      ? undefined
+      : dto.dueDate ?? task.dueDate;
+    const nextAirAt = taskType === TaskType.Publication
+      ? dto.airAt ?? task.airAt
+      : undefined;
+    await this.projectCycles.assertTaskDatesWithinCycle(
+      actor.workspaceId,
+      task.projectId,
+      task.cycleId,
+      { dueDate: nextDueDate, airAt: nextAirAt },
+    );
+    const unset: Record<string, 1> = {};
+    if (dto.dueDate === null) {
+      delete changes.dueDate;
+      unset.dueDate = 1;
+    }
+    if (taskType === TaskType.Normal) {
+      delete changes.airAt;
+      unset.airAt = 1;
+    }
     if (dto.clientId) changes.clientId = new Types.ObjectId(dto.clientId);
     if (dto.ownerId) {
       const nextOwnerId = new Types.ObjectId(dto.ownerId);
@@ -274,8 +352,8 @@ export class TasksService {
 
     const updated = await this.tasks
       .findOneAndUpdate(
-        { _id: task._id, workspaceId: actor.workspaceId, archived: false },
-        { $set: changes },
+        { _id: task._id, workspaceId: task.workspaceId, archived: { $ne: true } },
+        { $set: changes, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
         { new: true, runValidators: true },
       )
       .exec();
@@ -302,9 +380,14 @@ export class TasksService {
       Action.TasksArchive,
       this.resource(task, project),
     );
+    await this.projectCycles.assertTaskCycleActive(
+      actor.workspaceId,
+      task.projectId,
+      task.cycleId,
+    );
     const updated = await this.tasks
       .findOneAndUpdate(
-        { _id: task._id, workspaceId: actor.workspaceId, archived: false },
+        { _id: task._id, workspaceId: task.workspaceId, archived: { $ne: true } },
         { $set: { archived: true } },
         { new: true },
       )
@@ -379,8 +462,7 @@ export class TasksService {
     if (
       isWorkspaceStaffRole(actor.role) &&
       !isProjectLeader &&
-      [TaskStatusType.ClientReview, TaskStatusType.Scheduled, TaskStatusType.Done]
-        .includes(dto.statusType)
+      STAFF_LOCKED_STATUSES.includes(dto.statusType)
     ) {
       throw new ForbiddenException(ErrorCode.TaskColumnLocked);
     }
@@ -388,6 +470,11 @@ export class TasksService {
       ...this.resource(task, project),
       statusType: dto.statusType,
     });
+    await this.projectCycles.assertTaskCycleActive(
+      actor.workspaceId,
+      task.projectId,
+      task.cycleId,
+    );
 
     const position = await this.positionForMove(actor, task, dto);
     const statusChanged = task.statusType !== dto.statusType;
@@ -405,7 +492,7 @@ export class TasksService {
     };
     const updated = await this.tasks
       .findOneAndUpdate(
-        { _id: task._id, workspaceId: actor.workspaceId, archived: false },
+        { _id: task._id, workspaceId: task.workspaceId, archived: { $ne: true } },
         update,
         { new: true, runValidators: true },
       )
@@ -437,6 +524,11 @@ export class TasksService {
       action,
       this.resource(task, project),
     );
+    await this.projectCycles.assertTaskCycleActive(
+      actor.workspaceId,
+      task.projectId,
+      task.cycleId,
+    );
     const changes = transition(task);
     const { reviewHistory, ...setChanges } = changes;
     const update: UpdateQuery<Task> = { $set: setChanges };
@@ -450,7 +542,7 @@ export class TasksService {
     }
     const updated = await this.tasks
       .findOneAndUpdate(
-        { _id: task._id, workspaceId: actor.workspaceId, archived: false },
+        { _id: task._id, workspaceId: task.workspaceId, archived: { $ne: true } },
         update,
         { new: true, runValidators: true },
       )
@@ -467,12 +559,29 @@ export class TasksService {
     const task = await this.tasks
       .findOne({
         _id: new Types.ObjectId(taskId),
-        workspaceId: actor.workspaceId,
-        archived: false,
+        workspaceId: new Types.ObjectId(actor.workspaceId),
+        archived: { $ne: true },
       })
       .exec();
     if (!task) throw new NotFoundException(ErrorCode.NotFound);
     return task;
+  }
+
+  /** Task trước phải tồn tại, cùng workspace và cùng dự án (cho phép khác đợt, đã lưu trữ thì không) */
+  private async assertPreviousTask(
+    actor: Actor,
+    projectId: Types.ObjectId,
+    previousTaskId: string,
+  ): Promise<Types.ObjectId> {
+    const id = new Types.ObjectId(previousTaskId);
+    const exists = await this.tasks.exists({
+      _id: id,
+      workspaceId: new Types.ObjectId(actor.workspaceId),
+      projectId,
+      archived: { $ne: true },
+    });
+    if (!exists) throw new BadRequestException(ErrorCode.ValidationFailed);
+    return id;
   }
 
   private resource(task: TaskDocument, project: ProjectDocument) {
@@ -500,12 +609,7 @@ export class TasksService {
   private async assertWorkspaceUsers(actor: Actor, userIds: string[]) {
     const uniqueIds = [...new Set(userIds)];
     const count = await this.members.countDocuments({
-      workspaceId: {
-        $in: [
-          new Types.ObjectId(actor.workspaceId),
-          actor.workspaceId,
-        ],
-      },
+      workspaceId: new Types.ObjectId(actor.workspaceId),
       userId: { $in: uniqueIds.map((id) => new Types.ObjectId(id)) },
       active: true,
       role: { $nin: [WorkspaceRole.Admin, WorkspaceRole.Client] },
@@ -525,7 +629,7 @@ export class TasksService {
         workspaceId,
         projectId,
         statusType,
-        archived: false,
+        archived: { $ne: true },
       })
       .sort({ position: -1 })
       .select('position')
@@ -547,10 +651,10 @@ export class TasksService {
       throw new BadRequestException(ErrorCode.ValidationFailed);
     }
     const filter: FilterQuery<Task> = {
-      workspaceId: actor.workspaceId,
+      workspaceId: new Types.ObjectId(actor.workspaceId),
       projectId: task.projectId,
       statusType: dto.statusType,
-      archived: false,
+      archived: { $ne: true },
       _id: { $ne: task._id },
     };
     const findNeighbor = async (id: string) => {
@@ -621,6 +725,10 @@ export class TasksService {
       data,
     });
     const notificationCopy: Record<string, [string, string]> = {
+      'task.created': [
+        'Bạn được giao task mới',
+        `Task "${task.title}" đã được giao cho bạn.`,
+      ],
       'task.accepted': ['Task đã được tiếp nhận', 'Nhân viên đã tiếp nhận task.'],
       'task.declined': ['Task được báo bận', 'Nhân viên không thể tiếp nhận task.'],
       'task.submitted': ['Task đã nộp duyệt', 'Task đang chờ duyệt nội bộ.'],
@@ -633,7 +741,7 @@ export class TasksService {
       await this.notifications.createForUsers(
         actor,
         [task.ownerId],
-        { taskId: task._id },
+        { taskId: task._id, projectId: task.projectId },
         type,
         copy[0],
         copy[1],

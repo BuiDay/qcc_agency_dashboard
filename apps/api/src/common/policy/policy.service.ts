@@ -3,6 +3,7 @@ import {
   Action,
   ErrorCode,
   isWorkspaceStaffRole,
+  STAFF_LOCKED_STATUSES,
   TaskStatusType,
   WorkspaceRole,
 } from '@qcc/shared';
@@ -33,16 +34,30 @@ export class PolicyService {
       return true;
     }
 
+    if (
+      action === Action.ProjectCyclesRequestDelay ||
+      action === Action.ProjectCyclesSetAcceptanceDate
+    ) {
+      return (
+        isWorkspaceStaffRole(actor.role) &&
+        (resource.projectLeaderIds?.includes(actor.userId) ?? false)
+      );
+    }
+
     if (actor.role === WorkspaceRole.Admin) return true;
 
     if (isWorkspaceStaffRole(actor.role)) {
       switch (action) {
         case Action.ProjectsRead:
+        case Action.ProjectCyclesRead:
         case Action.TasksRead:
         case Action.NotificationsRead:
         case Action.NotificationsUpdate:
           return true;
+        case Action.ProjectCyclesReportRead:
+          return false;
         case Action.ProjectsManageMembers:
+        case Action.ProjectCyclesManage:
         case Action.TasksCreate:
         case Action.TasksUpdate:
         case Action.TasksArchive:
@@ -57,9 +72,8 @@ export class PolicyService {
           return (
             (resource.projectLeaderIds?.includes(actor.userId) ?? false) ||
             (resource.ownerId === actor.userId &&
-              resource.statusType !== TaskStatusType.ClientReview &&
-              resource.statusType !== TaskStatusType.Scheduled &&
-              resource.statusType !== TaskStatusType.Done)
+              !(resource.statusType &&
+                STAFF_LOCKED_STATUSES.includes(resource.statusType)))
           );
         default:
           break;

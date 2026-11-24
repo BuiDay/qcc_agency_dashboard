@@ -1,18 +1,53 @@
-import { AcceptanceStatus, TaskStatusType } from '@qcc/shared';
+import {
+  AcceptanceStatus,
+  TaskApprovalStatus,
+  TaskReviewResult,
+  TaskStatusType,
+  TaskType,
+} from '@qcc/shared';
 
 export interface ApiTask {
   _id: string;
   title: string;
   description: string;
   projectId: string;
+  cycleId?: string;
+  /** Task trước trong chuỗi (VD: Brief → Design) */
+  previousTaskId?: string;
+  taskType?: TaskType;
+  airAt?: string;
   ownerId: string;
+  collaboratorIds: string[];
   statusType: TaskStatusType;
+  position: string;
   dueDate?: string;
-  acceptance: { status: AcceptanceStatus; reason?: string };
+  completedAt?: string;
+  acceptance: {
+    status: AcceptanceStatus;
+    at?: string;
+    reason?: string;
+  };
   checklist?: { text: string; done: boolean }[];
+  approvalStatus: TaskApprovalStatus;
+  submissionNote: string;
   statusChangedAt: string;
-  submissionNote?: string;
   revisionCount: number;
+}
+
+interface ApiErrorBody {
+  code?: string;
+  message?: string;
+  details?: string[];
+}
+
+interface TaskFields {
+  title?: string;
+  description?: string;
+  ownerId?: string;
+  collaboratorIds?: string[];
+  dueDate?: string | null;
+  taskType?: TaskType;
+  airAt?: string | null;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -22,30 +57,113 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { code?: string } | null;
-    throw new Error(body?.code ?? 'REQUEST_FAILED');
+    const body = await response.json().catch(() => null) as ApiErrorBody | null;
+    throw new Error(
+      body?.details?.[0] ??
+      body?.code ??
+      body?.message ??
+      'Không thể thực hiện thao tác task.',
+    );
   }
   return response.json();
+}
+
+export function listProjectTasks(
+  projectId: string,
+  cycleId?: string,
+): Promise<ApiTask[]> {
+  return request<ApiTask[]>(
+    `/tasks?projectId=${encodeURIComponent(projectId)}${cycleId ? `&cycleId=${encodeURIComponent(cycleId)}` : ''}`,
+  );
 }
 
 export function listMyTasks(userId: string) {
   return request<ApiTask[]>(`/tasks?ownerId=${encodeURIComponent(userId)}`);
 }
 
+export function createTask(input: {
+  title: string;
+  projectId: string;
+  ownerId: string;
+  description?: string;
+  collaboratorIds?: string[];
+  dueDate?: string;
+  taskType?: TaskType;
+  airAt?: string;
+  previousTaskId?: string;
+}) {
+  return request<ApiTask>('/tasks', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function getTask(taskId: string) {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}`);
+}
+
+export function updateTask(taskId: string, input: TaskFields) {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export function archiveTask(taskId: string) {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/archive`, {
+    method: 'POST',
+  });
+}
+
+export function moveTask(
+  taskId: string,
+  statusType: TaskStatusType,
+  position: { afterTaskId?: string; beforeTaskId?: string } = {},
+) {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/move`, {
+    method: 'POST',
+    body: JSON.stringify({ statusType, ...position }),
+  });
+}
+
 export function acceptTask(taskId: string) {
-  return request<ApiTask>(`/tasks/${taskId}/accept`, { method: 'POST' });
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/accept`, {
+    method: 'POST',
+  });
 }
 
 export function declineTask(taskId: string, reason: string) {
-  return request<ApiTask>(`/tasks/${taskId}/decline`, {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/decline`, {
     method: 'POST',
     body: JSON.stringify({ reason }),
   });
 }
 
 export function submitTask(taskId: string, note = '') {
-  return request<ApiTask>(`/tasks/${taskId}/submit`, {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/submit`, {
     method: 'POST',
     body: JSON.stringify({ note }),
+  });
+}
+
+export function reviewTask(
+  taskId: string,
+  result: TaskReviewResult,
+  note = '',
+) {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/review`, {
+    method: 'POST',
+    body: JSON.stringify({ result, note }),
+  });
+}
+
+export function reviewClientTask(
+  taskId: string,
+  result: TaskReviewResult,
+  note = '',
+) {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/client-review`, {
+    method: 'POST',
+    body: JSON.stringify({ result, note }),
   });
 }

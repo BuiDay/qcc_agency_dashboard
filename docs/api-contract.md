@@ -40,7 +40,7 @@ Seed và API nạp cấu hình từ `apps/api/.env`. Không dùng secret/mật k
 | GET | `/workspaces/current` | thành viên workspace | workspace hiện tại và `modules` | `FORBIDDEN`, `NOT_FOUND` |
 | GET | `/members` | admin | danh sách thành viên cùng workspace | `FORBIDDEN` |
 | POST | `/members` | admin | `{ email, name, password, role }` → member mới (tạo user kèm theo, giữ tương thích) | `CONFLICT`, `VALIDATION_FAILED` |
-| PATCH | `/members/:id` | admin | `{ role?, active? }` | Không cho Admin tự hạ quyền hoặc tạm ngưng chính mình; `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED` |
+| PATCH | `/members/:id` | admin | `{ name?, email?, password?, role?, active? }`; name/email/password cập nhật tài khoản dùng chung toàn hệ thống, password mới tối thiểu 12 ký tự và không bao giờ trả về | Email phải duy nhất toàn hệ thống; role chỉ cập nhật membership hiện tại; không cho Admin tự hạ quyền hoặc tạm ngưng chính mình; `CONFLICT`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED` |
 
 Admin đầu tiên được tạo bằng lệnh `pnpm --filter @qcc/api seed`; lệnh yêu cầu
 cấu hình seed trong `.env` và không ghi đè email đã tồn tại.
@@ -68,6 +68,8 @@ thì thay bằng `accessToken` mới trong response. Access token hết hạn sa
 Project là thực thể độc lập trong workspace dùng để gom task; API hiện tại
 không yêu cầu Client. `leaderIds` và `memberIds` là userId của Staff đang hoạt
 động trong cùng workspace; Leader không đồng thời nằm trong memberIds.
+`supervisorIds` là danh sách tùy chọn các Admin active trong cùng workspace;
+đây chỉ là phân công theo dõi, không cấp thêm quyền.
 
 Admin tạo project và gán ít nhất một Leader. Admin cập nhật thông tin/Leader
 và lưu trữ project. Leader của project được thêm thành viên; staff có thể đọc
@@ -75,21 +77,45 @@ danh sách project nội bộ nhưng không quản lý project nếu không ph�
 
 | Method | Endpoint | Quyền | Request | Response | Lỗi chính |
 |---|---|---|---|---|---|
-| POST | `/projects` | admin | `{ name, leaderIds, serviceType?, memberIds? }` | project mới, `archived=false` | `FORBIDDEN`, `VALIDATION_FAILED` |
+| POST | `/projects` | admin | `{ name, leaderIds, serviceType?, memberIds?, supervisorIds? }` | project mới, `archived=false`; supervisorIds chỉ nhận Admin active cùng workspace | `FORBIDDEN`, `VALIDATION_FAILED` |
 | GET | `/projects` | admin/staff | — | danh sách project chưa archive trong workspace | `FORBIDDEN` |
 | GET | `/projects/:id` | admin/staff | — | chi tiết project cùng workspace | `NOT_FOUND`, `FORBIDDEN` |
-| PATCH | `/projects/:id` | admin | `{ name?, serviceType?, leaderIds? }` | project đã cập nhật | `NOT_FOUND`, `VALIDATION_FAILED` |
+| GET | `/projects/:id/team` | admin/staff có quyền đọc project | — | danh sách thành viên project: `{ userId, name, avatar?, role, active }[]` | `NOT_FOUND`, `FORBIDDEN` |
+| PATCH | `/projects/:id` | admin | `{ name?, serviceType?, leaderIds?, supervisorIds? }` | project đã cập nhật; supervisorIds có thể đổi/xóa danh sách Admin giám sát | `NOT_FOUND`, `VALIDATION_FAILED` |
 | POST | `/projects/:id/members` | admin hoặc Leader của project | `{ memberIds: string[] }` | project với memberIds đã thêm (không trùng) | `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED` |
 | POST | `/projects/:id/archive` | admin | — | project `archived=true` | `NOT_FOUND`, `FORBIDDEN` |
 | POST | `/projects/:id/restore` | admin | — | project `archived=false` | `NOT_FOUND`, `FORBIDDEN` |
 
-Khi tạo project hoặc thêm member/Leader, API tạo thông báo riêng cho user vừa
-được gán. Khi cập nhật thông tin hoặc Leader, các user đang thuộc project được
-thông báo; người thực hiện thay đổi không tự nhận thông báo. Thông báo liên kết
-với `projectId` để mở rộng điều hướng trực tiếp tới project sau này.
+Khi tạo project hoặc thêm member/Leader/Admin giám sát, API tạo thông báo riêng
+cho user vừa được gán. Khi cập nhật thông tin hoặc phân công, các user đang
+thuộc project được thông báo; người thực hiện thay đổi không tự nhận thông báo.
+Thông báo liên kết với `projectId` để mở rộng điều hướng trực tiếp tới project
+sau này.
 
 Không thể đọc hoặc tạo task trong project đã archive. Archive project không
 xóa cứng project/task; Admin có thể restore project để truy cập lại các task.
+
+### Chu kỳ dự án
+
+Admin hoặc Leader của project tạo/quản lý chu kỳ; mọi thành viên nội bộ có thể
+xem. Mỗi project chỉ có một chu kỳ active. Khi tạo chu kỳ, các task active chưa
+có `cycleId` được gắn vào chu kỳ đó; task tạo mới tự nhận chu kỳ active. Task
+thuộc chu kỳ đã nghiệm thu chỉ đọc được.
+
+| Method | Endpoint | Quyền | Request / Response | Lỗi chính |
+|---|---|---|---|---|
+| GET | `/projects/:id/cycles` | admin/staff đọc project | chu kỳ mới nhất trước; chỉ Admin nhận `reportSnapshot`, `acceptedBy` và `acceptanceNote`, role khác nhận chu kỳ đã loại thông tin báo cáo; khi có chu kỳ active, task báo cáo còn thiếu được tự bổ sung | `NOT_FOUND`, `FORBIDDEN` |
+| POST | `/projects/:id/cycles` | admin/Leader project | `{ name, startDate, acceptanceDueDate }` → chu kỳ active, sequence tăng tự động; tự tạo task báo cáo tiến độ cho từng Leader vào mỗi thứ Hai trong chu kỳ và một task tổng kết hạn ngày nghiệm thu | `CONFLICT`, `VALIDATION_FAILED` |
+| POST | `/projects/:id/cycles/:cycleId/delay-requests` | Leader project | `{ reason }`; gửi thông báo Admin khi đã đến hạn và còn task chưa xong | `PROJECT_CYCLE_DELAY_NOT_DUE`, `PROJECT_CYCLE_NO_TASKS_TO_DELAY`, `PROJECT_CYCLE_DELAY_PENDING` |
+| POST | `/projects/:id/cycles/:cycleId/delay-requests/:requestId/approve` | admin | `{ note? }` → duyệt và báo Leader | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
+| POST | `/projects/:id/cycles/:cycleId/delay-requests/:requestId/reject` | admin | `{ note }` (bắt buộc) → từ chối, giữ nguyên hạn và báo Leader | `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED` |
+| POST | `/projects/:id/cycles/:cycleId/delay-requests/:requestId/date` | Leader project | `{ acceptanceDueDate }` → chỉ áp dụng sau duyệt; ngày mới phải trong tương lai và sau hạn hiện tại; cập nhật hạn task tổng kết và bổ sung task báo cáo cho các ngày thứ Hai mới | `PROJECT_CYCLE_DELAY_NOT_APPROVED`, `VALIDATION_FAILED` |
+| POST | `/projects/:id/cycles/:cycleId/accept` | admin/Leader project | `{ note? }` → đóng chu kỳ và lưu snapshot số task, trạng thái, người phụ trách, task trễ hạn | `PROJECT_CYCLE_TASKS_INCOMPLETE`, `PROJECT_CYCLE_DELAY_PENDING` |
+
+Task chưa hoàn thành chặn nghiệm thu. Delay request có trạng thái
+`pending|approved|rejected|applied`; Admin duyệt/từ chối với audit trail, Leader
+chọn hạn mới sau duyệt. Mọi endpoint đều kiểm tra workspace và quyền project
+trong service; thao tác với task của chu kỳ đã nghiệm thu bị từ chối.
 
 ## Task
 
@@ -100,22 +126,22 @@ phải là Staff đang hoạt động và là Leader hoặc Member của project
 
 Admin có toàn quyền task. Leader chỉ quản lý/duyệt task của project mình;
 nhân viên đọc task nội bộ, chỉ nhận/báo bận/nộp duyệt và kéo task được giao.
-Nhân viên không được kéo sang `client_review`, `scheduled`, `done`. Project
+Nhân viên không được kéo sang `client_review`, `done`. Project
 Leader có thể kéo mọi task trong project. Quyền được kiểm tra ở service sau
 khi nạp project, không dựa riêng vào decorator.
 
 | Method | Endpoint | Quyền | Request | Response | Lỗi chính |
 |---|---|---|---|---|---|
-| POST | `/tasks` | admin/Leader của project | `{ title, projectId, ownerId, description?, clientId?, collaboratorIds?, dueDate? }` | task mới ở `brief`, acceptance `pending` | `FORBIDDEN`, `VALIDATION_FAILED`, `NOT_FOUND` |
-| GET | `/tasks?projectId=...` | admin/staff | query tùy chọn `ownerId`, `statusType`, `dueFrom`, `dueTo` (ISO date) | danh sách task theo position | `FORBIDDEN`, `VALIDATION_FAILED`, `NOT_FOUND` |
+| POST | `/tasks` | admin/Leader của project | `{ title, projectId, ownerId, description?, clientId?, collaboratorIds?, dueDate?, taskType?, airAt?, previousTaskId? }` | Chỉ tạo khi project có chu kỳ active; `previousTaskId` (task trước trong chuỗi) phải cùng project, chưa lưu trữ, không sửa được sau khi tạo; task mới ở `todo`, acceptance `pending`, tự gắn `cycleId`; nếu có `dueDate`/`airAt`, ngày theo múi giờ `Asia/Ho_Chi_Minh` phải nằm trong `[startDate, acceptanceDueDate]`; taskType mặc định `normal`; `publication` bắt buộc `airAt`; tạo thông báo cho người được giao (trừ người tạo) | `FORBIDDEN`, `PROJECT_CYCLE_REQUIRED`, `PROJECT_CYCLE_DATE_OUT_OF_RANGE`, `VALIDATION_FAILED`, `NOT_FOUND` |
+| GET | `/tasks?projectId=...` | admin/staff | query tùy chọn `ownerId`, `statusType`, `cycleId`, `taskType`, `dueFrom`, `dueTo` (ISO date) | danh sách task chưa lưu trữ theo position, gồm `cycleId`, `taskType`, `airAt`; dữ liệu cũ thiếu cờ `archived` vẫn được xem là chưa lưu trữ | `FORBIDDEN`, `VALIDATION_FAILED`, `NOT_FOUND` |
 | GET | `/tasks/:id` | admin/staff | — | chi tiết task | `NOT_FOUND`, `FORBIDDEN` |
-| PATCH | `/tasks/:id` | admin/Leader của project | các trường task có thể sửa, không gồm `projectId`/workflow | task đã cập nhật | `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_FAILED` |
+| PATCH | `/tasks/:id` | admin/Leader của project | các trường task có thể sửa, gồm `taskType`/`airAt`, không gồm `projectId`/`cycleId`/workflow; publication cần `airAt`; ngày hoàn thành và air phải nằm trong đợt | task đã cập nhật | `NOT_FOUND`, `FORBIDDEN`, `PROJECT_CYCLE_DATE_OUT_OF_RANGE`, `VALIDATION_FAILED` |
 | POST | `/tasks/:id/archive` | admin/Leader của project | — | task đã `archived=true` | `NOT_FOUND`, `FORBIDDEN` |
-| POST | `/tasks/:id/accept` | người được giao | — | acceptance `accepted` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
+| POST | `/tasks/:id/accept` | người được giao | — | acceptance `accepted`; task đang `todo` tự chuyển `in_progress` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
 | POST | `/tasks/:id/decline` | người được giao | `{ reason }` (bắt buộc) | acceptance `declined` kèm lý do | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION`, `VALIDATION_FAILED` |
-| POST | `/tasks/:id/submit` | người được giao | `{ note? }` | task chuyển `internal_review` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
+| POST | `/tasks/:id/submit` | người được giao | `{ note? }` | chỉ từ `in_progress`/`revision` (đã tiếp nhận) → `internal_review` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
 | POST | `/tasks/:id/review` | admin/Leader của project | `{ result: "approved" \| "revision_required", note? }` | đạt → `client_review`; trả về → `revision` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
-| POST | `/tasks/:id/client-review` | admin/Leader của project (MVP ghi nhận thủ công) | `{ result: "approved" \| "revision_required", note? }` | đạt → `scheduled`; trả về → `revision` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
+| POST | `/tasks/:id/client-review` | admin/Leader của project (MVP ghi nhận thủ công) | `{ result: "approved" \| "revision_required", note? }` | đạt → `done` (ghi `completedAt`); trả về → `revision` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
 | POST | `/tasks/:id/move` | admin/Leader của project; nhân viên chỉ task của mình | `{ statusType, afterTaskId?, beforeTaskId? }` | task được chuyển và position fractional được tính trên server | `NOT_FOUND`, `FORBIDDEN`, `TASK_COLUMN_LOCKED`, `INVALID_TASK_TRANSITION` |
 
 Các thay đổi task thành công đều tạo activity cùng workspace/project/task,

@@ -1,12 +1,42 @@
+/**
+ * Trạng thái cố định của task (cột Kanban). Thứ tự quy trình:
+ * Tiếp nhận công việc → Đang thực hiện → Duyệt nội bộ → Khách duyệt ⇄ Chỉnh sửa → Hoàn thành
+ * Feedback nhiều vòng không thêm trạng thái: vòng lặp review ⇄ revision, đếm bằng revisionCount/reviewHistory.
+ */
 export enum TaskStatusType {
-  Brief = 'brief',
-  Ideation = 'ideation',
-  Production = 'production',
+  Todo = 'todo',
+  InProgress = 'in_progress',
   InternalReview = 'internal_review',
   ClientReview = 'client_review',
   Revision = 'revision',
-  Scheduled = 'scheduled',
   Done = 'done',
+}
+
+/** Thứ tự cột hiển thị trên bảng */
+export const TASK_STATUS_ORDER: readonly TaskStatusType[] = [
+  TaskStatusType.Todo,
+  TaskStatusType.InProgress,
+  TaskStatusType.InternalReview,
+  TaskStatusType.ClientReview,
+  TaskStatusType.Revision,
+  TaskStatusType.Done,
+];
+
+/** Cột nhân viên không được kéo task vào (chỉ Admin/Leader dự án) */
+export const STAFF_LOCKED_STATUSES: readonly TaskStatusType[] = [
+  TaskStatusType.ClientReview,
+  TaskStatusType.Done,
+];
+
+/** Trạng thái được phép nộp duyệt */
+export const SUBMITTABLE_STATUSES: readonly TaskStatusType[] = [
+  TaskStatusType.InProgress,
+  TaskStatusType.Revision,
+];
+
+export enum TaskType {
+  Normal = 'normal',
+  Publication = 'publication',
 }
 
 export enum AcceptanceStatus {

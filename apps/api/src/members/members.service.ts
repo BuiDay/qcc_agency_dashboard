@@ -21,7 +21,9 @@ export class MembersService {
 
   async list(actor: Actor) {
     return this.members
-      .find({ workspaceId: actor.workspaceId })
+      .find({
+        workspaceId: new Types.ObjectId(actor.workspaceId),
+      })
       .populate('userId', 'email name avatar')
       .select('-clientIds')
       .sort({ createdAt: 1 })
@@ -47,12 +49,33 @@ export class MembersService {
     ) {
       throw new ForbiddenException(ErrorCode.Forbidden);
     }
-    const member = await this.members
-      .findOneAndUpdate(
-        { _id: memberId, workspaceId: actor.workspaceId },
-        { $set: dto },
+    const filter = { _id: memberId, workspaceId: actor.workspaceId };
+    const currentMember = await this.members
+      .findOne(filter)
+      .select('userId')
+      .lean();
+    if (!currentMember) throw new NotFoundException(ErrorCode.NotFound);
+
+    const { name, email, password, role, active } = dto;
+    if (name !== undefined || email !== undefined || password !== undefined) {
+      await this.users.updateProfile(currentMember.userId.toString(), {
+        name,
+        email,
+        password,
+      });
+    }
+
+    const memberUpdates: { role?: UpdateMemberDto['role']; active?: boolean } = {};
+    if (role !== undefined) memberUpdates.role = role;
+    if (active !== undefined) memberUpdates.active = active;
+    const memberQuery = Object.keys(memberUpdates).length
+      ? this.members.findOneAndUpdate(
+        filter,
+        { $set: memberUpdates },
         { new: true, runValidators: true },
       )
+      : this.members.findOne(filter);
+    const member = await memberQuery
       .populate('userId', 'email name avatar')
       .select('-clientIds')
       .lean();

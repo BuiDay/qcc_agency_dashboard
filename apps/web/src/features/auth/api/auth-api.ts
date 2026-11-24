@@ -1,3 +1,5 @@
+import { WorkspaceRole } from '@qcc/shared';
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -8,7 +10,7 @@ export interface AuthUser {
 export interface AuthMember {
   id: string;
   workspaceId: string;
-  role: 'admin' | 'leader' | 'content' | 'edit' | 'design' | 'staff' | 'client';
+  role: WorkspaceRole;
 }
 
 export interface LoginResponse {
@@ -36,15 +38,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isWorkspaceRole(value: unknown): value is AuthMember['role'] {
-  return (
-    value === 'admin' ||
-    value === 'leader' ||
-    value === 'content' ||
-    value === 'edit' ||
-    value === 'design' ||
-    value === 'staff' ||
-    value === 'client'
-  );
+  return Object.values(WorkspaceRole).includes(value as WorkspaceRole);
 }
 
 async function postJson<T>(path: string, body?: unknown): Promise<T> {

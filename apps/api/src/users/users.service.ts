@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ErrorCode } from '@qcc/shared';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
 import { Member } from '../members/schemas/member.schema';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -26,6 +26,42 @@ export class UsersService {
       .lean();
     if (!user) throw new NotFoundException(ErrorCode.NotFound);
     return user;
+  }
+
+  async updateProfile(
+    userId: string,
+    input: { name?: string; email?: string; password?: string },
+  ) {
+    const updates: {
+      name?: string;
+      email?: string;
+      passwordHash?: string;
+    } = {};
+    if (input.name !== undefined) updates.name = input.name.trim();
+    if (input.email !== undefined) {
+      updates.email = input.email.trim().toLowerCase();
+    }
+    if (input.password !== undefined) {
+      updates.passwordHash = await bcrypt.hash(input.password, 12);
+    }
+
+    try {
+      const user = await this.users
+        .findOneAndUpdate(
+          { _id: userId },
+          { $set: updates },
+          { new: true, runValidators: true },
+        )
+        .select('_id email name avatar')
+        .lean();
+      if (!user) throw new NotFoundException(ErrorCode.NotFound);
+      return user;
+    } catch (error) {
+      if (this.isDuplicateKeyError(error)) {
+        throw new ConflictException(ErrorCode.Conflict);
+      }
+      throw error;
+    }
   }
 
   async createInWorkspace(actor: Actor, dto: CreateUserDto) {
@@ -50,7 +86,7 @@ export class UsersService {
 
     try {
       const member = await this.members.create({
-        workspaceId: actor.workspaceId,
+        workspaceId: new Types.ObjectId(actor.workspaceId),
         userId: user._id,
         role: dto.role,
       });

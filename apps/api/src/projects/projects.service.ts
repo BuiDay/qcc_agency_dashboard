@@ -29,18 +29,21 @@ export class ProjectsService {
       workspaceId: actor.workspaceId,
     });
     const leaderIds = this.uniqueIds(dto.leaderIds);
+    const supervisorIds = this.uniqueIds(dto.supervisorIds ?? []);
     const userIds = [...leaderIds, ...(dto.memberIds ?? [])];
     await this.assertWorkspaceMembers(actor, userIds);
+    await this.assertWorkspaceAdmins(actor, supervisorIds);
     const project = await this.projects.create({
       workspaceId: new Types.ObjectId(actor.workspaceId),
       name: dto.name,
       serviceType: dto.serviceType,
       leaderIds: this.uniqueObjectIds(leaderIds),
+      supervisorIds: this.uniqueObjectIds(supervisorIds),
       memberIds: this.uniqueObjectIds((dto.memberIds ?? []).filter((id) => !leaderIds.includes(id))),
     });
     await this.notifyProjectUsers(
       actor,
-      [...project.leaderIds, ...project.memberIds],
+      [...project.leaderIds, ...project.memberIds, ...project.supervisorIds],
       project._id,
       'project.member_added',
       'Bạn được thêm vào dự án',
@@ -55,12 +58,7 @@ export class ProjectsService {
     });
     return this.projects
       .find({
-        workspaceId: {
-          $in: [
-            new Types.ObjectId(actor.workspaceId),
-            actor.workspaceId,
-          ],
-        },
+        workspaceId: new Types.ObjectId(actor.workspaceId),
         ...(includeArchived ? {} : { archived: false }),
       })
       .sort({ name: 1 })
@@ -74,6 +72,52 @@ export class ProjectsService {
     return project;
   }
 
+  async team(actor: Actor, projectId: string) {
+    const project = await this.findActive(actor, projectId);
+    this.policy.assertCan(actor, Action.ProjectsRead, this.resource(project));
+    const leaders = new Set(
+      project.leaderIds.map((id) => id.toString()),
+    );
+    const assignedIds = [
+      ...project.leaderIds,
+      ...project.memberIds,
+    ];
+    if (!assignedIds.length) return [];
+
+    const members = await this.members
+      .find({
+        workspaceId: new Types.ObjectId(actor.workspaceId),
+        userId: { $in: assignedIds },
+      })
+      .populate<{
+        userId: {
+          _id: Types.ObjectId;
+          name: string;
+          avatar?: string;
+        };
+      }>('userId', 'name avatar')
+      .lean()
+      .exec();
+
+    return members
+      .filter((member) => member.userId && typeof member.userId === 'object')
+      .map((member) => ({
+        userId: member.userId._id.toString(),
+        name: member.userId.name,
+        ...(member.userId.avatar ? { avatar: member.userId.avatar } : {}),
+        role: member.role,
+        active: member.active,
+      }))
+      .sort((a, b) => {
+        const aIsLeader = leaders.has(a.userId);
+        const bIsLeader = leaders.has(b.userId);
+        if (aIsLeader !== bIsLeader) {
+          return aIsLeader ? -1 : 1;
+        }
+        return a.name.localeCompare(b.name, 'vi');
+      });
+  }
+
   async update(actor: Actor, projectId: string, dto: UpdateProjectDto) {
     const project = await this.findActive(actor, projectId);
     this.policy.assertCan(actor, Action.ProjectsUpdate, this.resource(project));
@@ -83,8 +127,14 @@ export class ProjectsService {
     const leaderIds = dto.leaderIds
       ? this.uniqueIds(dto.leaderIds)
       : undefined;
+    const supervisorIds = dto.supervisorIds
+      ? this.uniqueIds(dto.supervisorIds)
+      : undefined;
     if (leaderIds) {
       await this.assertWorkspaceMembers(actor, leaderIds);
+    }
+    if (supervisorIds) {
+      await this.assertWorkspaceAdmins(actor, supervisorIds);
     }
 
     const update: Record<string, unknown> = {
@@ -97,6 +147,9 @@ export class ProjectsService {
             ),
           }
         : {}),
+      ...(supervisorIds
+          ? { supervisorIds: this.uniqueObjectIds(supervisorIds) }
+          : {}),
     };
     const updated = await this.projects
       .findOneAndUpdate(
@@ -112,7 +165,7 @@ export class ProjectsService {
     if (!updated) throw new NotFoundException(ErrorCode.NotFound);
     await this.notifyProjectUsers(
       actor,
-      [...updated.leaderIds, ...updated.memberIds],
+      [...updated.leaderIds, ...updated.memberIds, ...updated.supervisorIds],
       updated._id,
       'project.updated',
       'Dự án đã được cập nhật',
@@ -221,12 +274,7 @@ export class ProjectsService {
     ].map((id) => id.toString());
     return this.members
       .find({
-        workspaceId: {
-          $in: [
-            new Types.ObjectId(actor.workspaceId),
-            actor.workspaceId,
-          ],
-        },
+        workspaceId: new Types.ObjectId(actor.workspaceId),
         active: true,
         role: { $nin: [WorkspaceRole.Admin, WorkspaceRole.Client] },
         userId: { $nin: assignedIds.map((id) => new Types.ObjectId(id)) },
@@ -266,12 +314,7 @@ export class ProjectsService {
       throw new BadRequestException(ErrorCode.ValidationFailed);
     }
     const count = await this.members.countDocuments({
-      workspaceId: {
-        $in: [
-          new Types.ObjectId(actor.workspaceId),
-          actor.workspaceId,
-        ],
-      },
+      workspaceId: new Types.ObjectId(actor.workspaceId),
       userId: { $in: validIds.map((id) => new Types.ObjectId(id)) },
       active: true,
       role: { $nin: [WorkspaceRole.Admin, WorkspaceRole.Client] },
@@ -280,6 +323,27 @@ export class ProjectsService {
       throw new BadRequestException(
         ErrorCode.ValidationFailed,
         'Một số thành viên không thuộc workspace hoặc không còn hoạt động.',
+      );
+    }
+  }
+
+  private async assertWorkspaceAdmins(actor: Actor, userIds: string[]) {
+    const uniqueIds = [...new Set(userIds)];
+    if (!uniqueIds.length) return;
+    const validIds = uniqueIds.filter((id) => Types.ObjectId.isValid(id));
+    if (validIds.length !== uniqueIds.length) {
+      throw new BadRequestException(ErrorCode.ValidationFailed);
+    }
+    const count = await this.members.countDocuments({
+      workspaceId: new Types.ObjectId(actor.workspaceId),
+      userId: { $in: validIds.map((id) => new Types.ObjectId(id)) },
+      active: true,
+      role: WorkspaceRole.Admin,
+    });
+    if (count !== validIds.length) {
+      throw new BadRequestException(
+        ErrorCode.ValidationFailed,
+        'Người giám sát phải là Admin đang hoạt động trong workspace.',
       );
     }
   }

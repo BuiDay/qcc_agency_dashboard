@@ -8,7 +8,7 @@ describe('PolicyService', () => {
     userId: 'user-1',
     memberId: 'member-1',
     workspaceId: 'workspace-1',
-    role: WorkspaceRole.Staff,
+    role: WorkspaceRole.Designer,
   };
 
   it('chỉ Admin được đọc và quản lý danh sách thành viên workspace', () => {
@@ -86,6 +86,22 @@ describe('PolicyService', () => {
     ).toBe(false);
   });
 
+  it('cho phép Leader tiếp nhận task được giao cho chính mình', () => {
+    const leader = { ...staff, role: WorkspaceRole.Leader };
+    expect(
+      policy.can(leader, Action.TasksAccept, {
+        workspaceId: leader.workspaceId,
+        ownerId: leader.userId,
+      }),
+    ).toBe(true);
+    expect(
+      policy.can(leader, Action.TasksAccept, {
+        workspaceId: leader.workspaceId,
+        ownerId: 'another-user',
+      }),
+    ).toBe(false);
+  });
+
   it('chỉ Leader của project được quản lý task và thêm thành viên', () => {
     const project = {
       workspaceId: staff.workspaceId,
@@ -110,5 +126,46 @@ describe('PolicyService', () => {
     expect(policy.can(staff, Action.ProjectsManageMembers, project)).toBe(
       false,
     );
+  });
+
+  it('chỉ Leader của project quản lý chu kỳ; chỉ Admin duyệt yêu cầu delay', () => {
+    const project = {
+      workspaceId: staff.workspaceId,
+      projectLeaderIds: ['leader-1'],
+    };
+    const leader = { ...staff, userId: 'leader-1' };
+    const admin = { ...staff, role: WorkspaceRole.Admin };
+
+    expect(policy.can(leader, Action.ProjectCyclesManage, project)).toBe(true);
+    expect(policy.can(staff, Action.ProjectCyclesManage, project)).toBe(false);
+    expect(policy.can(leader, Action.ProjectCyclesRequestDelay, project)).toBe(true);
+    expect(policy.can(admin, Action.ProjectCyclesRequestDelay, project)).toBe(false);
+    expect(policy.can(admin, Action.ProjectCyclesSetAcceptanceDate, project)).toBe(false);
+    expect(policy.can(leader, Action.ProjectCyclesReviewDelay, project)).toBe(false);
+    expect(policy.can(admin, Action.ProjectCyclesReviewDelay, project)).toBe(true);
+  });
+
+  it('chỉ Admin được đọc báo cáo nghiệm thu chu kỳ', () => {
+    const project = {
+      workspaceId: staff.workspaceId,
+      projectLeaderIds: ['leader-1'],
+    };
+    const admin = { ...staff, role: WorkspaceRole.Admin };
+
+    expect(policy.can(staff, Action.ProjectCyclesReportRead, project)).toBe(false);
+    expect(
+      policy.can(
+        { ...staff, role: WorkspaceRole.Leader, userId: 'leader-1' },
+        Action.ProjectCyclesReportRead,
+        project,
+      ),
+    ).toBe(false);
+    expect(policy.can(admin, Action.ProjectCyclesReportRead, project)).toBe(true);
+    expect(
+      policy.can(admin, Action.ProjectCyclesReportRead, {
+        ...project,
+        workspaceId: 'another-workspace',
+      }),
+    ).toBe(false);
   });
 });
