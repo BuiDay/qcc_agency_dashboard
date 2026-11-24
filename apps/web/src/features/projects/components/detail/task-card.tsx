@@ -50,7 +50,7 @@ export function TaskCard(props: TaskCardProps) {
       onDragOver={(event) => event.preventDefault()}
       onDrop={props.onDropOnCard}
       className={cn(
-        'group relative rounded-lg border bg-card p-3 shadow-xs transition hover:border-foreground/20 hover:shadow-sm',
+        'group relative rounded-xl border bg-card p-3.5 shadow-card transition hover:-translate-y-px hover:border-primary/30',
         props.canMove && 'cursor-grab active:cursor-grabbing',
         props.dragging && 'opacity-40',
       )}
@@ -59,7 +59,7 @@ export function TaskCard(props: TaskCardProps) {
       <button
         type="button"
         onClick={props.onOpen}
-        className="block w-full pr-6 text-left text-[13px] leading-snug font-medium after:absolute after:inset-0 after:content-['']"
+        className="block w-full pr-6 text-left text-sm leading-snug font-bold after:absolute after:inset-0 after:content-['']"
       >
         {task.title}
       </button>

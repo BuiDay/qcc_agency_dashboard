@@ -12,7 +12,7 @@ import {
   markNotificationRead,
 } from '@/features/notifications/api/notifications-api';
 import { EmptyState } from '@/components/app/empty-state';
-import { PageBody, PageTitle, PageTopbar } from '@/components/app/page-header';
+import { PageBody, PageHeader, SectionTitle } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getErrorMessage } from '@/lib/errors';
@@ -81,13 +81,13 @@ export function NotificationsPage() {
   ].filter((group) => group.items.length);
 
   return (
-    <>
-      <PageTopbar
-        crumbs={[{ label: 'Thông báo' }]}
-        actions={unread ? <Button size="sm" variant="outline" onClick={() => void markAll()}><CheckCheck />Đánh dấu đã đọc</Button> : null}
-      />
-      <PageBody className="max-w-3xl">
-        <PageTitle title="Thông báo" description={unread ? `${unread} thông báo chưa đọc` : 'Bạn đã đọc hết thông báo.'} />
+      <PageBody className="max-w-4xl">
+        <PageHeader
+          eyebrow="Cập nhật gần đây"
+          title="Thông báo"
+          description={unread ? `Bạn có ${unread} thông báo chưa đọc.` : 'Bạn đã đọc hết thông báo.'}
+          actions={unread ? <Button variant="outline" onClick={() => void markAll()}><CheckCheck />Đánh dấu tất cả đã đọc</Button> : null}
+        />
         {loading ? (
           <div className="space-y-2">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-16 w-full" />)}</div>
         ) : error ? (
@@ -97,8 +97,8 @@ export function NotificationsPage() {
         ) : (
           groups.map((group) => (
             <section key={group.label} aria-label={group.label}>
-              <h2 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{group.label}</h2>
-              <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+              <SectionTitle count={group.items.length}>{group.label}</SectionTitle>
+              <ul className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card">
                 {group.items.map((item) => {
                   const Icon = iconFor(item.type);
                   return (
@@ -128,6 +128,5 @@ export function NotificationsPage() {
           ))
         )}
       </PageBody>
-    </>
   );
 }

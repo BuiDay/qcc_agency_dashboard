@@ -35,11 +35,16 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
   const due = dueLabel(task);
 
   return (
-    <li className="group relative flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-muted/40 sm:flex-row sm:items-center sm:gap-4">
+    <li
+      className={cn(
+        'group relative flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-card transition hover:-translate-y-px hover:border-primary/30 sm:flex-row sm:items-center sm:gap-4',
+        dueGroup(task) === 'overdue' && 'border-l-4 border-l-danger',
+      )}
+    >
       <div className="min-w-0 flex-1">
         <Link
           href={`/projects/${task.projectId}?task=${task._id}`}
-          className="block truncate text-sm font-medium after:absolute after:inset-0 after:content-['']"
+          className="block truncate text-[15px] font-bold after:absolute after:inset-0 after:rounded-2xl after:content-['']"
         >
           {task.title}
         </Link>
@@ -58,7 +63,7 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <StatusBadge status={task.statusType} />
-        {due ? <span className={cn('text-xs whitespace-nowrap tabular-nums sm:w-24 sm:text-right', due.tone)}>{due.text}</span> : <span className="hidden sm:block sm:w-24" />}
+        {due ? <span className={cn('text-xs font-semibold whitespace-nowrap tabular-nums sm:w-28 sm:text-right', due.tone)}>{due.text}</span> : <span className="hidden sm:block sm:w-28" />}
         {/* Nút nhanh nằm trên lớp link phủ dòng */}
         <div className="relative z-10 ml-auto flex justify-end gap-1.5 sm:w-44">
           {pending ? (

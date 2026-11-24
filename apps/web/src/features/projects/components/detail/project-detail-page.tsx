@@ -8,7 +8,7 @@ import { acceptTask, ApiTask, getTask } from '@/features/tasks/api/tasks-api';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/app/empty-state';
-import { PageBody, PageTopbar } from '@/components/app/page-header';
+import { PageBody } from '@/components/app/page-header';
 import { toDateKey, toDateTimeInput } from '@/lib/dates';
 import { CyclePanel } from './cycle-panel';
 import { ProjectHeader } from './project-header';
@@ -127,8 +127,6 @@ export function ProjectDetailPage() {
 
   if (detail.pageError || !project) {
     return (
-      <>
-        <PageTopbar crumbs={[{ label: 'Dự án', href: '/projects' }, { label: 'Không mở được' }]} />
         <PageBody>
           <EmptyState
             icon={KanbanSquare}
@@ -142,20 +140,18 @@ export function ProjectDetailPage() {
             }
           />
         </PageBody>
-      </>
     );
   }
 
   const canCreate = canManageTasks && canMutateTasks;
 
   return (
-    <>
-      <PageTopbar
-        crumbs={[{ label: 'Dự án', href: '/projects' }, { label: project.name }]}
-        actions={canCreate ? <Button size="sm" onClick={() => openCreate()}><Plus />Tạo task</Button> : null}
+      <PageBody wide className="gap-5">
+      <ProjectHeader
+        project={project}
+        team={team}
+        actions={canCreate ? <Button size="lg" onClick={() => openCreate()}><Plus />Tạo task</Button> : null}
       />
-      <PageBody className="gap-4">
-      <ProjectHeader project={project} team={team} />
       <CyclePanel detail={detail} projectId={projectId} onSelectCycle={selectCycle} />
       {selectedCycle ? <ProjectStats tasks={visibleTasks} mineOnly={!canManageTasks} /> : null}
 
@@ -249,15 +245,12 @@ export function ProjectDetailPage() {
         ) : null}
       </TaskSheet>
       </PageBody>
-    </>
   );
 }
 
 function DetailSkeleton() {
   return (
-    <>
-      <PageTopbar crumbs={[{ label: 'Dự án', href: '/projects' }, { label: 'Đang tải…' }]} />
-      <PageBody>
+      <PageBody wide>
         <Skeleton className="h-8 w-80" />
         <Skeleton className="h-14 w-full" />
         <Skeleton className="h-20 w-full" />
@@ -265,6 +258,5 @@ function DetailSkeleton() {
           {Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-80 w-72 shrink-0" />)}
         </div>
       </PageBody>
-    </>
   );
 }

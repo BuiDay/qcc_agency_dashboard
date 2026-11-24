@@ -89,7 +89,7 @@ export function LoginForm() {
         <div className="pointer-events-none absolute -bottom-40 -left-20 size-96 rounded-full bg-highlight/20 blur-3xl" />
         <Brand light />
         <div className="relative max-w-md space-y-5">
-          <h2 className="text-3xl leading-tight font-semibold tracking-tight">
+          <h2 className="page-title text-4xl leading-tight">
             Mọi việc của agency, <br />một bảng duy nhất.
           </h2>
           <ul className="space-y-3 text-sm text-primary-foreground/85">
@@ -109,12 +109,13 @@ export function LoginForm() {
       </section>
 
       {/* Form đăng nhập */}
-      <section aria-labelledby="login-title" className="flex flex-col justify-center px-6 py-12 sm:px-12">
+      <section aria-labelledby="login-title" className="flex flex-col justify-center bg-card px-6 py-12 sm:px-12">
         <div className="mx-auto w-full max-w-sm space-y-8">
           <div className="lg:hidden"><Brand /></div>
           <div className="space-y-1.5">
-            <h1 id="login-title" className="text-2xl font-semibold tracking-tight">Đăng nhập</h1>
-            <p className="text-sm text-muted-foreground">Chào mừng trở lại. Dùng tài khoản do Admin cấp.</p>
+            <p className="eyebrow">Chào mừng trở lại</p>
+            <h1 id="login-title" className="page-title text-4xl">Đăng nhập<span className="text-primary">.</span></h1>
+            <p className="text-sm text-muted-foreground">Dùng tài khoản do Admin của agency cấp.</p>
           </div>
 
           {submitError ? (
@@ -188,10 +189,10 @@ export function LoginForm() {
 function Brand({ light }: { light?: boolean }) {
   return (
     <div className="relative flex items-center gap-2.5">
-      <span className={light ? 'grid size-8 place-items-center rounded-lg bg-white text-sm font-bold text-primary' : 'grid size-8 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground'}>
-        Q
+      <span className="grid size-9 place-items-center rounded-xl bg-highlight text-base font-extrabold text-highlight-foreground">Q</span>
+      <span className={light ? 'text-[15px] tracking-[0.12em] text-white' : 'text-[15px] tracking-[0.12em]'}>
+        <b className="font-extrabold">QCC</b> <span className="font-medium">AGENCY</span>
       </span>
-      <span className="font-semibold tracking-tight">QCC Agency</span>
     </div>
   );
 }

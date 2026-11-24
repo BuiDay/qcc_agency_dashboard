@@ -77,21 +77,21 @@ export function TaskBoard({ detail, tasks, onOpenTask, onAccept }: TaskBoardProp
             onDragLeave={() => setOverStatus(null)}
             onDrop={(event) => dropOnColumn(event, status)}
             className={cn(
-              'flex w-[85vw] shrink-0 snap-center flex-col rounded-xl bg-muted/80 sm:w-72',
+              'flex w-[85vw] shrink-0 snap-center flex-col rounded-2xl border bg-[#f1f2f8] sm:w-[288px]',
               overStatus === status && draggedId && (locked ? 'ring-2 ring-danger/40' : 'ring-2 ring-primary/40'),
             )}
           >
-            <header className="flex h-10 items-center gap-2 px-3">
+            <header className="flex h-12 items-center gap-2 px-3.5">
               <StatusDot status={status} />
-              <h2 className="text-[13px] font-medium">{TASK_STATUS_LABELS[status]}</h2>
-              <span className="text-xs text-muted-foreground tabular-nums">{columnTasks.length}</span>
+              <h2 className="text-[13px] font-bold">{TASK_STATUS_LABELS[status]}</h2>
+              <span className="grid h-5 min-w-5 place-items-center rounded-md bg-card px-1.5 text-[11px] font-bold text-muted-foreground tabular-nums">{columnTasks.length}</span>
               {locked ? (
                 <span className="ml-auto text-muted-foreground" title="Chỉ Leader/Admin chuyển task vào cột này">
                   <Lock className="size-3.5" aria-label="Cột chỉ Leader/Admin" />
                 </span>
               ) : null}
             </header>
-            <div className="flex min-h-24 flex-1 flex-col gap-2 px-2 pb-2">
+            <div className="flex min-h-24 flex-1 flex-col gap-2.5 px-2.5 pb-2.5">
               {columnTasks.map((task) => {
                 const canMove = detail.canMoveTask(task);
                 const canAccept =
@@ -124,7 +124,7 @@ export function TaskBoard({ detail, tasks, onOpenTask, onAccept }: TaskBoardProp
                 );
               })}
               {columnTasks.length === 0 ? (
-                <p className="grid flex-1 place-items-center rounded-md border border-dashed py-6 text-xs text-muted-foreground">
+                <p className="grid flex-1 place-items-center rounded-xl border border-dashed border-foreground/10 py-6 text-xs text-muted-foreground">
                   {locked ? 'Chỉ Leader chuyển vào' : 'Chưa có task'}
                 </p>
               ) : null}

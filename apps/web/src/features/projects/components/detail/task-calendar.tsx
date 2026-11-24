@@ -91,10 +91,10 @@ export function TaskCalendar({ cycle, tasks, hasAnyEvents, filter, memberName, o
   }
 
   return (
-    <section aria-label="Lịch dự án" className="rounded-lg border bg-card">
+    <section aria-label="Lịch dự án" className="overflow-hidden rounded-2xl border bg-card shadow-card">
       <header className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">{month?.label}</h2>
+          <h2 className="text-lg font-extrabold tracking-tight">{month?.label}</h2>
           <p className="text-xs text-muted-foreground">
             {cycle.name} · {formatDateKey(startKey)} – {formatDateKey(endKey)}
           </p>

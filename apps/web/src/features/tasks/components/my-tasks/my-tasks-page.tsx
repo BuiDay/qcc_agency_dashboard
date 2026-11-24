@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import { AcceptanceStatus, TaskStatusType } from '@qcc/shared';
-import { AlertTriangle, CalendarCheck2, CheckCircle2, Inbox, ListTodo, RotateCcw } from 'lucide-react';
+import { AlertTriangle, CalendarCheck2, CalendarDays, CheckCircle2, Inbox, ListTodo, RotateCcw } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-provider';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
 import { EmptyState } from '@/components/app/empty-state';
-import { PageBody, PageTopbar } from '@/components/app/page-header';
+import { PageBody, PageHeader, SectionTitle } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -59,21 +59,29 @@ export function MyTasksPage() {
 
   return (
     <>
-      <PageTopbar crumbs={[{ label: 'Việc của tôi' }]} />
       <PageBody>
-        <div>
-          <p className="text-sm text-muted-foreground first-letter:uppercase">{today}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            {greeting()}{firstName ? `, ${firstName}` : ''}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {state.loading
+        <PageHeader
+          eyebrow="Không gian của bạn"
+          title="Việc của tôi"
+          description={
+            state.loading
               ? 'Đang tải công việc…'
-              : counts.open
-                ? `Bạn có ${counts.open} việc đang mở${counts.overdue ? `, ${counts.overdue} việc đã quá hạn` : ''}.`
-                : 'Bạn không có việc nào đang mở.'}
-          </p>
-        </div>
+              : `${greeting()}${firstName ? `, ${firstName}` : ''}! ${
+                  counts.open
+                    ? `Bạn có ${counts.open} việc đang mở${counts.overdue ? `, ${counts.overdue} việc đã quá hạn` : ''}.`
+                    : 'Bạn không có việc nào đang mở.'
+                }`
+          }
+          actions={
+            <div className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-2.5 shadow-card">
+              <span className="grid size-9 place-items-center rounded-xl bg-accent text-primary"><CalendarDays className="size-[18px]" /></span>
+              <span>
+                <span className="block text-[10px] font-bold tracking-[0.14em] text-muted-foreground">HÔM NAY</span>
+                <span className="block text-sm font-bold first-letter:uppercase">{today}</span>
+              </span>
+            </div>
+          }
+        />
 
         <section aria-label="Tóm tắt" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((stat) => (
@@ -81,13 +89,13 @@ export function MyTasksPage() {
               key={stat.label}
               type="button"
               onClick={stat.onClick}
-              className="flex items-center gap-3 rounded-xl border bg-card px-4 py-3 text-left transition hover:border-foreground/20 hover:shadow-xs"
+              className="flex items-center gap-3 rounded-2xl border bg-card p-4 text-left shadow-card transition hover:-translate-y-px hover:border-primary/30"
             >
-              <span className={cn('grid size-9 place-items-center rounded-lg bg-muted', stat.tone)}>
+              <span className={cn('grid size-10 place-items-center rounded-xl bg-muted', stat.tone)}>
                 <stat.icon className="size-4" />
               </span>
               <span>
-                <span className={cn('block text-xl font-semibold tabular-nums', stat.value > 0 && stat.tone)}>
+                <span className={cn('block text-2xl font-extrabold tracking-tight tabular-nums', stat.value > 0 && stat.tone)}>
                   {state.loading ? '–' : stat.value}
                 </span>
                 <span className="text-xs text-muted-foreground">{stat.label}</span>
@@ -96,9 +104,9 @@ export function MyTasksPage() {
           ))}
         </section>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Tabs value={filter} onValueChange={(value) => setFilter(value as Filter)}>
-            <TabsList>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <Tabs value={filter} onValueChange={(value) => setFilter(value as Filter)} className="min-w-0 flex-1">
+            <TabsList variant="line">
               <TabsTrigger value="open">Đang mở <Num value={counts.open} /></TabsTrigger>
               <TabsTrigger value="pending">Chờ tiếp nhận <Num value={counts.pending} /></TabsTrigger>
               <TabsTrigger value="done">Đã xong <Num value={counts.done} /></TabsTrigger>
@@ -107,7 +115,7 @@ export function MyTasksPage() {
           </Tabs>
           {projectIds.length > 1 ? (
             <Select value={project} onValueChange={setProject}>
-              <SelectTrigger className="h-9 w-56" aria-label="Lọc theo dự án"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-10 w-full sm:w-60" aria-label="Lọc theo dự án"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Mọi dự án</SelectItem>
                 {projectIds.map((id) => <SelectItem key={id} value={id}>{state.projectName(id)}</SelectItem>)}
@@ -133,11 +141,11 @@ export function MyTasksPage() {
               if (!items.length) return null;
               return (
                 <section key={group.key} aria-label={group.label}>
-                  <h2 className={cn('mb-2 flex items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase', group.key === 'overdue' && 'text-danger')}>
+                  <SectionTitle count={items.length} tone={group.key === 'overdue' ? 'text-danger' : undefined}>
+                    <span className={cn('size-2 rounded-full', group.key === 'overdue' ? 'bg-danger' : group.key === 'today' ? 'bg-warning' : group.key === 'done' ? 'bg-success' : 'bg-primary')} />
                     {group.label}
-                    <span className="font-normal tabular-nums">{items.length}</span>
-                  </h2>
-                  <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+                  </SectionTitle>
+                  <ul className="flex flex-col gap-2.5">
                     {items.map((task) => (
                       <MyTaskRow
                         key={task._id}
@@ -171,5 +179,5 @@ export function MyTasksPage() {
 }
 
 function Num({ value }: { value: number }) {
-  return value ? <span className="text-xs text-muted-foreground tabular-nums">{value}</span> : null;
+  return value ? <span className="rounded-md bg-muted px-1.5 text-[11px] font-bold text-muted-foreground tabular-nums">{value}</span> : null;
 }

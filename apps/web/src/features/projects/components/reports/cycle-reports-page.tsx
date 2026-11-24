@@ -14,7 +14,7 @@ import {
   getProjectTeam,
 } from '@/features/projects/api/projects-api';
 import { EmptyState } from '@/components/app/empty-state';
-import { PageBody, PageTitle, PageTopbar } from '@/components/app/page-header';
+import { PageBody, PageHeader } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getErrorMessage } from '@/lib/errors';
@@ -57,21 +57,18 @@ export function CycleReportsPage() {
   const memberName = (userId: string) =>
     team.find((person) => person.userId === userId)?.name ?? (userId === user?.id ? user.name : 'Thành viên dự án');
 
-  const crumbs = [
-    { label: 'Dự án', href: '/projects' },
-    { label: project?.name ?? 'Dự án', href: `/projects/${projectId}` },
-    { label: 'Báo cáo nghiệm thu' },
-  ];
-
   return (
-    <>
-      <PageTopbar crumbs={crumbs} />
       <PageBody>
         {!isAdmin ? (
           <EmptyState icon={ShieldAlert} title="Chỉ Admin xem được báo cáo nghiệm thu" description="Báo cáo có số liệu theo từng người phụ trách." />
         ) : (
           <>
-            <PageTitle title="Báo cáo nghiệm thu" description={project ? `${project.name} · ${cycles.length} đợt đã nghiệm thu` : undefined} />
+            <PageHeader
+              back={{ href: `/projects/${projectId}`, label: project?.name ?? 'Chi tiết dự án' }}
+              eyebrow="Báo cáo dự án"
+              title="Báo cáo nghiệm thu"
+              description={project ? `${project.name} · ${cycles.length} đợt đã nghiệm thu` : undefined}
+            />
             {loading ? (
               <Skeleton className="h-72 w-full" />
             ) : error ? (
@@ -84,6 +81,5 @@ export function CycleReportsPage() {
           </>
         )}
       </PageBody>
-    </>
   );
 }

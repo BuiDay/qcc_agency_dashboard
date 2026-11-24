@@ -5,7 +5,7 @@ import { WorkspaceRole } from '@qcc/shared';
 import { MoreHorizontal, Pencil, Plus, Power, Search, ShieldAlert, UsersRound } from 'lucide-react';
 import type { WorkspaceMember } from '@/features/members/api/members-api';
 import { EmptyState } from '@/components/app/empty-state';
-import { PageBody, PageTitle, PageTopbar } from '@/components/app/page-header';
+import { PageBody, PageHeader } from '@/components/app/page-header';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -51,12 +51,9 @@ export function MembersPage() {
 
   if (!isAdmin) {
     return (
-      <>
-        <PageTopbar crumbs={[{ label: 'Nhân sự' }]} />
-        <PageBody>
-          <EmptyState icon={ShieldAlert} title="Bạn không có quyền quản lý nhân sự" description="Chỉ Admin workspace truy cập được khu vực này." />
-        </PageBody>
-      </>
+      <PageBody>
+        <EmptyState icon={ShieldAlert} title="Bạn không có quyền quản lý nhân sự" description="Chỉ Admin workspace truy cập được khu vực này." />
+      </PageBody>
     );
   }
 
@@ -64,12 +61,13 @@ export function MembersPage() {
 
   return (
     <>
-      <PageTopbar
-        crumbs={[{ label: 'Nhân sự' }]}
-        actions={<Button size="sm" onClick={() => setDialog({ kind: 'create' })}><Plus />Thêm nhân sự</Button>}
-      />
       <PageBody>
-        <PageTitle title="Nhân sự" description={`${activeCount} người đang hoạt động · ${members.length - activeCount} tạm ngưng`} />
+        <PageHeader
+          eyebrow="Quản trị workspace"
+          title="Nhân sự"
+          description={`${activeCount} người đang hoạt động · ${members.length - activeCount} tạm ngưng`}
+          actions={<Button onClick={() => setDialog({ kind: 'create' })}><Plus />Thêm nhân sự</Button>}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           <Tabs value={status} onValueChange={(value) => setStatus(value as typeof status)}>
@@ -99,7 +97,7 @@ export function MembersPage() {
         ) : !shown.length ? (
           <EmptyState icon={UsersRound} title="Không có nhân sự phù hợp" description="Thử đổi bộ lọc hoặc từ khoá." />
         ) : (
-          <div className="overflow-hidden rounded-xl border bg-card">
+          <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
             <div className="hidden grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground md:grid">
               <span>Thành viên</span><span>Vai trò</span><span>Trạng thái</span><span />
             </div>

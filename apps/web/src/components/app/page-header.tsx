@@ -1,53 +1,71 @@
 import Link from 'next/link';
-import { ChevronRight } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export interface Crumb {
-  label: string;
-  href?: string;
+interface PageHeaderProps {
+  /** Nhãn nhỏ in hoa phía trên tiêu đề */
+  eyebrow?: string;
+  title: string;
+  description?: React.ReactNode;
+  /** Liên kết quay lại trang cha (VD: danh sách dự án) */
+  back?: { href: string; label: string };
+  /** Nút bên phải tiêu đề */
+  actions?: React.ReactNode;
+  /** Phần tử đứng trước tiêu đề (VD: ô chữ cái của dự án) */
+  leading?: React.ReactNode;
 }
 
-/**
- * Thanh tiêu đề cố định trên cùng của mỗi trang: đường dẫn (breadcrumb) + nút thao tác.
- * Mục cuối của breadcrumb là tên trang.
- */
-export function PageTopbar({ crumbs, actions }: { crumbs: Crumb[]; actions?: React.ReactNode }) {
+/** Đầu trang kiểu QCC: nhãn in hoa xanh, tiêu đề rất đậm có chấm xanh cuối */
+export function PageHeader({ eyebrow, title, description, back, actions, leading }: PageHeaderProps) {
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b bg-background/90 px-4 backdrop-blur md:px-6">
-      <nav aria-label="Đường dẫn" className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
-        {crumbs.map((crumb, index) => {
-          const last = index === crumbs.length - 1;
-          return (
-            <span key={`${crumb.label}-${index}`} className={cn('flex min-w-0 items-center gap-1.5', !last && 'hidden sm:flex')}>
-              {crumb.href && !last ? (
-                <Link href={crumb.href} className="truncate text-muted-foreground hover:text-foreground">{crumb.label}</Link>
-              ) : (
-                <span className={cn('truncate', last ? 'font-medium' : 'text-muted-foreground')}>{crumb.label}</span>
-              )}
-              {!last ? <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" /> : null}
-            </span>
-          );
-        })}
-      </nav>
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+    <header className="space-y-3">
+      {back ? (
+        <Link href={back.href} className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-primary">
+          <ArrowLeft className="size-4" />
+          {back.label}
+        </Link>
+      ) : null}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="flex min-w-0 items-center gap-4">
+          {leading}
+          <div className="min-w-0">
+            {eyebrow ? <p className="eyebrow mb-2">{eyebrow}</p> : null}
+            <h1 className="page-title text-3xl break-words md:text-[40px]">
+              {title}
+              <span className="text-primary">.</span>
+            </h1>
+            {description ? <div className="mt-2 text-sm text-muted-foreground">{description}</div> : null}
+          </div>
+        </div>
+        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      </div>
     </header>
   );
 }
 
-/** Vùng nội dung trang với lề chuẩn */
-export function PageBody({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn('flex w-full min-w-0 flex-1 flex-col gap-5 px-4 py-5 md:px-6 md:py-6', className)}>{children}</div>;
+/** Vùng nội dung trang. wide: dùng hết chiều ngang (bảng Kanban) */
+export function PageBody({ className, wide, children }: { className?: string; wide?: boolean; children: React.ReactNode }) {
+  return (
+    <main
+      className={cn(
+        'mx-auto flex w-full min-w-0 flex-col gap-6 px-4 py-6 sm:px-6 md:px-10 md:py-10',
+        !wide && 'max-w-6xl',
+        className,
+      )}
+    >
+      {children}
+    </main>
+  );
 }
 
-/** Tiêu đề lớn trong thân trang (khi cần mô tả thêm) */
-export function PageTitle({ title, description, children }: { title: string; description?: React.ReactNode; children?: React.ReactNode }) {
+/** Tiêu đề phần nhỏ trong trang (VD: "Quá hạn 1") */
+export function SectionTitle({ children, count, tone, className }: { children: React.ReactNode; count?: number; tone?: string; className?: string }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
-      </div>
+    <h2 className={cn('mb-3 flex items-center gap-2 text-xs font-bold tracking-[0.12em] text-foreground/80 uppercase', tone, className)}>
       {children}
-    </div>
+      {count !== undefined ? (
+        <span className="rounded-md bg-muted px-1.5 text-[11px] font-semibold tracking-normal text-muted-foreground tabular-nums">{count}</span>
+      ) : null}
+    </h2>
   );
 }

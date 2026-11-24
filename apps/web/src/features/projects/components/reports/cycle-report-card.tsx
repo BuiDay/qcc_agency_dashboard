@@ -16,11 +16,11 @@ export function CycleReportCard({ cycle, memberName }: { cycle: ApiProjectCycle;
     : [];
 
   return (
-    <article aria-labelledby={`report-${cycle._id}`} className="overflow-hidden rounded-xl border bg-card">
+    <article aria-labelledby={`report-${cycle._id}`} className="overflow-hidden rounded-2xl border bg-card shadow-card">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4">
         <div>
-          <p className="text-xs font-medium text-muted-foreground">Đợt {cycle.sequence}</p>
-          <h2 id={`report-${cycle._id}`} className="text-lg font-semibold">{cycle.name}</h2>
+          <p className="eyebrow">Đợt {cycle.sequence} · Đã nghiệm thu</p>
+          <h2 id={`report-${cycle._id}`} className="text-xl font-extrabold tracking-tight">{cycle.name}</h2>
           <p className="text-sm text-muted-foreground">
             {formatDate(cycle.startDate)} – {formatDate(cycle.acceptanceDueDate)}
           </p>
@@ -103,9 +103,9 @@ export function CycleReportCard({ cycle, memberName }: { cycle: ApiProjectCycle;
 
 function Kpi({ label, value, alert }: { label: string; value: number | string; alert?: boolean }) {
   return (
-    <div className="rounded-lg border px-3 py-2">
+    <div className="rounded-xl border px-3 py-2.5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={cn('text-xl font-semibold tabular-nums', alert && 'text-danger')}>{value}</dd>
+      <dd className={cn('text-2xl font-extrabold tabular-nums', alert && 'text-danger')}>{value}</dd>
     </div>
   );
 }

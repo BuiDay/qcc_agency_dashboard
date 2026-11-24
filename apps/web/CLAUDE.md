@@ -16,7 +16,10 @@ Bối cảnh chung xem CLAUDE.md ở gốc repo. File này là quy tắc riêng 
   `features/tasks/components/task-status.tsx` (StatusBadge/StatusDot/TaskChip, màu trạng thái).
 - UI: component shadcn trong `src/components/ui` (thêm bằng `pnpm dlx shadcn@latest add <tên>`, cần Node ≥ 20);
   token màu trong `src/app/globals.css` (bg-status-*, text-danger…). Thông báo dùng `toast` (sonner), không tự làm toast.
-- Khung trang: mỗi trang bắt đầu bằng `<PageTopbar crumbs actions>` + `<PageBody>` (`src/components/app/page-header.tsx`);
+- Phong cách QCC (đã chốt, người dùng thích hơn kiểu tối giản): font Be Vietnam Pro, tiêu đề `page-title` rất đậm có chấm xanh,
+  nhãn `eyebrow` in hoa xanh, xanh lá chanh `bg-highlight` cho logo/ô dự án/biểu tượng, nút chính xanh tím có bóng, nền #f7f8fc,
+  thẻ trắng `rounded-2xl border shadow-card`, tab lọc dạng gạch chân `<TabsList variant="line">`.
+- Khung trang: `<PageBody>` + `<PageHeader eyebrow title description back actions>` (`src/components/app/page-header.tsx`);
   avatar dùng `UserAvatar`/`AvatarStack`, trạng thái trống dùng `EmptyState` (`src/components/app/`).
 - Mở thẳng 1 task: `/projects/<id>?task=<taskId>` (dùng ở Việc của tôi, Thông báo).
 - Không viết CSS riêng: chỉ Tailwind + token trong globals.css.

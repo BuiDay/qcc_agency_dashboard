@@ -2,46 +2,50 @@
 @import "tw-animate-css";
 
 /*
- * Design tokens – phong cách tối giản (Linear/Notion):
- * nền trắng, xám trung tính hơi ngả tím, 1 màu nhấn xanh tím #4f48e3, xanh lá #d2fd4b chỉ làm điểm nhấn nhỏ.
+ * Design tokens – nhận diện QCC: xanh tím #4f48e3 (hành động chính) + xanh lá chanh #d2fd4b (thương hiệu, điểm nhấn),
+ * nền xám lavender #f7f8fc, thẻ trắng bo góc lớn, font Be Vietnam Pro, tiêu đề rất đậm.
  * Màu trạng thái task: dùng cho chấm/nhãn, không tô nền lớn.
  */
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 
-  --background: #ffffff;
-  --foreground: #18181b;
+  --background: #f7f8fc;
+  --foreground: #171721;
   --card: #ffffff;
   --card-foreground: #18181b;
   --popover: #ffffff;
   --popover-foreground: #18181b;
   --primary: #4f48e3;
   --primary-foreground: #ffffff;
-  --secondary: #f4f4f6;
+  --secondary: #f1f2f7;
   --secondary-foreground: #18181b;
-  --muted: #f7f7f8;
-  --muted-foreground: #6b6b76;
-  --accent: #f1f0fd;
-  --accent-foreground: #2e2a8f;
+  --muted: #f1f2f7;
+  --muted-foreground: #777987;
+  --accent: #eeedff;
+  --accent-foreground: #4f48e3;
   --destructive: #dc2626;
-  --border: #e7e7eb;
-  --input: #e2e2e7;
+  --border: #e9eaf1;
+  --input: #e3e4ec;
   --ring: #4f48e3;
 
-  --sidebar: #fafafb;
-  --sidebar-foreground: #3f3f46;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #4a4b57;
   --sidebar-primary: #4f48e3;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #efeff2;
-  --sidebar-accent-foreground: #18181b;
-  --sidebar-border: #ececf0;
+  --sidebar-accent: #eeedff;
+  --sidebar-accent-foreground: #4f48e3;
+  --sidebar-border: #e9eaf1;
   --sidebar-ring: #4f48e3;
 
-  /* Điểm nhấn thương hiệu */
+  /* Thương hiệu: xanh lá chanh + chữ trên nền xanh lá */
   --highlight: #d2fd4b;
+  --highlight-foreground: #1d2a00;
+  /* Bóng nút chính và thẻ */
+  --shadow-primary: 0 10px 24px -12px rgb(79 72 227 / 0.7);
+  --shadow-card: 0 1px 2px rgb(23 23 33 / 0.04), 0 4px 16px -8px rgb(23 23 33 / 0.06);
 
   /* Trạng thái task */
   --status-todo: #8b8b95;
@@ -58,7 +62,7 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-inter), "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--font-be-vietnam), "Segoe UI", system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -91,6 +95,9 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --shadow-primary: var(--shadow-primary);
+  --shadow-card: var(--shadow-card);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
@@ -114,7 +121,27 @@
     @apply bg-background text-foreground antialiased;
     font-size: 14px;
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
+}
+
+/* Tiêu đề trang kiểu QCC: rất đậm, chữ khít, chấm xanh cuối */
+@utility page-title {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+/* Nhãn phụ in hoa nhỏ, giãn chữ */
+@utility eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+@layer base {
   button,
   a,
   input {

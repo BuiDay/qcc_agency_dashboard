@@ -1,12 +1,13 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Be_Vietnam_Pro } from 'next/font/google';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import './globals.css';
 
-// Inter có bộ ký tự tiếng Việt đầy đủ, rõ ở cỡ chữ nhỏ (giao diện mật độ cao)
-const inter = Inter({
+// Be Vietnam Pro: font nhận diện QCC, thiết kế cho tiếng Việt, có nét đậm 800 cho tiêu đề
+const beVietnam = Be_Vietnam_Pro({
   subsets: ['latin', 'vietnamese'],
-  variable: '--font-inter',
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-be-vietnam',
   display: 'swap',
 });
 
@@ -24,7 +25,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={inter.variable}>
+    <html lang="vi" className={beVietnam.variable}>
       <body>
         <AuthProvider>{children}</AuthProvider>
       </body>

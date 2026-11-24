@@ -66,8 +66,9 @@ export function CyclePanel({ detail, projectId, onSelectCycle }: CyclePanelProps
   }
 
   return (
-    <section aria-label="Đợt dự án" className="rounded-lg border bg-card">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
+    <section aria-label="Đợt dự án" className="rounded-2xl border bg-card shadow-card">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-4">
+        <p className="eyebrow w-full">Chu kỳ dịch vụ</p>
         {cycles.length ? (
           <Select value={selectedCycle?._id ?? ''} onValueChange={onSelectCycle}>
             <SelectTrigger className="h-9 w-full sm:w-auto sm:min-w-72" aria-label="Chọn đợt">
@@ -83,7 +84,7 @@ export function CyclePanel({ detail, projectId, onSelectCycle }: CyclePanelProps
           </Select>
         ) : (
           <div>
-            <p className="text-sm font-medium">Dự án chưa có đợt</p>
+            <p className="text-base font-bold">Dự án chưa có đợt</p>
             <p className="text-xs text-muted-foreground">Tạo đợt (VD: tháng) để bắt đầu giao task.</p>
           </div>
         )}

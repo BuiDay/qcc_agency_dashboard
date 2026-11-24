@@ -6,7 +6,7 @@ import { ChartNoAxesColumn, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-provider';
 import { listWorkload, WorkloadItem } from '@/features/workload/api/workload-api';
 import { EmptyState } from '@/components/app/empty-state';
-import { PageBody, PageTitle, PageTopbar } from '@/components/app/page-header';
+import { PageBody, PageHeader } from '@/components/app/page-header';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -44,10 +44,8 @@ export function WorkloadPage() {
   const max = Math.max(1, ...items.map((item) => SEGMENTS.reduce((sum, seg) => sum + Number(item[seg.key]), 0)));
 
   return (
-    <>
-      <PageTopbar crumbs={[{ label: 'Workload' }]} />
       <PageBody>
-        <PageTitle title="Workload" description="Ai đang nhiều việc, ai còn trống: task theo từng người, ưu tiên người có việc quá hạn." />
+        <PageHeader eyebrow="Tải công việc" title="Workload" description="Ai đang nhiều việc, ai còn trống – người có việc quá hạn xếp đầu." />
         {!allowed ? (
           <EmptyState icon={ShieldAlert} title="Bạn không có quyền xem Workload" />
         ) : loading ? (
@@ -63,7 +61,7 @@ export function WorkloadPage() {
                 <span key={seg.key} className="inline-flex items-center gap-1.5"><span className={cn('size-2.5 rounded-sm', seg.color)} />{seg.label}</span>
               ))}
             </div>
-            <div className="overflow-hidden rounded-xl border bg-card">
+            <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
               <div className="hidden grid-cols-[minmax(0,14rem)_minmax(0,1fr)_repeat(4,4.5rem)] gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground md:grid">
                 <span>Thành viên</span><span>Tải công việc</span>
                 <span className="text-right">Đang làm</span><span className="text-right">Chờ nhận</span>
@@ -96,7 +94,6 @@ export function WorkloadPage() {
           </>
         )}
       </PageBody>
-    </>
   );
 }
 

@@ -1,16 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { FolderKanban, Plus, Search } from 'lucide-react';
+import { Archive, FolderKanban, LayoutGrid, Plus, Search, TrendingUp } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import type { ApiProject } from '@/features/projects/api/projects-api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EmptyState } from '@/components/app/empty-state';
-import { PageBody, PageTitle, PageTopbar } from '@/components/app/page-header';
+import { PageBody, PageHeader } from '@/components/app/page-header';
 import { AddMembersDialog, ProjectFormDialog } from './project-dialogs';
-import { ProjectTable } from './project-table';
+import { ProjectCard } from './project-card';
 import { useProjects } from './use-projects';
 
 type Dialog = { kind: 'create' } | { kind: 'edit' | 'members'; project: ApiProject } | null;
@@ -29,35 +30,49 @@ export function ProjectsPage() {
     `${project.name} ${project.serviceType ?? ''}`.toLocaleLowerCase('vi').includes(keyword),
   );
   const close = () => setDialog(null);
+  const nameOf = new Map(members.map((person) => [person.userId, person.name]));
 
   return (
-    <>
-    <PageTopbar
-      crumbs={[{ label: 'Dự án' }]}
-      actions={isAdmin ? <Button size="sm" onClick={() => setDialog({ kind: 'create' })}><Plus />Tạo dự án</Button> : null}
-    />
     <PageBody>
-      <PageTitle
+      <PageHeader
+        eyebrow="Không gian làm việc"
         title="Dự án"
-        description={isAdmin ? 'Toàn bộ dự án của agency.' : 'Dự án bạn phụ trách hoặc có task được giao.'}
+        description={isAdmin ? 'Quản lý dự án, đội ngũ và trạng thái triển khai.' : 'Dự án bạn phụ trách hoặc có task được giao.'}
+        actions={isAdmin ? <Button size="lg" onClick={() => setDialog({ kind: 'create' })}><Plus />Tạo dự án</Button> : null}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
-          <TabsList>
+      <section aria-label="Tổng quan" className="grid gap-3 sm:grid-cols-3">
+        {[
+          { label: 'Tổng dự án', value: projects.length, icon: LayoutGrid, tone: 'bg-accent text-primary' },
+          { label: 'Đang hoạt động', value: active.length, icon: TrendingUp, tone: 'bg-highlight text-highlight-foreground' },
+          { label: 'Đã lưu trữ', value: archived.length, icon: Archive, tone: 'bg-muted text-muted-foreground' },
+        ].map((item) => (
+          <div key={item.label} className="flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-card">
+            <span className={cn('grid size-11 place-items-center rounded-xl', item.tone)}><item.icon className="size-5" /></span>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+              <p className="text-2xl font-extrabold tracking-tight tabular-nums">{loading ? '–' : item.value}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)} className="min-w-0 flex-1">
+          <TabsList variant="line">
             <TabsTrigger value="active">Đang hoạt động <Count value={active.length} /></TabsTrigger>
-            {isAdmin ? <TabsTrigger value="archived">Lưu trữ <Count value={archived.length} /></TabsTrigger> : null}
+            {isAdmin ? <TabsTrigger value="archived">Đã lưu trữ <Count value={archived.length} /></TabsTrigger> : null}
           </TabsList>
         </Tabs>
-        <div className="relative min-w-48 flex-1 sm:max-w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" aria-label="Tìm dự án" placeholder="Tìm theo tên hoặc dịch vụ…" className="h-9 pl-8" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input type="search" aria-label="Tìm dự án" placeholder="Tìm theo tên hoặc dịch vụ" className="h-10 pl-9" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
       </div>
 
       {loading ? (
-        <div className="space-y-2" aria-busy="true">
-          {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-14 w-full" />)}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+          {[0, 1, 2].map((item) => <Skeleton key={item} className="h-52 w-full rounded-2xl" />)}
         </div>
       ) : error ? (
         <EmptyState icon={FolderKanban} title="Không thể tải dự án" description={error} action={<Button variant="outline" onClick={() => void state.load()}>Thử lại</Button>} />
@@ -77,17 +92,22 @@ export function ProjectsPage() {
           <EmptyState icon={FolderKanban} title="Chưa có dự án nào" description="Dự án sẽ hiện ở đây khi bạn được giao làm Leader hoặc được giao task." />
         )
       ) : (
-        <ProjectTable
-          projects={shown}
-          members={members}
-          isAdmin={isAdmin}
-          userId={state.userId}
-          busy={busy}
-          onEdit={(project) => setDialog({ kind: 'edit', project })}
-          onAddMembers={(project) => setDialog({ kind: 'members', project })}
-          onArchive={(project) => void state.archive(project)}
-          onRestore={(project) => void state.restore(project)}
-        />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map((project) => (
+            <ProjectCard
+              key={project._id}
+              project={project}
+              nameOf={nameOf}
+              isAdmin={isAdmin}
+              userId={state.userId}
+              busy={busy}
+              onEdit={() => setDialog({ kind: 'edit', project })}
+              onAddMembers={() => setDialog({ kind: 'members', project })}
+              onArchive={() => void state.archive(project)}
+              onRestore={() => void state.restore(project)}
+            />
+          ))}
+        </div>
       )}
 
       {dialog?.kind === 'create' || dialog?.kind === 'edit' ? (
@@ -111,11 +131,10 @@ export function ProjectsPage() {
         />
       ) : null}
     </PageBody>
-    </>
   );
 }
 
 function Count({ value }: { value: number }) {
-  return <span className="text-xs text-muted-foreground tabular-nums">{value}</span>;
+  return <span className="rounded-md bg-muted px-1.5 text-[11px] font-bold text-muted-foreground tabular-nums">{value}</span>;
 }
 
