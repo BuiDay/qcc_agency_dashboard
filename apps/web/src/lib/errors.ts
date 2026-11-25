@@ -7,6 +7,7 @@ const MESSAGES: Record<string, string> = {
   VALIDATION_FAILED: 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.',
   REQUEST_FAILED: 'Không thể kết nối tới máy chủ. Vui lòng thử lại.',
   INVALID_TASK_TRANSITION: 'Task chưa thể chuyển ở bước hiện tại.',
+  TASK_RESCHEDULE_PENDING: 'Task đang có yêu cầu dời deadline chờ duyệt. Xử lý yêu cầu đó trước.',
   TASK_COLUMN_LOCKED: 'Bạn chưa thể chuyển task tới cột này.',
   PROJECT_CYCLE_ACTIVE_EXISTS: 'Dự án đang có một đợt chưa nghiệm thu.',
   PROJECT_CYCLE_REQUIRED: 'Tạo hoặc mở đợt đang thực hiện trước khi tạo task.',

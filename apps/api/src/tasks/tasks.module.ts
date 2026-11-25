@@ -9,6 +9,7 @@ import { Comment, CommentSchema } from './schemas/comment.schema';
 import { Task, TaskSchema } from './schemas/task.schema';
 import { TaskAttachmentsService } from './task-attachments.service';
 import { TaskCommentsService } from './task-comments.service';
+import { TaskKpiService } from './task-kpi.service';
 import { TaskWorkflowService } from './task-workflow.service';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
@@ -26,6 +27,6 @@ import { TasksService } from './tasks.service';
     ]),
   ],
   controllers: [TasksController],
-  providers: [TasksService, TaskWorkflowService, TaskAttachmentsService, TaskCommentsService],
+  providers: [TasksService, TaskWorkflowService, TaskAttachmentsService, TaskCommentsService, TaskKpiService],
 })
 export class TasksModule {}

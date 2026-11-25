@@ -34,6 +34,7 @@ export class PermissionGuard implements CanActivate {
         Action.TasksAccept,
         Action.TasksDecline,
         Action.TasksReschedule,
+        Action.TasksRescheduleReview,
         Action.TasksSubmit,
         Action.TasksReview,
         Action.TasksClientReview,

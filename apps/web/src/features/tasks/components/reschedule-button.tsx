@@ -25,8 +25,8 @@ export type RescheduleMode = 'reschedule' | 'accept' | 'reassign';
 interface RescheduleButtonProps {
   task: ApiTask;
   mode?: RescheduleMode;
-  /** Người thực hiện bắt buộc nêu lý do; Leader/Admin không bắt buộc */
-  requireReason: boolean;
+  /** true = người thực hiện XIN dời (bắt buộc lý do, chờ Leader/Admin duyệt); false = Leader/Admin đổi ngay */
+  asRequest: boolean;
   /** Ngày nghiệm thu của đợt (YYYY-MM-DD): hạn mới không được vượt */
   maxDateKey?: string;
   busy: boolean;
@@ -35,16 +35,21 @@ interface RescheduleButtonProps {
   onConfirm: (dueDateIso: string, reason: string) => Promise<boolean>;
 }
 
-const COPY: Record<RescheduleMode, { title: string; description: string; action: string }> = {
+const COPY: Record<RescheduleMode | 'request', { title: string; description: string; action: string }> = {
   reschedule: {
     title: 'Dời deadline',
-    description: 'Deadline đổi ngay và được ghi vào lịch sử. Leader và người giao việc sẽ nhận thông báo.',
+    description: 'Deadline đổi ngay, được ghi vào lịch sử và báo cho người thực hiện. Không tính trễ theo hạn cũ.',
     action: 'Dời deadline',
   },
+  request: {
+    title: 'Xin dời deadline',
+    description: 'Leader/Admin sẽ duyệt. Được duyệt thì không tính trễ; bị từ chối thì giữ hạn cũ. Trong lúc chờ, hạn hiện tại vẫn áp dụng.',
+    action: 'Gửi yêu cầu',
+  },
   accept: {
-    title: 'Nhận việc & dời deadline',
-    description: 'Bạn tiếp nhận task với deadline mới. Leader và người giao việc sẽ nhận thông báo kèm lý do.',
-    action: 'Nhận & dời deadline',
+    title: 'Nhận việc & xin dời deadline',
+    description: 'Bạn tiếp nhận task ngay; deadline mới chờ Leader/Admin duyệt (duyệt thì không tính trễ).',
+    action: 'Nhận & gửi yêu cầu',
   },
   reassign: {
     title: 'Dời deadline & giao lại',
@@ -53,13 +58,14 @@ const COPY: Record<RescheduleMode, { title: string; description: string; action:
   },
 };
 
-/** Nút + hộp thoại dời deadline. Task quá hạn → nút đỏ "Trễ deadline – dời hạn". */
-export function RescheduleButton({ task, mode = 'reschedule', requireReason, maxDateKey, busy, size = 'sm', className, onConfirm }: RescheduleButtonProps) {
+/** Nút + hộp thoại dời / xin dời deadline. Task quá hạn → nút đỏ "Trễ deadline – xin dời hạn". */
+export function RescheduleButton({ task, mode = 'reschedule', asRequest, maxDateKey, busy, size = 'sm', className, onConfirm }: RescheduleButtonProps) {
   const [open, setOpen] = useState(false);
   const [dateKey, setDateKey] = useState('');
   const [reason, setReason] = useState('');
   const overdue = mode === 'reschedule' && isOverdue(task);
-  const copy = COPY[mode];
+  const copy = COPY[mode === 'reschedule' && asRequest ? 'request' : mode];
+  const requireReason = asRequest;
   const minKey = todayKey();
   const sameDate = dateKey !== '' && dateKey === toDateKey(task.dueDate);
   const outOfRange = dateKey !== '' && (dateKey < minKey || (maxDateKey ? dateKey > maxDateKey : false));
@@ -77,7 +83,15 @@ export function RescheduleButton({ task, mode = 'reschedule', requireReason, max
     if (await onConfirm(iso, reason.trim())) setOpen(false);
   }
 
-  const label = mode === 'accept' ? 'Nhận & dời deadline' : mode === 'reassign' ? 'Dời deadline & giao lại' : overdue ? 'Trễ deadline – dời hạn' : 'Dời deadline';
+  const verb = asRequest ? 'xin dời' : 'dời';
+  const label =
+    mode === 'accept'
+      ? 'Nhận & xin dời deadline'
+      : mode === 'reassign'
+        ? 'Dời deadline & giao lại'
+        : overdue
+          ? `Trễ deadline – ${verb} hạn`
+          : asRequest ? 'Xin dời deadline' : 'Dời deadline';
 
   return (
     <>
@@ -131,7 +145,7 @@ export function RescheduleButton({ task, mode = 'reschedule', requireReason, max
               <p className="text-xs text-muted-foreground">Hạn mới tối đa {formatDateKey(maxDateKey)} – ngày nghiệm thu của đợt.</p>
             ) : null}
             <div className="space-y-1.5">
-              <Label htmlFor="reschedule-reason">Lý do{requireReason ? '' : ' (không bắt buộc)'}</Label>
+              <Label htmlFor="reschedule-reason">Lý do{requireReason ? ' (Leader dựa vào đây để duyệt)' : ' (không bắt buộc)'}</Label>
               <Textarea
                 id="reschedule-reason"
                 rows={3}

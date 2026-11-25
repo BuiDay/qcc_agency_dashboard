@@ -3,6 +3,7 @@ import {
   AttachmentProvider,
   AcceptanceStatus,
   DueDateChangeSource,
+  DueDateChangeStatus,
   TaskApprovalStatus,
   TaskReviewResult,
   TaskStatusType,
@@ -43,7 +44,9 @@ export interface ApiTask {
   commentCount?: number;
   /** Người giao việc (task cũ có thể thiếu) */
   createdBy?: string;
-  /** Lịch sử đổi deadline */
+  /** Lần đầu nộp duyệt (bàn giao) – tính đúng/trễ hạn */
+  deliveredAt?: string;
+  /** Lịch sử đổi deadline (gồm cả yêu cầu chờ duyệt / bị từ chối) */
   dueDateHistory?: ApiDueDateChange[];
 }
 
@@ -52,10 +55,18 @@ export interface ApiDueDateChange {
   previousDueDate?: string;
   newDueDate: string;
   reason: string;
-  changedBy: string;
-  changedAt: string;
+  requestedBy: string;
+  requestedAt: string;
   source: DueDateChangeSource;
+  status: DueDateChangeStatus;
+  reviewedBy?: string;
+  reviewedAt?: string;
+  reviewNote?: string;
 }
+
+/** Yêu cầu dời deadline đang chờ Leader/Admin duyệt (mỗi task tối đa 1) */
+export const pendingDueDateRequest = (task: Pick<ApiTask, 'dueDateHistory'>) =>
+  task.dueDateHistory?.find((item) => item.status === DueDateChangeStatus.Pending);
 
 interface ApiErrorBody {
   code?: string;
@@ -219,7 +230,15 @@ export function acceptTask(taskId: string) {
   });
 }
 
-/** Dời deadline; accept=true khi người thực hiện nhận việc kèm hạn mới */
+/** Leader/Admin duyệt / từ chối yêu cầu dời deadline */
+export function reviewRescheduleRequest(taskId: string, requestId: string, approved: boolean, note = '') {
+  return request<ApiTask>(
+    `/tasks/${encodeURIComponent(taskId)}/reschedule-requests/${encodeURIComponent(requestId)}/review`,
+    { method: 'POST', body: JSON.stringify({ approved, note }) },
+  );
+}
+
+/** Dời deadline (Leader/Admin: đổi ngay) hoặc xin dời (người thực hiện: chờ duyệt); accept=true khi nhận việc kèm xin dời */
 export function rescheduleTask(taskId: string, body: { dueDate: string; reason?: string; accept?: boolean }) {
   return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/reschedule`, {
     method: 'POST',

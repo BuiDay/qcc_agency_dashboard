@@ -51,3 +51,14 @@ export class RescheduleTaskDto {
   @IsBoolean()
   accept?: boolean;
 }
+
+export class ReviewRescheduleDto {
+  @IsBoolean()
+  approved!: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}

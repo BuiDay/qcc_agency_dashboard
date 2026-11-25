@@ -21,6 +21,7 @@ import { MoveTaskDto } from './dto/move-task.dto';
 import {
   DeclineTaskDto,
   RescheduleTaskDto,
+  ReviewRescheduleDto,
   ReviewTaskDto,
   SubmitTaskDto,
 } from './dto/task-action.dto';
@@ -28,6 +29,7 @@ import { UpdateTaskDto } from './dto/update-task.dto';
 import { TasksService } from './tasks.service';
 import { TaskAttachmentsService } from './task-attachments.service';
 import { TaskCommentsService } from './task-comments.service';
+import { TaskKpiService } from './task-kpi.service';
 import { CreateCommentDto } from './dto/comment.dto';
 import { CreateAttachmentDto } from './dto/attachment.dto';
 
@@ -40,6 +42,7 @@ export class TasksController {
     private readonly tasks: TasksService,
     private readonly attachments: TaskAttachmentsService,
     private readonly comments: TaskCommentsService,
+    private readonly kpi: TaskKpiService,
   ) {}
 
   /** Bình luận của task (cũ → mới) */
@@ -90,6 +93,13 @@ export class TasksController {
     @Param('attachmentId') attachmentId: string,
   ) {
     return this.attachments.remove(actor, id, attachmentId);
+  }
+
+  /** KPI đúng hạn theo người trong tháng (?month=YYYY-MM, mặc định tháng này) */
+  @Get('workload/kpi')
+  @RequirePermission(Action.WorkloadRead)
+  workloadKpi(@CurrentActor() actor: Actor, @Query('month') month?: string) {
+    return this.kpi.monthly(actor, month || undefined);
   }
 
   @Get('workload')
@@ -156,6 +166,17 @@ export class TasksController {
     @Body() dto: RescheduleTaskDto,
   ) {
     return this.tasks.reschedule(actor, id, dto);
+  }
+
+  @Post(':id/reschedule-requests/:requestId/review')
+  @RequirePermission(Action.TasksRescheduleReview)
+  reviewReschedule(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('requestId') requestId: string,
+    @Body() dto: ReviewRescheduleDto,
+  ) {
+    return this.tasks.reviewReschedule(actor, id, requestId, dto);
   }
 
   @Post(':id/submit')

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { AcceptanceStatus, SUBMITTABLE_STATUSES, TaskStatusType, TaskType } from '@qcc/shared';
 import { Check, ChevronRight, Radio, Send } from 'lucide-react';
-import type { ApiTask } from '@/features/tasks/api/tasks-api';
+import { type ApiTask, pendingDueDateRequest } from '@/features/tasks/api/tasks-api';
 import { STATUS_STYLES, StatusBadge, TaskChip } from '@/features/tasks/components/task-status';
 import { RescheduleButton } from '@/features/tasks/components/reschedule-button';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
   const pending = task.acceptance.status === AcceptanceStatus.Pending && task.statusType !== TaskStatusType.Done;
   const canSubmit = task.acceptance.status === AcceptanceStatus.Accepted && SUBMITTABLE_STATUSES.includes(task.statusType);
   const due = dueLabel(task);
+  const pendingRequest = pendingDueDateRequest(task);
 
   return (
     <li
@@ -58,6 +59,7 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
           ) : null}
           {task.revisionCount > 0 && task.statusType !== TaskStatusType.Done ? <TaskChip>Vòng {task.revisionCount + 1}</TaskChip> : null}
           {task.acceptance.status === AcceptanceStatus.Declined ? <TaskChip tone="danger">Đã báo bận</TaskChip> : null}
+          {pendingRequest ? <TaskChip tone="warning">Chờ duyệt dời hạn → {formatShortDate(pendingRequest.newDueDate)}</TaskChip> : null}
           {task.taskType === TaskType.Publication && task.airAt ? (
             <span className="inline-flex items-center gap-1"><Radio className="size-3" />Air {formatDateTime(task.airAt)}</span>
           ) : null}
@@ -77,7 +79,7 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
           ) : canSubmit ? (
             <>
               {/* Quá hạn → nút đỏ "Trễ deadline – dời hạn"; chưa quá hạn vẫn dời được */}
-              {onReschedule ? <RescheduleButton task={task} size="xs" requireReason busy={busy} onConfirm={onReschedule} /> : null}
+              {onReschedule && !pendingRequest ? <RescheduleButton task={task} size="xs" asRequest busy={busy} onConfirm={onReschedule} /> : null}
               <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={onSubmit}><Send />Nộp duyệt</Button>
             </>
           ) : (

@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { AcceptanceStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType } from '@qcc/shared';
+import { AcceptanceStatus, DueDateChangeStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType } from '@qcc/shared';
 import { Archive, Link2, Pencil, Plus } from 'lucide-react';
-import { rescheduleTask, type ApiTask } from '@/features/tasks/api/tasks-api';
+import { pendingDueDateRequest, rescheduleTask, reviewRescheduleRequest, type ApiTask } from '@/features/tasks/api/tasks-api';
+import { RescheduleRequestPanel } from '@/features/tasks/components/reschedule-request-panel';
 import { DueDateHistory } from '@/features/tasks/components/due-date-history';
 import { RescheduleButton } from '@/features/tasks/components/reschedule-button';
 import {
@@ -55,9 +56,13 @@ export function TaskDetail(props: TaskDetailProps) {
   const manage = canManageTasks && canMutateTasks;
   const isPublication = task.taskType === TaskType.Publication;
   const isOwner = task.ownerId === currentUserId;
-  // Dời deadline: người thực hiện sau khi đã nhận, hoặc Leader/Admin (task bị báo bận dùng nút trong khung quy trình)
+  const pendingRequest = pendingDueDateRequest(task);
+  const approvedChanges = (task.dueDateHistory ?? []).filter((item) => item.status === DueDateChangeStatus.Approved).length;
+  // Dời deadline: người thực hiện (xin, chờ duyệt) sau khi đã nhận, hoặc Leader/Admin (đổi ngay).
+  // Task bị báo bận dùng nút trong khung quy trình; đang có yêu cầu chờ duyệt thì xử lý yêu cầu trước.
   const canReschedule =
     canMutateTasks &&
+    !pendingRequest &&
     task.statusType !== TaskStatusType.Done &&
     ((isOwner && task.acceptance.status === AcceptanceStatus.Accepted) ||
       (canManageTasks && task.acceptance.status !== AcceptanceStatus.Declined));
@@ -77,6 +82,23 @@ export function TaskDetail(props: TaskDetailProps) {
           </div>
           <h3 className="text-lg leading-snug font-semibold">{task.title}</h3>
         </div>
+
+        <RescheduleRequestPanel
+          task={task}
+          canReview={manage}
+          currentUserId={currentUserId}
+          nameOf={detail.memberName}
+          busy={busyTaskId === task._id}
+          onReview={(requestId, approved, note) =>
+            detail
+              .runTaskAction(
+                task._id,
+                () => reviewRescheduleRequest(task._id, requestId, approved, note),
+                approved ? 'Đã duyệt dời deadline' : 'Đã từ chối, giữ deadline cũ',
+              )
+              .then(Boolean)
+          }
+        />
 
         <TaskWorkflowPanel key={`${task._id}-${task.statusType}-${task.acceptance.status}`} task={task} detail={detail} />
 
@@ -124,18 +146,26 @@ export function TaskDetail(props: TaskDetailProps) {
           <Meta label="Hạn hoàn thành">
             <span className="flex flex-wrap items-center gap-2">
               <span className={isOverdue(task) ? 'font-semibold text-danger' : undefined}>{formatDate(task.dueDate, 'Chưa đặt hạn')}</span>
-              {task.dueDateHistory?.length ? (
-                <span className="rounded-full bg-amber-100 px-2 text-[10px] font-bold text-amber-800">Đã dời {task.dueDateHistory.length} lần</span>
+              {pendingRequest ? (
+                <span className="rounded-full bg-amber-100 px-2 text-[10px] font-bold text-amber-800">Chờ duyệt dời → {formatDate(pendingRequest.newDueDate)}</span>
+              ) : approvedChanges ? (
+                <span className="rounded-full bg-emerald-100 px-2 text-[10px] font-bold text-emerald-800">Đã dời {approvedChanges} lần</span>
               ) : null}
               {canReschedule ? (
                 <RescheduleButton
                   task={task}
                   size="xs"
-                  requireReason={!canManageTasks}
+                  asRequest={!canManageTasks}
                   maxDateKey={toDateKey(selectedCycle?.acceptanceDueDate) || undefined}
                   busy={busyTaskId === task._id}
                   onConfirm={(dueDate, reason) =>
-                    detail.runTaskAction(task._id, () => rescheduleTask(task._id, { dueDate, reason }), 'Đã dời deadline').then(Boolean)
+                    detail
+                      .runTaskAction(
+                        task._id,
+                        () => rescheduleTask(task._id, { dueDate, reason }),
+                        canManageTasks ? 'Đã dời deadline' : 'Đã gửi yêu cầu dời deadline, chờ Leader duyệt',
+                      )
+                      .then(Boolean)
                   }
                 />
               ) : null}

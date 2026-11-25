@@ -97,7 +97,7 @@ export function useMyTasks() {
     accept: (task: ApiTask) => act(task, () => acceptTask(task._id), 'Đã tiếp nhận task'),
     decline: (task: ApiTask, reason: string) => act(task, () => declineTask(task._id, reason), 'Đã báo bận, Leader sẽ giao lại'),
     reschedule: (task: ApiTask, dueDate: string, reason: string) =>
-      act(task, () => rescheduleTask(task._id, { dueDate, reason }), 'Đã dời deadline, Leader sẽ được báo'),
+      act(task, () => rescheduleTask(task._id, { dueDate, reason }), 'Đã gửi yêu cầu dời deadline, chờ Leader duyệt'),
     submit: (task: ApiTask, note: string) => act(task, () => submitTask(task._id, note), 'Đã nộp task để Leader duyệt'),
   };
 }

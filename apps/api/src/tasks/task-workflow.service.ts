@@ -16,6 +16,7 @@ export interface TaskWorkflowState {
   statusType: TaskStatusType;
   acceptance: TaskAcceptance;
   revisionCount: number;
+  deliveredAt?: Date;
 }
 
 export interface TaskReviewEntry extends Omit<TaskReview, 'by'> {
@@ -30,6 +31,7 @@ export interface TaskWorkflowChanges {
   revisionCount?: number;
   statusChangedAt?: Date;
   completedAt?: Date;
+  deliveredAt?: Date;
   reviewHistory?: TaskReviewEntry[];
 }
 
@@ -73,6 +75,8 @@ export class TaskWorkflowService {
       approvalStatus: TaskApprovalStatus.Pending,
       submissionNote: note,
       statusChangedAt: now,
+      // Lần nộp đầu tiên = bàn giao (tính đúng/trễ hạn)
+      ...(task.deliveredAt ? {} : { deliveredAt: now }),
     };
   }
 

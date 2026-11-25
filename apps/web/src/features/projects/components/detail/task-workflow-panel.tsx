@@ -54,7 +54,7 @@ export function TaskWorkflowPanel({ task, detail }: { task: ApiTask; detail: Pro
           <RescheduleButton
             task={task}
             mode="reassign"
-            requireReason={false}
+            asRequest={false}
             maxDateKey={maxDateKey}
             busy={busy}
             onConfirm={reschedule(false, 'Đã dời deadline, chờ người thực hiện tiếp nhận lại')}
@@ -91,10 +91,10 @@ export function TaskWorkflowPanel({ task, detail }: { task: ApiTask; detail: Pro
           <RescheduleButton
             task={task}
             mode="accept"
-            requireReason
+            asRequest
             maxDateKey={maxDateKey}
             busy={busy}
-            onConfirm={reschedule(true, 'Đã tiếp nhận task với deadline mới')}
+            onConfirm={reschedule(true, 'Đã tiếp nhận task, yêu cầu dời deadline đang chờ duyệt')}
           />
           <Button size="sm" disabled={busy} onClick={() => run(() => acceptTask(task._id), 'Đã tiếp nhận task')}>
             Tiếp nhận

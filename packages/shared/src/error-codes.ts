@@ -6,6 +6,7 @@ export enum ErrorCode {
   ValidationFailed = 'VALIDATION_FAILED',
   TaskColumnLocked = 'TASK_COLUMN_LOCKED',
   InvalidTaskTransition = 'INVALID_TASK_TRANSITION',
+  TaskReschedulePending = 'TASK_RESCHEDULE_PENDING',
   ProjectCycleActiveExists = 'PROJECT_CYCLE_ACTIVE_EXISTS',
   ProjectCycleRequired = 'PROJECT_CYCLE_REQUIRED',
   ProjectCycleDateOutOfRange = 'PROJECT_CYCLE_DATE_OUT_OF_RANGE',

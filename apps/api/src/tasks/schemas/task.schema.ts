@@ -1,6 +1,7 @@
 import {
   AcceptanceStatus,
   DueDateChangeSource,
+  DueDateChangeStatus,
   TaskApprovalStatus,
   TaskReviewResult,
   TaskStatusType,
@@ -45,7 +46,10 @@ export class TaskReview {
   at!: Date;
 }
 
-/** 1 lần đổi deadline: hạn cũ → hạn mới, lý do, ai đổi, lúc nào */
+/**
+ * 1 lần đổi deadline: hạn cũ → hạn mới, lý do, ai xin/đổi, lúc nào, trạng thái duyệt.
+ * Người thực hiện xin → pending (deadline chưa đổi); Leader/Admin duyệt → approved (đổi deadline, không tính trễ).
+ */
 @Schema({ _id: true })
 export class DueDateChange {
   @Prop({ type: Date })
@@ -58,10 +62,22 @@ export class DueDateChange {
   reason!: string;
 
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
-  changedBy!: Types.ObjectId;
+  requestedBy!: Types.ObjectId;
 
   @Prop({ type: Date, required: true })
-  changedAt!: Date;
+  requestedAt!: Date;
+
+  @Prop({ type: String, enum: Object.values(DueDateChangeStatus), required: true })
+  status!: DueDateChangeStatus;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
+  reviewedBy?: Types.ObjectId;
+
+  @Prop({ type: Date })
+  reviewedAt?: Date;
+
+  @Prop({ type: String, default: '', maxlength: 1000 })
+  reviewNote!: string;
 
   @Prop({ type: String, enum: Object.values(DueDateChangeSource), required: true })
   source!: DueDateChangeSource;
@@ -178,7 +194,11 @@ export class Task {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
   createdBy?: Types.ObjectId;
 
-  /** Lịch sử đổi deadline */
+  /** Lần đầu nộp duyệt (bàn giao) – dùng tính đúng/trễ hạn cho KPI */
+  @Prop({ type: Date })
+  deliveredAt?: Date;
+
+  /** Lịch sử đổi deadline (kể cả yêu cầu chờ duyệt / bị từ chối) */
   @Prop({ type: [DueDateChangeSchema], default: [] })
   dueDateHistory!: DueDateChange[];
 }

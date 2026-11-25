@@ -39,6 +39,13 @@ export const STAFF_LOCKED_STATUSES: readonly TaskStatusType[] = [
 ];
 
 /** Trạng thái được phép nộp duyệt */
+/** Task đã vào các trạng thái này = đã bàn giao (lần nộp duyệt đầu); dùng tính đúng/trễ hạn KPI */
+export const DELIVERED_STATUSES: TaskStatusType[] = [
+  TaskStatusType.InternalReview,
+  TaskStatusType.ClientReview,
+  TaskStatusType.Done,
+];
+
 export const SUBMITTABLE_STATUSES: readonly TaskStatusType[] = [
   TaskStatusType.InProgress,
   TaskStatusType.Revision,
@@ -52,6 +59,15 @@ export enum DueDateChangeSource {
   Reschedule = 'reschedule',
   /** Người thực hiện nhận việc kèm dời deadline */
   AcceptWithNewDate = 'accept_with_new_date',
+}
+
+/** Trạng thái 1 lần đổi deadline: người thực hiện xin → chờ Leader/Admin duyệt; Leader/Admin đổi → duyệt luôn */
+export enum DueDateChangeStatus {
+  Pending = 'pending',
+  /** Đã duyệt: deadline đổi, không tính trễ theo hạn cũ */
+  Approved = 'approved',
+  /** Từ chối: giữ hạn cũ, nộp sau hạn vẫn tính trễ */
+  Rejected = 'rejected',
 }
 
 export enum TaskType {
