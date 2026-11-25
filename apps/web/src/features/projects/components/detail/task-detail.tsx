@@ -13,6 +13,7 @@ import {
   TaskChip,
 } from '@/features/tasks/components/task-status';
 import { RoleBadge } from '@/components/app/role';
+import { TaskAttachments } from '@/features/tasks/components/task-attachments';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -114,6 +115,13 @@ export function TaskDetail(props: TaskDetailProps) {
           <h4 className="text-xs font-medium text-muted-foreground">Mô tả</h4>
           <p className="text-sm whitespace-pre-line">{task.description || 'Chưa có mô tả.'}</p>
         </section>
+
+        <TaskAttachments
+          taskId={task._id}
+          canAdd={canMutateTasks && (canManageTasks || task.ownerId === currentUserId || (task.collaboratorIds ?? []).includes(currentUserId ?? ''))}
+          canRemove={(attachment) => canMutateTasks && (canManageTasks || attachment.createdBy === currentUserId)}
+          onCountChange={(count) => detail.setAttachmentCount(task._id, count)}
+        />
 
         {/* Chuỗi công việc: Brief → Design … */}
         {task.previousTaskId || props.nextTasks.length || manage ? (

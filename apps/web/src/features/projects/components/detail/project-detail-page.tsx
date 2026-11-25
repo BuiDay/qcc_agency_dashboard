@@ -100,6 +100,7 @@ export function ProjectDetailPage() {
       taskType: task.taskType ?? EMPTY_DRAFT.taskType,
       airAt: toDateTimeInput(task.airAt),
       previousTaskId: task.previousTaskId ?? '',
+      links: '',
     });
     setPanel('edit');
   }

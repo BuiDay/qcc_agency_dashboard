@@ -1,7 +1,7 @@
 'use client';
 
 import { AcceptanceStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType, WorkspaceRole } from '@qcc/shared';
-import { ArrowRightLeft, CalendarClock, Check, MoreHorizontal, Radio } from 'lucide-react';
+import { ArrowRightLeft, CalendarClock, Check, MoreHorizontal, Paperclip, Radio } from 'lucide-react';
 import type { DragEvent } from 'react';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
 import { isOverdue, STATUS_STYLES, StatusDot, TaskChip } from '@/features/tasks/components/task-status';
@@ -113,6 +113,11 @@ export function TaskCard(props: TaskCardProps) {
       <div className="mt-2.5 flex items-center gap-2 text-xs text-muted-foreground">
         <UserAvatar name={props.ownerName} role={props.ownerRole} size="xs" />
         <span className="min-w-0 flex-1 truncate">{props.ownerName}</span>
+        {task.attachmentCount ? (
+          <span className="inline-flex items-center gap-0.5 font-semibold text-primary" title={`${task.attachmentCount} link đính kèm`}>
+            <Paperclip className="size-3.5" />{task.attachmentCount}
+          </span>
+        ) : null}
         {isPublication && task.airAt ? (
           <span className="inline-flex items-center gap-1" title={`Air ${formatDateTime(task.airAt)}`}>
             <Radio className="size-3.5" />{formatShortDate(task.airAt)}

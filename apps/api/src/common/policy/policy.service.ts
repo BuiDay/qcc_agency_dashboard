@@ -15,6 +15,9 @@ export interface PolicyResource {
   ownerId?: string;
   statusType?: TaskStatusType;
   projectLeaderIds?: string[];
+  collaboratorIds?: string[];
+  /** Người tạo (VD người đã thêm link) */
+  createdBy?: string;
 }
 
 @Injectable()
@@ -68,6 +71,19 @@ export class PolicyService {
         case Action.TasksDecline:
         case Action.TasksSubmit:
           return resource.ownerId === actor.userId;
+        // Thêm link: Leader, người phụ trách, người phối hợp
+        case Action.TasksAttachmentsAdd:
+          return (
+            (resource.projectLeaderIds?.includes(actor.userId) ?? false) ||
+            resource.ownerId === actor.userId ||
+            (resource.collaboratorIds?.includes(actor.userId) ?? false)
+          );
+        // Gỡ link: Leader hoặc chính người đã thêm
+        case Action.TasksAttachmentsRemove:
+          return (
+            (resource.projectLeaderIds?.includes(actor.userId) ?? false) ||
+            resource.createdBy === actor.userId
+          );
         case Action.TasksMove:
           return (
             (resource.projectLeaderIds?.includes(actor.userId) ?? false) ||

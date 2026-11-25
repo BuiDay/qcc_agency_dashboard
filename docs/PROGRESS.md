@@ -64,6 +64,7 @@
 - Commit `ca7b823` đã push lên `feat/task-api`; xác minh backend 30/30 test, build API, lint frontend và production build frontend đều đạt.
 
 ## Đang làm
+- ✅ Đính kèm link cho task (Google Drive/Docs/Sheets/Slides/Forms, Figma, Canva…): collection `attachments`, API `GET/POST/DELETE /tasks/:id/attachments`, dán nhiều link một lần, link khi tạo task, số 📎 trên thẻ. Upload file thật (R2) để sau.
 - ✅ Giao diện đã chốt: nhận diện QCC (Be Vietnam Pro, tiêu đề đậm có chấm) + nhiều màu (sidebar gradient, ô số liệu màu theo ý nghĩa, cột Kanban theo trạng thái, màu riêng từng dự án). Commit đến `d34955a`, chưa push.
 - ✅ Thiết kế lại toàn bộ UI (Tailwind + shadcn/ui, phong cách Linear): khung app nội dung nổi trên nền, thanh tiêu đề/breadcrumb, avatar màu; Việc của tôi (lời chào, số liệu, nhóm theo hạn, thao tác nhanh), Dự án, Chi tiết dự án, Nhân sự, Workload (thanh tải), Thông báo (mở thẳng task), Báo cáo nghiệm thu, Đăng nhập. Mọi trang tách thành hook dữ liệu + component nhỏ; đã xoá legacy.css. Đã kiểm tra bằng ảnh chụp (dữ liệu giả lập) desktop + mobile.
 - Sửa lỗi Leader không thấy ai khi "Thêm thành viên" (dùng `GET /projects/:id/members`).

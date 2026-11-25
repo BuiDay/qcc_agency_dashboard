@@ -25,6 +25,7 @@ import {
   setCycleAcceptanceDate,
 } from '@/features/projects/api/projects-api';
 import {
+  addAttachment,
   ApiTask,
   archiveTask,
   createTask,
@@ -34,6 +35,7 @@ import {
 } from '@/features/tasks/api/tasks-api';
 import { cycleDateToIso, dateTimeToIso, dueDateToIso } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
+import { extractUrls } from '@/features/tasks/components/task-attachments';
 
 export interface TaskDraft {
   title: string;
@@ -47,6 +49,8 @@ export interface TaskDraft {
   airAt: string;
   /** Task trước khi tạo "task tiếp theo" ('' = không liên kết) */
   previousTaskId: string;
+  /** Link tài liệu dán khi tạo task (mỗi dòng 1 link) */
+  links: string;
 }
 
 export const EMPTY_DRAFT: TaskDraft = {
@@ -58,6 +62,7 @@ export const EMPTY_DRAFT: TaskDraft = {
   taskType: TaskType.Normal,
   airAt: '',
   previousTaskId: '',
+  links: '',
 };
 
 export type MovePosition = { afterTaskId?: string; beforeTaskId?: string };
@@ -270,10 +275,23 @@ export function useProjectDetail(projectId: string) {
             ? 'Đã tạo task'
             : `Đã tạo task và giao cho ${memberName(saved.ownerId)}.`,
       );
-      upsertTask(saved);
+      // Task mới: đính kèm các link đã dán trong form
+      const urls = editing ? [] : extractUrls(draft.links);
+      let attached = 0;
+      for (const url of urls) {
+        try {
+          await addAttachment(saved._id, { url });
+          attached += 1;
+        } catch {
+          // Báo chung bên dưới, task vẫn được tạo
+        }
+      }
+      if (attached < urls.length) toast.error(`Không đính kèm được ${urls.length - attached} link. Mở task để thêm lại.`);
+      const withLinks = attached ? { ...saved, attachmentCount: (saved.attachmentCount ?? 0) + attached } : saved;
+      upsertTask(withLinks);
       await load(false, saved.cycleId);
-      upsertTask(saved);
-      return saved;
+      upsertTask(withLinks);
+      return withLinks;
     } catch (error) {
       toast.error(getErrorMessage(error));
       return null;
@@ -323,6 +341,10 @@ export function useProjectDetail(projectId: string) {
     }
   }
 
+  /** Cập nhật số link trên thẻ sau khi thêm/gỡ trong chi tiết task */
+  const setAttachmentCount = (taskId: string, count: number) =>
+    setTasks((current) => current.map((task) => (task._id === taskId ? { ...task, attachmentCount: count } : task)));
+
   async function archive(task: ApiTask) {
     setBusyTaskId(task._id);
     const ok = await attempt(() => archiveTask(task._id), 'Đã lưu trữ task');
@@ -342,7 +364,7 @@ export function useProjectDetail(projectId: string) {
     memberName, memberRole, load,
     // thao tác
     createCycle, requestDelay, reviewDelay, setDelayDate, acceptCycle,
-    saveTask, runTaskAction, move, archive,
+    saveTask, runTaskAction, move, archive, setAttachmentCount,
   };
 }
 

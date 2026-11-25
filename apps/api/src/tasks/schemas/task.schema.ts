@@ -137,6 +137,10 @@ export class Task {
 
   @Prop({ type: Boolean, default: false })
   archived!: boolean;
+
+  /** Số link đính kèm (để thẻ hiện biểu tượng 📎 mà không cần tải danh sách) */
+  @Prop({ type: Number, default: 0 })
+  attachmentCount!: number;
 }
 
 export const TaskSchema = SchemaFactory.createForClass(Task);

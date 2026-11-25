@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { toDateKey } from '@/lib/dates';
 import { TASK_TYPE_LABELS } from '@/features/tasks/components/task-status';
+import { extractUrls } from '@/features/tasks/components/task-attachments';
 import { ROLE_STYLES } from '@/components/app/role';
 import { WORKSPACE_ROLE_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
@@ -129,6 +130,21 @@ export function TaskForm({ mode, initial, members, cycle, saving, linkedTaskTitl
           ) : null}
         </div>
         <p className="text-xs text-muted-foreground">Hạn và ngày air phải nằm trong thời gian của đợt đang mở.</p>
+
+        {mode === 'create' ? (
+          <Field label="Link tài liệu (brief, Drive, Docs, Sheets…)" htmlFor="task-links">
+            <Textarea
+              id="task-links"
+              rows={2}
+              value={draft.links}
+              onChange={(e) => set({ links: e.target.value })}
+              placeholder="Dán link, mỗi link một dòng – có thể thêm sau trong chi tiết task"
+            />
+            {extractUrls(draft.links).length ? (
+              <p className="text-xs text-muted-foreground">Sẽ đính kèm {extractUrls(draft.links).length} link.</p>
+            ) : null}
+          </Field>
+        ) : null}
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Người phối hợp</legend>

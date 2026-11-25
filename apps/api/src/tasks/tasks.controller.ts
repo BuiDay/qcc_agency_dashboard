@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -24,13 +25,47 @@ import {
 } from './dto/task-action.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { TasksService } from './tasks.service';
+import { TaskAttachmentsService } from './task-attachments.service';
+import { CreateAttachmentDto } from './dto/attachment.dto';
 
 @ApiTags('tasks')
 @ApiCookieAuth('qcc_access')
 @Controller('tasks')
 @UseGuards(PermissionGuard)
 export class TasksController {
-  constructor(private readonly tasks: TasksService) {}
+  constructor(
+    private readonly tasks: TasksService,
+    private readonly attachments: TaskAttachmentsService,
+  ) {}
+
+  /** Danh sách link đính kèm của task */
+  @Get(':id/attachments')
+  @RequirePermission(Action.TasksRead)
+  listAttachments(@CurrentActor() actor: Actor, @Param('id') id: string) {
+    return this.attachments.list(actor, id);
+  }
+
+  /** Thêm link (Google Drive/Docs/Sheets…): Leader, người phụ trách, người phối hợp */
+  @Post(':id/attachments')
+  @RequirePermission(Action.TasksAttachmentsAdd)
+  addAttachment(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() dto: CreateAttachmentDto,
+  ) {
+    return this.attachments.add(actor, id, dto);
+  }
+
+  /** Gỡ link: người đã thêm, Leader hoặc Admin */
+  @Delete(':id/attachments/:attachmentId')
+  @RequirePermission(Action.TasksAttachmentsRemove)
+  removeAttachment(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('attachmentId') attachmentId: string,
+  ) {
+    return this.attachments.remove(actor, id, attachmentId);
+  }
 
   @Get('workload')
   @RequirePermission(Action.WorkloadRead)

@@ -1,4 +1,6 @@
 import {
+  AttachmentKind,
+  AttachmentProvider,
   AcceptanceStatus,
   TaskApprovalStatus,
   TaskReviewResult,
@@ -32,6 +34,8 @@ export interface ApiTask {
   submissionNote: string;
   statusChangedAt: string;
   revisionCount: number;
+  /** Số link đính kèm */
+  attachmentCount?: number;
 }
 
 interface ApiErrorBody {
@@ -100,6 +104,34 @@ export function createTask(input: {
 
 export function getTask(taskId: string) {
   return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}`);
+}
+
+export interface ApiAttachment {
+  _id: string;
+  kind: AttachmentKind;
+  provider: AttachmentProvider;
+  url: string;
+  name: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export function listAttachments(taskId: string) {
+  return request<ApiAttachment[]>(`/tasks/${encodeURIComponent(taskId)}/attachments`);
+}
+
+export function addAttachment(taskId: string, input: { url: string; name?: string }) {
+  return request<ApiAttachment>(`/tasks/${encodeURIComponent(taskId)}/attachments`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function removeAttachment(taskId: string, attachmentId: string) {
+  return request<{ success: boolean }>(
+    `/tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    { method: 'DELETE' },
+  );
 }
 
 export function updateTask(taskId: string, input: TaskFields) {

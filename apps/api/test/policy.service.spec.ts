@@ -168,4 +168,34 @@ describe('PolicyService', () => {
       }),
     ).toBe(false);
   });
+
+  describe('đính kèm link', () => {
+    const task = {
+      workspaceId: staff.workspaceId,
+      ownerId: 'owner-1',
+      collaboratorIds: ['collab-1'],
+      projectLeaderIds: ['leader-1'],
+    };
+    const as = (userId: string, role = WorkspaceRole.Designer): Actor => ({ ...staff, userId, role });
+
+    it('Leader, người phụ trách, người phối hợp được thêm link; người ngoài thì không', () => {
+      expect(policy.can(as('leader-1', WorkspaceRole.Leader), Action.TasksAttachmentsAdd, task)).toBe(true);
+      expect(policy.can(as('owner-1'), Action.TasksAttachmentsAdd, task)).toBe(true);
+      expect(policy.can(as('collab-1'), Action.TasksAttachmentsAdd, task)).toBe(true);
+      expect(policy.can(as('stranger'), Action.TasksAttachmentsAdd, task)).toBe(false);
+      expect(policy.can(as('admin-1', WorkspaceRole.Admin), Action.TasksAttachmentsAdd, task)).toBe(true);
+    });
+
+    it('chỉ người đã thêm, Leader hoặc Admin được gỡ link', () => {
+      const link = { ...task, createdBy: 'collab-1' };
+      expect(policy.can(as('collab-1'), Action.TasksAttachmentsRemove, link)).toBe(true);
+      expect(policy.can(as('owner-1'), Action.TasksAttachmentsRemove, link)).toBe(false);
+      expect(policy.can(as('leader-1', WorkspaceRole.Leader), Action.TasksAttachmentsRemove, link)).toBe(true);
+      expect(policy.can(as('admin-1', WorkspaceRole.Admin), Action.TasksAttachmentsRemove, link)).toBe(true);
+    });
+
+    it('không thao tác chéo workspace', () => {
+      expect(policy.can(as('owner-1'), Action.TasksAttachmentsAdd, { ...task, workspaceId: 'workspace-khac' })).toBe(false);
+    });
+  });
 });
