@@ -13,6 +13,7 @@ import {
   DELIVERED_STATUSES,
   DueDateChangeStatus,
   ErrorCode,
+  OPEN_DUE_DATE_STATUSES,
   STAFF_LOCKED_STATUSES,
   TaskApprovalStatus,
   TaskReviewResult,
@@ -29,6 +30,7 @@ import {
   UpdateQuery,
 } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
+import { dayKey, isPastDue } from '../common/utils/day-key';
 import { PolicyService } from '../common/policy/policy.service';
 import { Member } from '../members/schemas/member.schema';
 import { ProjectDocument } from '../projects/schemas/project.schema';
@@ -387,11 +389,19 @@ export class TasksService {
     }
 
     // Sửa deadline trong form → vẫn ghi vào lịch sử deadline
+    // So theo NGÀY (giờ VN): form gửi lại cùng ngày nhưng khác giờ không tính là đổi hạn
     const dueDateChanged =
-      dto.dueDate instanceof Date &&
-      dto.dueDate.getTime() !== task.dueDate?.getTime();
-    if ((dueDateChanged || dto.dueDate === null) && this.pendingDueDateRequest(task)) {
+      (dto.dueDate instanceof Date && (!task.dueDate || dayKey(dto.dueDate) !== dayKey(task.dueDate))) ||
+      (dto.dueDate === null && Boolean(task.dueDate));
+    if (dueDateChanged && this.openDueDateRequest(task)) {
       throw new ConflictException(ErrorCode.TaskReschedulePending);
+    }
+    if (
+      dueDateChanged &&
+      task.acceptance.status !== AcceptanceStatus.Declined &&
+      this.needsSupervisor(actor, project, task, new Date())
+    ) {
+      throw new ForbiddenException(ErrorCode.TaskRescheduleNeedsSupervisor);
     }
     const updated = await this.tasks
       .findOneAndUpdate(
@@ -399,7 +409,8 @@ export class TasksService {
         {
           $set: changes,
           ...(Object.keys(unset).length ? { $unset: unset } : {}),
-          ...(dueDateChanged
+          // Xoá hạn không ghi lịch sử (lịch sử cần hạn mới)
+          ...(dueDateChanged && dto.dueDate instanceof Date
             ? {
                 $push: {
                   dueDateHistory: {
@@ -498,9 +509,10 @@ export class TasksService {
 
   /**
    * Dời deadline.
-   * - Người thực hiện: gửi YÊU CẦU kèm lý do (bắt buộc) → chờ Leader/Admin duyệt, deadline chưa đổi.
+   * - Người thực hiện: gửi YÊU CẦU kèm lý do (bắt buộc) → chờ duyệt, deadline chưa đổi.
    *   accept=true khi đang chờ tiếp nhận → nhận việc ngay + gửi yêu cầu dời.
-   * - Leader/Admin: đổi ngay (ghi lịch sử trạng thái approved). Task bị báo bận → giao lại cho cùng người.
+   * - Leader/Admin: đổi ngay. Riêng task ĐÃ QUÁ HẠN ở dự án có người giám sát (và người dời không phải giám sát)
+   *   → chờ người giám sát xác nhận mới đổi (tránh xoá trễ hạn KPI). Task bị báo bận → đổi ngay + giao lại.
    * Hạn mới phải nằm trong đợt; muốn quá ngày nghiệm thu thì xin gia hạn đợt.
    */
   async reschedule(actor: Actor, taskId: string, dto: RescheduleTaskDto) {
@@ -511,8 +523,8 @@ export class TasksService {
     if (task.statusType === TaskStatusType.Done) {
       throw new ConflictException(ErrorCode.InvalidTaskTransition);
     }
-    // Mỗi lúc chỉ 1 yêu cầu chờ duyệt: xử lý xong mới đổi tiếp
-    if (this.pendingDueDateRequest(task)) {
+    // Mỗi lúc chỉ 1 yêu cầu đang xử lý: xong mới đổi tiếp
+    if (this.openDueDateRequest(task)) {
       throw new ConflictException(ErrorCode.TaskReschedulePending);
     }
     const isOwner = task.ownerId.toString() === actor.userId;
@@ -542,14 +554,18 @@ export class TasksService {
       throw new ConflictException(ErrorCode.InvalidTaskTransition);
     }
 
+    const declined = acceptance === AcceptanceStatus.Declined;
+    // Leader dời hạn task quá hạn (chưa báo bận) ở dự án có giám sát → chờ giám sát xác nhận
+    const awaitSupervisor = isManager && !declined && this.needsSupervisor(actor, project, task, now);
+    const applyNow = isManager && !awaitSupervisor;
+    const reassigned = applyNow && !isOwner && declined;
+
     const set: Record<string, unknown> = {};
     if (acceptNow) Object.assign(set, this.workflow.accept(task, now));
-    const reassigned = isManager && !isOwner && acceptance === AcceptanceStatus.Declined;
-    if (isManager) {
-      set.dueDate = dto.dueDate;
-      // Leader dời hạn cho task bị báo bận → giao lại cho người cũ (chờ tiếp nhận)
-      if (reassigned) set.acceptance = { status: AcceptanceStatus.Pending };
-    }
+    if (applyNow) set.dueDate = dto.dueDate;
+    // Leader dời hạn cho task bị báo bận → giao lại cho người cũ (chờ tiếp nhận)
+    if (reassigned) set.acceptance = { status: AcceptanceStatus.Pending };
+
     const actorId = new Types.ObjectId(actor.userId);
     const entry = {
       previousDueDate: task.dueDate,
@@ -558,8 +574,13 @@ export class TasksService {
       requestedBy: actorId,
       requestedAt: now,
       source: acceptNow ? DueDateChangeSource.AcceptWithNewDate : DueDateChangeSource.Reschedule,
-      status: isManager ? DueDateChangeStatus.Approved : DueDateChangeStatus.Pending,
-      ...(isManager ? { reviewedBy: actorId, reviewedAt: now } : {}),
+      status: applyNow
+        ? DueDateChangeStatus.Approved
+        : awaitSupervisor
+          ? DueDateChangeStatus.LeaderApproved
+          : DueDateChangeStatus.Pending,
+      ...(applyNow ? { reviewedBy: actorId, reviewedAt: now } : {}),
+      ...(awaitSupervisor ? { leaderReviewedBy: actorId, leaderReviewedAt: now } : {}),
     };
 
     const updated = await this.tasks
@@ -571,29 +592,45 @@ export class TasksService {
       .exec();
     if (!updated) throw new NotFoundException(ErrorCode.NotFound);
     if (acceptNow) await this.log(actor, updated, 'task.accepted', { withDueDateRequest: true });
-    await this.log(actor, updated, isManager ? 'task.rescheduled' : 'task.reschedule_requested', {
+    const logData = {
       previousDueDate: task.dueDate ?? null,
       newDueDate: dto.dueDate,
       reason,
       byOwner: isOwner,
       accepted: acceptNow,
       reassigned,
-      overdue: Boolean(task.dueDate && task.dueDate < now),
-    });
+      overdue: isPastDue(task.dueDate, now),
+    };
+    if (awaitSupervisor) {
+      await this.log(actor, updated, 'task.reschedule_needs_supervisor', { ...logData, requestedBy: actor.userId });
+    } else {
+      await this.log(actor, updated, applyNow ? 'task.rescheduled' : 'task.reschedule_requested', logData);
+    }
     return updated;
   }
 
-  /** Leader/Admin duyệt hoặc từ chối yêu cầu dời deadline của người thực hiện */
+  /**
+   * Duyệt / từ chối yêu cầu dời deadline.
+   * - Leader (không phải giám sát) duyệt khi task đã quá hạn và dự án có giám sát → chuyển "chờ giám sát xác nhận".
+   * - Người giám sát: ra kết quả cuối ở bất kỳ bước nào. Leader từ chối → kết thúc luôn.
+   */
   async reviewReschedule(actor: Actor, taskId: string, requestId: string, dto: ReviewRescheduleDto) {
     const task = await this.findTask(actor, taskId);
     const project = await this.projectForTask(actor, task);
     this.policy.assertCan(actor, Action.TasksRescheduleReview, this.resource(task, project));
     await this.projectCycles.assertTaskCycleActive(actor.workspaceId, task.projectId, task.cycleId);
-    const request = this.pendingDueDateRequest(task);
+    const request = this.openDueDateRequest(task);
     if (!request || request._id.toString() !== requestId) {
       throw new ConflictException(ErrorCode.InvalidTaskTransition);
     }
-    if (dto.approved) {
+    const now = new Date();
+    const isSupervisor = this.isSupervisor(actor, project);
+    // Đã qua bước Leader: chỉ người giám sát mới ra kết quả cuối
+    if (request.status === DueDateChangeStatus.LeaderApproved && !isSupervisor) {
+      throw new ForbiddenException(ErrorCode.TaskRescheduleNeedsSupervisor);
+    }
+    const toSupervisor = dto.approved && !isSupervisor && this.needsSupervisor(actor, project, task, now);
+    if (dto.approved && !toSupervisor) {
       await this.projectCycles.assertTaskDatesWithinCycle(
         actor.workspaceId,
         task.projectId,
@@ -601,45 +638,61 @@ export class TasksService {
         { dueDate: request.newDueDate },
       );
     }
-    const now = new Date();
     const note = dto.note?.trim() ?? '';
+    const actorId = new Types.ObjectId(actor.userId);
+    const set: Record<string, unknown> = toSupervisor
+      ? {
+          'dueDateHistory.$.status': DueDateChangeStatus.LeaderApproved,
+          'dueDateHistory.$.leaderReviewedBy': actorId,
+          'dueDateHistory.$.leaderReviewedAt': now,
+          'dueDateHistory.$.leaderReviewNote': note,
+        }
+      : {
+          'dueDateHistory.$.status': dto.approved ? DueDateChangeStatus.Approved : DueDateChangeStatus.Rejected,
+          'dueDateHistory.$.reviewedBy': actorId,
+          'dueDateHistory.$.reviewedAt': now,
+          'dueDateHistory.$.reviewNote': note,
+          ...(dto.approved ? { 'dueDateHistory.$.previousDueDate': task.dueDate, dueDate: request.newDueDate } : {}),
+        };
     const updated = await this.tasks
       .findOneAndUpdate(
         {
           _id: task._id,
           workspaceId: task.workspaceId,
           archived: { $ne: true },
-          dueDateHistory: { $elemMatch: { _id: request._id, status: DueDateChangeStatus.Pending } },
+          dueDateHistory: { $elemMatch: { _id: request._id, status: request.status } },
         },
-        {
-          $set: {
-            'dueDateHistory.$.status': dto.approved ? DueDateChangeStatus.Approved : DueDateChangeStatus.Rejected,
-            'dueDateHistory.$.reviewedBy': new Types.ObjectId(actor.userId),
-            'dueDateHistory.$.reviewedAt': now,
-            'dueDateHistory.$.reviewNote': note,
-            ...(dto.approved
-              ? { 'dueDateHistory.$.previousDueDate': task.dueDate, dueDate: request.newDueDate }
-              : {}),
-          },
-        },
+        { $set: set },
         { new: true, runValidators: true },
       )
       .exec();
     if (!updated) throw new ConflictException(ErrorCode.InvalidTaskTransition);
-    await this.log(actor, updated, 'task.reschedule_reviewed', {
+    const logData = {
       approved: dto.approved,
       note,
       previousDueDate: task.dueDate ?? null,
       newDueDate: request.newDueDate,
       requestedBy: request.requestedBy.toString(),
-    });
+      reason: request.reason,
+    };
+    await this.log(actor, updated, toSupervisor ? 'task.reschedule_needs_supervisor' : 'task.reschedule_reviewed', logData);
     return updated;
   }
 
-  private pendingDueDateRequest(task: TaskDocument) {
-    return (task.dueDateHistory ?? []).find((item) => item.status === DueDateChangeStatus.Pending) as
+  /** Yêu cầu dời deadline đang xử lý (chờ Leader hoặc chờ giám sát) */
+  private openDueDateRequest(task: TaskDocument) {
+    return (task.dueDateHistory ?? []).find((item) => OPEN_DUE_DATE_STATUSES.includes(item.status)) as
       | (DueDateChange & { _id: Types.ObjectId })
       | undefined;
+  }
+
+  private isSupervisor(actor: Actor, project: ProjectDocument) {
+    return (project.supervisorIds ?? []).some((id) => id.toString() === actor.userId);
+  }
+
+  /** Cần người giám sát xác nhận: dự án có giám sát, người thao tác không phải giám sát, deadline hiện tại đã qua */
+  private needsSupervisor(actor: Actor, project: ProjectDocument, task: TaskDocument, now: Date) {
+    return (project.supervisorIds ?? []).length > 0 && !this.isSupervisor(actor, project) && isPastDue(task.dueDate, now);
   }
 
   /** Admin hoặc Leader của dự án */
@@ -888,21 +941,41 @@ export class TasksService {
           `${name}: ${from} → ${to} – lý do: ${String(data.reason ?? '')}. Duyệt thì không tính trễ hạn.`,
         );
       }
+      case 'task.reschedule_needs_supervisor': {
+        const why = typeof data.reason === 'string' && data.reason ? ` – lý do: ${data.reason}` : '';
+        const leaderNote = typeof data.note === 'string' && data.note ? ` Ghi chú Leader: ${data.note}` : '';
+        const requesterId = new Types.ObjectId(data.requestedBy as string);
+        await send(
+          await supervisors(),
+          type,
+          'Cần người giám sát xác nhận dời deadline',
+          `${name} đã quá hạn: ${dueRange()}${why}. Leader đã duyệt; chưa xác nhận thì vẫn tính trễ.${leaderNote}`,
+        );
+        // Báo người xin (nếu không phải chính Leader dời)
+        return send(
+          [requesterId],
+          type,
+          'Leader đã duyệt – chờ người giám sát xác nhận',
+          `${name}: ${dueRange()}. Deadline chỉ đổi sau khi người giám sát xác nhận.`,
+        );
+      }
       case 'task.reschedule_reviewed': {
         const to = this.formatDate(new Date(data.newDueDate as string));
         const why = typeof data.note === 'string' && data.note ? ` Ghi chú: ${data.note}` : '';
         const requesterId = new Types.ObjectId(data.requestedBy as string);
+        // Người xin + người thực hiện (khi Leader dời hạn thay)
+        const involved = requesterId.equals(task.ownerId) ? [task.ownerId] : [requesterId, task.ownerId];
         await send(
-          [requesterId],
+          involved,
           type,
           data.approved ? 'Đã duyệt dời deadline' : 'Không duyệt dời deadline',
           data.approved
             ? `${name}: deadline mới ${to}.${why}`
             : `${name}: giữ deadline ${task.dueDate ? this.formatDate(task.dueDate) : 'cũ'}; nộp sau hạn sẽ tính trễ.${why}`,
         );
-        // Người giám sát nắm kết quả (không gửi trùng cho người xin)
+        // Leader + người giám sát nắm kết quả (không gửi trùng cho người đã nhận ở trên)
         return send(
-          (await supervisors()).filter((id) => !id.equals(requesterId)),
+          [...(await leaders()), ...(await supervisors())].filter((id) => !involved.some((other) => other.equals(id))),
           type,
           data.approved ? 'Yêu cầu dời deadline đã được duyệt' : 'Yêu cầu dời deadline bị từ chối',
           `${name}: ${dueRange()}${data.approved ? ' – không tính trễ.' : ' – giữ hạn cũ.'}${why}`,

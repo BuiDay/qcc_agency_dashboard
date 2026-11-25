@@ -14,6 +14,7 @@ const SOURCE_LABELS: Record<DueDateChangeSource, string> = {
 
 const STATUS: Record<DueDateChangeStatus, { label: string; tone: string; line: string }> = {
   [DueDateChangeStatus.Pending]: { label: 'Chờ duyệt', tone: 'bg-amber-100 text-amber-800', line: 'border-amber-300' },
+  [DueDateChangeStatus.LeaderApproved]: { label: 'Chờ giám sát xác nhận · vẫn tính trễ', tone: 'bg-orange-100 text-orange-800', line: 'border-orange-300' },
   [DueDateChangeStatus.Approved]: { label: 'Đã duyệt · không tính trễ', tone: 'bg-emerald-100 text-emerald-800', line: 'border-emerald-300' },
   [DueDateChangeStatus.Rejected]: { label: 'Từ chối · giữ hạn cũ', tone: 'bg-red-100 text-red-700', line: 'border-red-300' },
 };
@@ -33,7 +34,7 @@ export function DueDateHistory({ items, nameOf }: { items?: ApiDueDateChange[]; 
           const status = STATUS[item.status];
           // Người thực hiện tự xin → hiện người duyệt; Leader/Admin tự đổi → không cần
           const reviewedByOther = item.reviewedBy && item.reviewedBy !== item.requestedBy;
-          const isRequest = item.status === DueDateChangeStatus.Pending || reviewedByOther;
+          const isRequest = item.status === DueDateChangeStatus.Pending || reviewedByOther || Boolean(item.leaderReviewedBy && item.leaderReviewedBy !== item.requestedBy);
           const source = item.source === DueDateChangeSource.Reschedule && isRequest ? 'Xin dời deadline' : SOURCE_LABELS[item.source];
           return (
             <li key={item._id} className={cn('border-l-2 pl-3 text-sm', status.line)}>
@@ -49,9 +50,15 @@ export function DueDateHistory({ items, nameOf }: { items?: ApiDueDateChange[]; 
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {nameOf(item.requestedBy)} · {source} · {formatDateTime(item.requestedAt)}
               </p>
+              {item.leaderReviewedBy && item.leaderReviewedBy !== item.requestedBy ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Leader {nameOf(item.leaderReviewedBy)} duyệt{item.leaderReviewedAt ? ` · ${formatDateTime(item.leaderReviewedAt)}` : ''}
+                  {item.leaderReviewNote ? ` – “${item.leaderReviewNote}”` : ''}
+                </p>
+              ) : null}
               {reviewedByOther ? (
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {item.status === DueDateChangeStatus.Approved ? 'Duyệt' : 'Từ chối'} bởi {nameOf(item.reviewedBy!)}
+                  {item.status === DueDateChangeStatus.Approved ? (item.leaderReviewedBy ? 'Giám sát xác nhận' : 'Duyệt') : 'Từ chối'} bởi {nameOf(item.reviewedBy!)}
                   {item.reviewedAt ? ` · ${formatDateTime(item.reviewedAt)}` : ''}
                   {item.reviewNote ? ` – “${item.reviewNote}”` : ''}
                 </p>

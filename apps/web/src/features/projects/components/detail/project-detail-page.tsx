@@ -223,6 +223,7 @@ export function ProjectDetailPage() {
             members={taskMembers}
             cycle={detail.activeCycle}
             saving={saving}
+            dueDateLock={panel === 'edit' && activeTask ? detail.dueDateLock(activeTask) : null}
             linkedTaskTitle={linkedTaskTitle}
             onSubmit={(draft) => void submitForm(draft)}
             onCancel={() => (panel === 'edit' ? setPanel('detail') : closePanel())}

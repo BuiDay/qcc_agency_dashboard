@@ -51,8 +51,8 @@ export function WorkloadKpi() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted-foreground">
           Tính trên task có deadline trong tháng. <b className="text-foreground">Đúng hạn</b> = nộp duyệt lần đầu trước hoặc trong ngày deadline
-          (không tính thời gian chờ khách). Xin dời có lý do được Leader/Admin duyệt thì tính theo hạn mới – <b className="text-foreground">không tính trễ</b>.
-          Báo bận không tính trễ.
+          (không tính thời gian chờ khách). Xin dời có lý do được duyệt thì tính theo hạn mới – <b className="text-foreground">không tính trễ</b>;
+          task đã quá hạn ở dự án có người giám sát thì cần <b className="text-foreground">người giám sát xác nhận</b>, chưa xác nhận vẫn tính trễ. Báo bận không tính trễ.
         </p>
         <label className="flex items-center gap-2 text-sm font-medium">
           Tháng

@@ -25,6 +25,8 @@ interface TaskFormProps {
   /** Đợt đang thực hiện: giới hạn ngày chọn */
   cycle: ApiProjectCycle | null;
   saving: boolean;
+  /** Lý do khoá ô deadline (task quá hạn cần giám sát / đang có yêu cầu dời); null = sửa được */
+  dueDateLock?: string | null;
   linkedTaskTitle: (taskId: string) => string;
   onSubmit: (draft: TaskDraft) => void;
   onCancel: () => void;
@@ -33,7 +35,7 @@ interface TaskFormProps {
 /** Giá trị đại diện "Leader duyệt" trong Select (Select không nhận chuỗi rỗng) */
 const LEADER_REVIEW = '__leader__';
 
-export function TaskForm({ mode, initial, members, cycle, saving, linkedTaskTitle, onSubmit, onCancel }: TaskFormProps) {
+export function TaskForm({ mode, initial, members, cycle, saving, dueDateLock, linkedTaskTitle, onSubmit, onCancel }: TaskFormProps) {
   const [draft, setDraft] = useState(initial);
   const set = (patch: Partial<TaskDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const minDate = cycle ? toDateKey(cycle.startDate) : undefined;
@@ -139,7 +141,16 @@ export function TaskForm({ mode, initial, members, cycle, saving, linkedTaskTitl
             </Select>
           </Field>
           <Field label="Hạn hoàn thành" htmlFor="task-due">
-            <Input id="task-due" type="date" min={minDate} max={maxDate} value={draft.dueDate} onChange={(e) => set({ dueDate: e.target.value })} />
+            <Input
+              id="task-due"
+              type="date"
+              min={minDate}
+              max={maxDate}
+              value={draft.dueDate}
+              disabled={Boolean(dueDateLock)}
+              onChange={(e) => set({ dueDate: e.target.value })}
+            />
+            {dueDateLock ? <p className="text-xs text-muted-foreground">{dueDateLock}</p> : null}
           </Field>
           {draft.taskType === TaskType.Publication ? (
             <Field label="Ngày giờ air" htmlFor="task-air" required>

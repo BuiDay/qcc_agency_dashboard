@@ -1,6 +1,6 @@
 'use client';
 
-import { AcceptanceStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType, WorkspaceRole } from '@qcc/shared';
+import { AcceptanceStatus, DueDateChangeStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType, WorkspaceRole } from '@qcc/shared';
 import { ArrowRightLeft, CalendarClock, Check, MessageCircle, MoreHorizontal, Paperclip, Radio } from 'lucide-react';
 import type { DragEvent } from 'react';
 import { type ApiTask, pendingDueDateRequest } from '@/features/tasks/api/tasks-api';
@@ -103,7 +103,11 @@ export function TaskCard(props: TaskCardProps) {
           <TaskChip tone="warning">Chờ tiếp nhận</TaskChip>
         ) : null}
         {task.acceptance.status === AcceptanceStatus.Declined ? <TaskChip tone="danger">Báo bận</TaskChip> : null}
-        {pendingDueDateRequest(task) ? <TaskChip tone="warning">Xin dời hạn</TaskChip> : null}
+        {(() => {
+          const request = pendingDueDateRequest(task);
+          if (!request) return null;
+          return <TaskChip tone="warning">{request.status === DueDateChangeStatus.LeaderApproved ? 'Chờ giám sát' : 'Xin dời hạn'}</TaskChip>;
+        })()}
         {task.statusType === TaskStatusType.ClientReview ? (
           <TaskChip tone="violet">Chờ khách {waitingDays} ngày</TaskChip>
         ) : null}

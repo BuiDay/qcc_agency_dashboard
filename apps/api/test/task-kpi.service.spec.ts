@@ -1,4 +1,4 @@
-import { DueDateChangeSource, DueDateChangeStatus, WorkspaceRole } from '@qcc/shared';
+import { AcceptanceStatus, DueDateChangeSource, DueDateChangeStatus, WorkspaceRole } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { Member } from '../src/members/schemas/member.schema';
 import { ProjectsService } from '../src/projects/projects.service';
@@ -41,6 +41,13 @@ describe('TaskKpiService.monthly', () => {
           { requestedBy: adminId, status: DueDateChangeStatus.Approved, source: DueDateChangeSource.Edit },
         ],
       },
+      // Báo bận, đã qua hạn → không tính trễ
+      { ...base, _id: new Types.ObjectId(), title: 'F', dueDate: vn('2026-11-09T12:00:00'), acceptance: { status: AcceptanceStatus.Declined } },
+      // Leader đã duyệt nhưng chờ giám sát: deadline chưa đổi → vẫn đang trễ, chưa tính "dời được duyệt"
+      {
+        ...base, _id: new Types.ObjectId(), title: 'G', dueDate: vn('2026-11-12T12:00:00'),
+        dueDateHistory: [{ requestedBy: staffId, status: DueDateChangeStatus.LeaderApproved, source: DueDateChangeSource.Reschedule }],
+      },
     ];
     const service = new TaskKpiService(
       { find: jest.fn().mockReturnValue(query(tasks)) } as unknown as Model<Task>,
@@ -58,8 +65,8 @@ describe('TaskKpiService.monthly', () => {
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0]).toEqual(expect.objectContaining({
       name: 'Phạm Thu Hà', role: WorkspaceRole.Designer,
-      assigned: 5, onTime: 2, late: 1, lateOpen: 1, notDue: 1, excused: 1, rejected: 1, declined: 2, onTimeRate: 50,
+      assigned: 7, onTime: 2, late: 1, lateOpen: 2, notDue: 2, excused: 1, rejected: 1, declined: 2, onTimeRate: 40,
     }));
-    expect(result.rows[0].lateTasks.map((task) => task.title)).toEqual(['B', 'C']);
+    expect(result.rows[0].lateTasks.map((task) => task.title)).toEqual(['B', 'C', 'G']);
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AcceptanceStatus, SUBMITTABLE_STATUSES, TaskStatusType, TaskType } from '@qcc/shared';
+import { AcceptanceStatus, DueDateChangeStatus, SUBMITTABLE_STATUSES, TaskStatusType, TaskType } from '@qcc/shared';
 import { Check, ChevronRight, Radio, Send } from 'lucide-react';
 import { type ApiTask, pendingDueDateRequest } from '@/features/tasks/api/tasks-api';
 import { STATUS_STYLES, StatusBadge, TaskChip } from '@/features/tasks/components/task-status';
@@ -59,7 +59,9 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
           ) : null}
           {task.revisionCount > 0 && task.statusType !== TaskStatusType.Done ? <TaskChip>Vòng {task.revisionCount + 1}</TaskChip> : null}
           {task.acceptance.status === AcceptanceStatus.Declined ? <TaskChip tone="danger">Đã báo bận</TaskChip> : null}
-          {pendingRequest ? <TaskChip tone="warning">Chờ duyệt dời hạn → {formatShortDate(pendingRequest.newDueDate)}</TaskChip> : null}
+          {pendingRequest ? <TaskChip tone="warning">
+              {pendingRequest.status === DueDateChangeStatus.LeaderApproved ? 'Chờ giám sát xác nhận' : 'Chờ duyệt'} dời hạn → {formatShortDate(pendingRequest.newDueDate)}
+            </TaskChip> : null}
           {task.taskType === TaskType.Publication && task.airAt ? (
             <span className="inline-flex items-center gap-1"><Radio className="size-3" />Air {formatDateTime(task.airAt)}</span>
           ) : null}

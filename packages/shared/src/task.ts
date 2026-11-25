@@ -64,11 +64,16 @@ export enum DueDateChangeSource {
 /** Trạng thái 1 lần đổi deadline: người thực hiện xin → chờ Leader/Admin duyệt; Leader/Admin đổi → duyệt luôn */
 export enum DueDateChangeStatus {
   Pending = 'pending',
+  /** Leader đã duyệt nhưng task đã quá hạn → chờ người giám sát xác nhận (deadline chưa đổi, vẫn tính trễ) */
+  LeaderApproved = 'leader_approved',
   /** Đã duyệt: deadline đổi, không tính trễ theo hạn cũ */
   Approved = 'approved',
   /** Từ chối: giữ hạn cũ, nộp sau hạn vẫn tính trễ */
   Rejected = 'rejected',
 }
+
+/** Yêu cầu dời deadline còn đang xử lý (chưa có kết quả cuối) */
+export const OPEN_DUE_DATE_STATUSES: DueDateChangeStatus[] = [DueDateChangeStatus.Pending, DueDateChangeStatus.LeaderApproved];
 
 export enum TaskType {
   Normal = 'normal',

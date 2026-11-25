@@ -1,8 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { ArrowRight, CalendarClock } from 'lucide-react';
+import { DueDateChangeStatus } from '@qcc/shared';
+import { ArrowRight, CalendarClock, ShieldCheck } from 'lucide-react';
 import { type ApiTask, pendingDueDateRequest } from '@/features/tasks/api/tasks-api';
+import { isOverdue } from '@/features/tasks/components/task-status';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDate, formatDateTime } from '@/lib/dates';
@@ -11,27 +13,52 @@ interface RescheduleRequestPanelProps {
   task: ApiTask;
   /** Leader dự án / Admin: được duyệt */
   canReview: boolean;
+  /** Người giám sát dự án: xác nhận bước cuối khi task đã quá hạn */
+  isSupervisor: boolean;
+  /** Dự án có người giám sát */
+  hasSupervisors: boolean;
   currentUserId?: string;
   nameOf: (userId: string) => string;
   busy: boolean;
   onReview: (requestId: string, approved: boolean, note: string) => Promise<boolean>;
 }
 
-/** Yêu cầu dời deadline đang chờ duyệt: Leader/Admin duyệt (không tính trễ) hoặc từ chối (giữ hạn cũ) */
-export function RescheduleRequestPanel({ task, canReview, currentUserId, nameOf, busy, onReview }: RescheduleRequestPanelProps) {
+/**
+ * Yêu cầu dời deadline đang xử lý.
+ * Trước hạn: Leader duyệt là xong. Đã quá hạn + dự án có giám sát: Leader duyệt → người giám sát xác nhận
+ * (chưa xác nhận thì deadline chưa đổi, vẫn tính trễ). Người giám sát có thể quyết định ở bất kỳ bước nào.
+ */
+export function RescheduleRequestPanel(props: RescheduleRequestPanelProps) {
+  const { task, canReview, isSupervisor, hasSupervisors, currentUserId, nameOf, busy, onReview } = props;
   const [note, setNote] = useState('');
   const request = pendingDueDateRequest(task);
   if (!request) return null;
   const mine = request.requestedBy === currentUserId;
-  if (!canReview && !mine) return null;
+  const waitingSupervisor = request.status === DueDateChangeStatus.LeaderApproved;
+  if (!canReview && !mine && !isSupervisor) return null;
 
+  // Ai được bấm ở bước này
+  const canAct = waitingSupervisor ? isSupervisor : canReview || isSupervisor;
+  // Leader duyệt task quá hạn → còn bước người giám sát
+  const goesToSupervisor = !waitingSupervisor && !isSupervisor && hasSupervisors && isOverdue(task);
+  const approveLabel = isSupervisor
+    ? 'Xác nhận – không tính trễ'
+    : goesToSupervisor
+      ? 'Duyệt – chuyển giám sát xác nhận'
+      : 'Duyệt – không tính trễ';
   const review = (approved: boolean) => void onReview(request._id, approved, note.trim()).then((ok) => ok && setNote(''));
 
+  const title = waitingSupervisor
+    ? 'Chờ người giám sát xác nhận dời deadline'
+    : mine
+      ? 'Bạn đã xin dời deadline – chờ duyệt'
+      : `${nameOf(request.requestedBy)} xin dời deadline`;
+
   return (
-    <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
+    <section className={waitingSupervisor ? 'space-y-2 rounded-lg border border-orange-300 bg-orange-50 p-3' : 'space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3'}>
       <h4 className="flex items-center gap-1.5 text-sm font-semibold text-amber-900">
-        <CalendarClock className="size-4" />
-        {mine ? 'Bạn đã xin dời deadline – chờ duyệt' : `${nameOf(request.requestedBy)} xin dời deadline`}
+        {waitingSupervisor ? <ShieldCheck className="size-4" /> : <CalendarClock className="size-4" />}
+        {title}
       </h4>
       <p className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
         <span className="text-muted-foreground">{formatDate(task.dueDate, 'Chưa đặt')}</span>
@@ -39,13 +66,23 @@ export function RescheduleRequestPanel({ task, canReview, currentUserId, nameOf,
         <span>{formatDate(request.newDueDate)}</span>
       </p>
       {request.reason ? <p className="text-sm break-words whitespace-pre-line">“{request.reason}”</p> : null}
-      <p className="text-xs text-muted-foreground">Gửi lúc {formatDateTime(request.requestedAt)} · Trong lúc chờ, deadline hiện tại vẫn áp dụng.</p>
-      {canReview ? (
+      <p className="text-xs text-muted-foreground">
+        {nameOf(request.requestedBy)} gửi lúc {formatDateTime(request.requestedAt)}
+        {waitingSupervisor && request.leaderReviewedBy && request.leaderReviewedBy !== request.requestedBy
+          ? ` · Leader ${nameOf(request.leaderReviewedBy)} đã duyệt${request.leaderReviewNote ? `: “${request.leaderReviewNote}”` : ''}`
+          : ''}
+      </p>
+      <p className="text-xs font-medium text-amber-900">
+        {waitingSupervisor || goesToSupervisor
+          ? 'Task đã quá hạn: deadline chỉ đổi khi người giám sát xác nhận. Chưa xác nhận thì vẫn tính trễ.'
+          : 'Trong lúc chờ, deadline hiện tại vẫn áp dụng.'}
+      </p>
+      {canAct ? (
         <>
-          <Textarea rows={2} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ghi chú cho người thực hiện (không bắt buộc)…" className="bg-card" />
+          <Textarea rows={2} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ghi chú (không bắt buộc)…" className="bg-card" />
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" disabled={busy} onClick={() => review(false)}>Từ chối – giữ hạn cũ</Button>
-            <Button size="sm" disabled={busy} onClick={() => review(true)}>Duyệt – không tính trễ</Button>
+            <Button size="sm" disabled={busy} onClick={() => review(true)}>{approveLabel}</Button>
           </div>
         </>
       ) : null}

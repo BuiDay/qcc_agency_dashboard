@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { AcceptanceStatus, DueDateChangeSource, DueDateChangeStatus, TaskStatusType, WorkspaceRole } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { Actor } from '../src/common/interfaces/actor.interface';
@@ -30,7 +30,7 @@ describe('TasksService.reschedule (dời deadline)', () => {
     role,
   });
 
-  function setup(acceptance: AcceptanceStatus, statusType = TaskStatusType.Todo, dueDateHistory: unknown[] = []) {
+  function setup(acceptance: AcceptanceStatus, statusType = TaskStatusType.Todo, dueDateHistory: unknown[] = [], supervisorIds = [supervisorId]) {
     const task = {
       _id: taskId, workspaceId, projectId, cycleId: new Types.ObjectId(), ownerId, createdBy: creatorId,
       collaboratorIds: [], title: 'Banner tháng 12', statusType, dueDate: oldDue,
@@ -40,7 +40,7 @@ describe('TasksService.reschedule (dời deadline)', () => {
       findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(task) }),
       findOneAndUpdate: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(task) }),
     } as unknown as Model<Task>;
-    const project = { _id: projectId, workspaceId, leaderIds: [leaderId], supervisorIds: [supervisorId], memberIds: [ownerId] } as unknown as ProjectDocument;
+    const project = { _id: projectId, workspaceId, leaderIds: [leaderId], supervisorIds, memberIds: [ownerId] } as unknown as ProjectDocument;
     const projectsService = { findActive: jest.fn().mockResolvedValue(project) } as unknown as ProjectsService;
     const projectCycles = {
       assertTaskCycleActive: jest.fn().mockResolvedValue(undefined),
@@ -139,7 +139,8 @@ describe('TasksService.reschedule (dời deadline)', () => {
       expect.anything(), [ownerId], expect.anything(), 'task.reschedule_reviewed', 'Đã duyệt dời deadline', expect.any(String),
     );
     expect(approve.notifications.createForUsers).toHaveBeenCalledWith(
-      expect.anything(), [supervisorId], expect.anything(), 'task.reschedule_reviewed',
+      // Leader (người duyệt – hệ thống tự bỏ người thao tác) + người giám sát nắm kết quả
+      expect.anything(), [leaderId, supervisorId], expect.anything(), 'task.reschedule_reviewed',
       'Yêu cầu dời deadline đã được duyệt', expect.stringContaining('không tính trễ'),
     );
 
@@ -168,5 +169,70 @@ describe('TasksService.reschedule (dời deadline)', () => {
     await expect(done.service.reschedule(actorOf(ownerId), taskId.toString(), { dueDate: newDue, reason: 'x' })).rejects.toBeInstanceOf(ConflictException);
     const other = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress);
     await expect(other.service.reschedule(actorOf(new Types.ObjectId()), taskId.toString(), { dueDate: newDue, reason: 'x' })).rejects.toThrow();
+  });
+
+  describe('task đã quá hạn – cần người giám sát xác nhận', () => {
+    // Hôm nay 03/12, deadline cũ 01/12 → đã quá hạn
+    beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2026-12-03T03:00:00Z')));
+    afterEach(() => jest.useRealTimers());
+    const requestId = new Types.ObjectId();
+    const pending = () => [{ _id: requestId, status: DueDateChangeStatus.Pending, newDueDate: newDue, requestedBy: ownerId, reason: 'Khách gửi file trễ' }];
+    const leaderApproved = () => [{ ...pending()[0], status: DueDateChangeStatus.LeaderApproved }];
+    const supervisor = () => actorOf(supervisorId, WorkspaceRole.Admin);
+    const leader = () => actorOf(leaderId, WorkspaceRole.Leader);
+
+    it('Leader duyệt → chờ giám sát: deadline chưa đổi, báo người giám sát', async () => {
+      const { service, taskModel, notifications } = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress, pending());
+      await service.reviewReschedule(leader(), taskId.toString(), requestId.toString(), { approved: true });
+      const set = (taskModel.findOneAndUpdate as jest.Mock).mock.calls[0][1].$set;
+      expect(set['dueDateHistory.$.status']).toBe(DueDateChangeStatus.LeaderApproved);
+      expect(set.dueDate).toBeUndefined();
+      expect(notifications.createForUsers).toHaveBeenCalledWith(
+        expect.anything(), [supervisorId], expect.anything(), 'task.reschedule_needs_supervisor',
+        'Cần người giám sát xác nhận dời deadline', expect.stringContaining('vẫn tính trễ'),
+      );
+    });
+
+    it('chỉ người giám sát xác nhận bước cuối → đổi deadline', async () => {
+      const blocked = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress, leaderApproved());
+      await expect(blocked.service.reviewReschedule(leader(), taskId.toString(), requestId.toString(), { approved: true }))
+        .rejects.toBeInstanceOf(ForbiddenException);
+
+      const ok = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress, leaderApproved());
+      await ok.service.reviewReschedule(supervisor(), taskId.toString(), requestId.toString(), { approved: true });
+      const set = (ok.taskModel.findOneAndUpdate as jest.Mock).mock.calls[0][1].$set;
+      expect(set).toEqual(expect.objectContaining({ dueDate: newDue, 'dueDateHistory.$.status': DueDateChangeStatus.Approved }));
+      // Người xin + Leader đều được báo kết quả
+      expect(ok.notifications.createForUsers).toHaveBeenCalledWith(
+        expect.anything(), [ownerId], expect.anything(), 'task.reschedule_reviewed', 'Đã duyệt dời deadline', expect.any(String),
+      );
+      expect(ok.notifications.createForUsers).toHaveBeenCalledWith(
+        expect.anything(), [leaderId, supervisorId], expect.anything(), 'task.reschedule_reviewed', 'Yêu cầu dời deadline đã được duyệt', expect.any(String),
+      );
+    });
+
+    it('Leader tự dời hạn task quá hạn → chờ giám sát; sửa hạn trong form bị chặn', async () => {
+      const { service, taskModel } = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress);
+      await service.reschedule(leader(), taskId.toString(), { dueDate: newDue });
+      const update = (taskModel.findOneAndUpdate as jest.Mock).mock.calls[0][1];
+      expect(update.$set).toBeUndefined();
+      expect(update.$push.dueDateHistory).toEqual(expect.objectContaining({ status: DueDateChangeStatus.LeaderApproved }));
+
+      const edit = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress);
+      await expect(edit.service.update(leader(), taskId.toString(), { dueDate: newDue })).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('dự án không có người giám sát → Leader duyệt là xong', async () => {
+      const { service, taskModel } = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress, pending(), []);
+      await service.reviewReschedule(leader(), taskId.toString(), requestId.toString(), { approved: true });
+      const set = (taskModel.findOneAndUpdate as jest.Mock).mock.calls[0][1].$set;
+      expect(set).toEqual(expect.objectContaining({ dueDate: newDue, 'dueDateHistory.$.status': DueDateChangeStatus.Approved }));
+    });
+
+    it('task bị báo bận: Leader dời & giao lại ngay, không cần giám sát', async () => {
+      const { service, taskModel } = setup(AcceptanceStatus.Declined);
+      await service.reschedule(leader(), taskId.toString(), { dueDate: newDue });
+      expect((taskModel.findOneAndUpdate as jest.Mock).mock.calls[0][1].$set).toEqual({ dueDate: newDue, acceptance: { status: AcceptanceStatus.Pending } });
+    });
   });
 });

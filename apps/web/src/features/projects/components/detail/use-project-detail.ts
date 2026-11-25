@@ -2,6 +2,7 @@
 
 // Dữ liệu + quyền + thao tác của trang chi tiết dự án. Không chứa giao diện.
 import {
+  AcceptanceStatus,
   ProjectCycleStatus,
   STAFF_LOCKED_STATUSES,
   TaskStatusType,
@@ -31,9 +32,11 @@ import {
   createTask,
   listProjectTasks,
   moveTask,
+  pendingDueDateRequest,
   updateTask,
 } from '@/features/tasks/api/tasks-api';
-import { cycleDateToIso, dateTimeToIso, dueDateToIso } from '@/lib/dates';
+import { isOverdue } from '@/features/tasks/components/task-status';
+import { cycleDateToIso, dateTimeToIso, dueDateToIso, toDateKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import { extractUrls } from '@/features/tasks/components/task-attachments';
 
@@ -164,6 +167,19 @@ export function useProjectDetail(projectId: string) {
   const selectedCycle = cycles.find((cycle) => cycle._id === selectedCycleId) ?? null;
   const activeCycle = selectedCycle?.status === ProjectCycleStatus.Active ? selectedCycle : null;
   const hasActiveCycle = cycles.some((cycle) => cycle.status === ProjectCycleStatus.Active);
+  /** Người giám sát dự án (Admin được gán): xác nhận dời hạn task đã quá hạn */
+  const hasSupervisors = (project?.supervisorIds?.length ?? 0) > 0;
+  const isSupervisor = Boolean(user?.id && project?.supervisorIds?.includes(user.id));
+  /** Đổi deadline task quá hạn (chưa báo bận) cần người giám sát xác nhận – trừ khi chính mình là giám sát */
+  const dueDateNeedsSupervisor = (task: ApiTask) =>
+    hasSupervisors && !isSupervisor && isOverdue(task) && task.acceptance.status !== AcceptanceStatus.Declined;
+  /** Lý do khoá ô deadline trong form sửa (null = sửa được) */
+  const dueDateLock = (task: ApiTask): string | null =>
+    pendingDueDateRequest(task)
+      ? 'Đang có yêu cầu dời deadline chờ duyệt – xử lý yêu cầu trong chi tiết task.'
+      : dueDateNeedsSupervisor(task)
+        ? 'Task đã quá hạn: đổi deadline bằng nút "Dời deadline" để người giám sát xác nhận.'
+        : null;
   /** Chỉ thao tác task khi đang xem đợt đang thực hiện */
   const canMutateTasks = Boolean(activeCycle);
   /** Người nhận được task: thành viên dự án, trừ Admin/Client */
@@ -265,7 +281,8 @@ export function useProjectDetail(projectId: string) {
             ...(draft.ownerId !== editing.ownerId ? { ownerId: draft.ownerId } : {}),
             ...((draft.reviewerId || undefined) !== editing.reviewerId ? { reviewerId: draft.reviewerId || null } : {}),
             collaboratorIds,
-            dueDate: dueDate ?? null,
+            // Chỉ gửi khi đổi ngày (tránh ghi lịch sử deadline thừa)
+            ...(draft.dueDate !== toDateKey(editing.dueDate) ? { dueDate: dueDate ?? null } : {}),
             taskType: draft.taskType,
             ...publication,
           })
@@ -372,6 +389,7 @@ export function useProjectDetail(projectId: string) {
 
   return {
     // dữ liệu
+    hasSupervisors, isSupervisor, dueDateNeedsSupervisor, dueDateLock,
     project, cycles, team, tasks, visibleTasks, taskMembers, loading, pageError, taskError,
     selectedCycle, selectedCycleId, setSelectedCycleId, activeCycle, hasActiveCycle, incompleteCount,
     busyTaskId, cycleSaving, currentUserId: user?.id, currentUserName: user?.name,

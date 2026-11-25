@@ -70,6 +70,17 @@ export class DueDateChange {
   @Prop({ type: String, enum: Object.values(DueDateChangeStatus), required: true })
   status!: DueDateChangeStatus;
 
+  /** Bước Leader duyệt (khi task quá hạn cần thêm người giám sát xác nhận) */
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
+  leaderReviewedBy?: Types.ObjectId;
+
+  @Prop({ type: Date })
+  leaderReviewedAt?: Date;
+
+  @Prop({ type: String, default: '', maxlength: 1000 })
+  leaderReviewNote!: string;
+
+  /** Người ra kết quả cuối (duyệt/từ chối) */
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
   reviewedBy?: Types.ObjectId;
 

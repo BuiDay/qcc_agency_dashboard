@@ -27,6 +27,8 @@ interface RescheduleButtonProps {
   mode?: RescheduleMode;
   /** true = người thực hiện XIN dời (bắt buộc lý do, chờ Leader/Admin duyệt); false = Leader/Admin đổi ngay */
   asRequest: boolean;
+  /** Leader dời hạn task đã quá hạn ở dự án có giám sát → chờ người giám sát xác nhận */
+  needsSupervisor?: boolean;
   /** Ngày nghiệm thu của đợt (YYYY-MM-DD): hạn mới không được vượt */
   maxDateKey?: string;
   busy: boolean;
@@ -35,7 +37,12 @@ interface RescheduleButtonProps {
   onConfirm: (dueDateIso: string, reason: string) => Promise<boolean>;
 }
 
-const COPY: Record<RescheduleMode | 'request', { title: string; description: string; action: string }> = {
+const COPY: Record<RescheduleMode | 'request' | 'supervisor', { title: string; description: string; action: string }> = {
+  supervisor: {
+    title: 'Dời deadline – cần người giám sát xác nhận',
+    description: 'Task đã quá hạn: deadline mới chỉ áp dụng khi người giám sát dự án xác nhận. Chưa xác nhận thì vẫn tính trễ.',
+    action: 'Gửi giám sát xác nhận',
+  },
   reschedule: {
     title: 'Dời deadline',
     description: 'Deadline đổi ngay, được ghi vào lịch sử và báo cho người thực hiện. Không tính trễ theo hạn cũ.',
@@ -59,12 +66,12 @@ const COPY: Record<RescheduleMode | 'request', { title: string; description: str
 };
 
 /** Nút + hộp thoại dời / xin dời deadline. Task quá hạn → nút đỏ "Trễ deadline – xin dời hạn". */
-export function RescheduleButton({ task, mode = 'reschedule', asRequest, maxDateKey, busy, size = 'sm', className, onConfirm }: RescheduleButtonProps) {
+export function RescheduleButton({ task, mode = 'reschedule', asRequest, needsSupervisor = false, maxDateKey, busy, size = 'sm', className, onConfirm }: RescheduleButtonProps) {
   const [open, setOpen] = useState(false);
   const [dateKey, setDateKey] = useState('');
   const [reason, setReason] = useState('');
   const overdue = mode === 'reschedule' && isOverdue(task);
-  const copy = COPY[mode === 'reschedule' && asRequest ? 'request' : mode];
+  const copy = COPY[mode === 'reschedule' ? (asRequest ? 'request' : needsSupervisor ? 'supervisor' : 'reschedule') : mode];
   const requireReason = asRequest;
   const minKey = todayKey();
   const sameDate = dateKey !== '' && dateKey === toDateKey(task.dueDate);

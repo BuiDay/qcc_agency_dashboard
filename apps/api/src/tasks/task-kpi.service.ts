@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
+  AcceptanceStatus,
   DueDateChangeSource,
   DueDateChangeStatus,
   ErrorCode,
@@ -9,14 +10,12 @@ import {
 } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
+import { dayKey } from '../common/utils/day-key';
 import { Member } from '../members/schemas/member.schema';
 import { ProjectsService } from '../projects/projects.service';
 import { Activity } from './schemas/activity.schema';
 import { Task } from './schemas/task.schema';
 
-const TIME_ZONE = 'Asia/Ho_Chi_Minh';
-/** Ngày theo giờ Việt Nam dạng YYYY-MM-DD (so sánh đúng/trễ theo ngày, không theo giờ) */
-const dayKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(date);
 
 export interface KpiLateTask {
   taskId: string;
@@ -53,7 +52,9 @@ export interface KpiRow {
 
 /**
  * KPI đúng hạn theo người (tháng). Quy tắc:
- * - Mốc tính = deadline HIỆN TẠI của task (chỉ đổi khi Leader/Admin đổi hoặc duyệt yêu cầu dời) → dời có lý do được duyệt không tính trễ.
+ * - Mốc tính = deadline HIỆN TẠI của task (chỉ đổi khi yêu cầu dời được duyệt xong; task đã quá hạn ở dự án có giám sát
+ *   thì cần người giám sát xác nhận) → dời có lý do được duyệt không tính trễ; đang chờ xác nhận vẫn tính trễ.
+ * - Task bị báo bận (chưa nhận) không tính trễ.
  * - Mốc bàn giao = lần nộp duyệt đầu tiên (deliveredAt), không phụ thuộc thời gian chờ khách.
  * - Báo bận: đếm riêng, không tính trễ.
  */
@@ -92,7 +93,7 @@ export class TaskKpiService {
     const [tasks, declines] = await Promise.all([
       this.tasks
         .find({ workspaceId, projectId: { $in: projectIds }, archived: { $ne: true }, dueDate: { $gte: start, $lt: end } })
-        .select('ownerId projectId title dueDate deliveredAt dueDateHistory')
+        .select('ownerId projectId title dueDate deliveredAt dueDateHistory acceptance')
         .populate('ownerId', 'name')
         .lean()
         .exec(),
@@ -128,6 +129,9 @@ export class TaskKpiService {
           item.late += 1;
           item.lateTasks.push({ ...lateTask, deliveredAt: task.deliveredAt });
         }
+      } else if (task.acceptance?.status === AcceptanceStatus.Declined) {
+        // Báo bận (chưa nhận việc): không tính trễ, đã đếm ở "Báo bận"
+        item.notDue += 1;
       } else if (today > due) {
         item.lateOpen += 1;
         item.lateTasks.push(lateTask);

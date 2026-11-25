@@ -86,6 +86,8 @@ export function TaskDetail(props: TaskDetailProps) {
         <RescheduleRequestPanel
           task={task}
           canReview={manage}
+          isSupervisor={detail.isSupervisor}
+          hasSupervisors={detail.hasSupervisors}
           currentUserId={currentUserId}
           nameOf={detail.memberName}
           busy={busyTaskId === task._id}
@@ -94,7 +96,11 @@ export function TaskDetail(props: TaskDetailProps) {
               .runTaskAction(
                 task._id,
                 () => reviewRescheduleRequest(task._id, requestId, approved, note),
-                approved ? 'Đã duyệt dời deadline' : 'Đã từ chối, giữ deadline cũ',
+                approved
+                  ? detail.dueDateNeedsSupervisor(task)
+                    ? 'Đã duyệt, chờ người giám sát xác nhận'
+                    : 'Đã duyệt dời deadline'
+                  : 'Đã từ chối, giữ deadline cũ',
               )
               .then(Boolean)
           }
@@ -147,7 +153,7 @@ export function TaskDetail(props: TaskDetailProps) {
             <span className="flex flex-wrap items-center gap-2">
               <span className={isOverdue(task) ? 'font-semibold text-danger' : undefined}>{formatDate(task.dueDate, 'Chưa đặt hạn')}</span>
               {pendingRequest ? (
-                <span className="rounded-full bg-amber-100 px-2 text-[10px] font-bold text-amber-800">Chờ duyệt dời → {formatDate(pendingRequest.newDueDate)}</span>
+                <span className="rounded-full bg-amber-100 px-2 text-[10px] font-bold text-amber-800">{pendingRequest.status === DueDateChangeStatus.LeaderApproved ? 'Chờ giám sát xác nhận' : 'Chờ duyệt'} dời → {formatDate(pendingRequest.newDueDate)}</span>
               ) : approvedChanges ? (
                 <span className="rounded-full bg-emerald-100 px-2 text-[10px] font-bold text-emerald-800">Đã dời {approvedChanges} lần</span>
               ) : null}
@@ -156,6 +162,7 @@ export function TaskDetail(props: TaskDetailProps) {
                   task={task}
                   size="xs"
                   asRequest={!canManageTasks}
+                  needsSupervisor={canManageTasks && detail.dueDateNeedsSupervisor(task)}
                   maxDateKey={toDateKey(selectedCycle?.acceptanceDueDate) || undefined}
                   busy={busyTaskId === task._id}
                   onConfirm={(dueDate, reason) =>
@@ -163,7 +170,11 @@ export function TaskDetail(props: TaskDetailProps) {
                       .runTaskAction(
                         task._id,
                         () => rescheduleTask(task._id, { dueDate, reason }),
-                        canManageTasks ? 'Đã dời deadline' : 'Đã gửi yêu cầu dời deadline, chờ Leader duyệt',
+                        !canManageTasks
+                          ? 'Đã gửi yêu cầu dời deadline, chờ Leader duyệt'
+                          : detail.dueDateNeedsSupervisor(task)
+                            ? 'Đã gửi, chờ người giám sát xác nhận'
+                            : 'Đã dời deadline',
                       )
                       .then(Boolean)
                   }

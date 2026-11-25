@@ -4,6 +4,7 @@ import {
   AcceptanceStatus,
   DueDateChangeSource,
   DueDateChangeStatus,
+  OPEN_DUE_DATE_STATUSES,
   TaskApprovalStatus,
   TaskReviewResult,
   TaskStatusType,
@@ -59,14 +60,18 @@ export interface ApiDueDateChange {
   requestedAt: string;
   source: DueDateChangeSource;
   status: DueDateChangeStatus;
+  /** Bước Leader duyệt khi task quá hạn cần thêm người giám sát xác nhận */
+  leaderReviewedBy?: string;
+  leaderReviewedAt?: string;
+  leaderReviewNote?: string;
   reviewedBy?: string;
   reviewedAt?: string;
   reviewNote?: string;
 }
 
-/** Yêu cầu dời deadline đang chờ Leader/Admin duyệt (mỗi task tối đa 1) */
+/** Yêu cầu dời deadline đang xử lý – chờ Leader hoặc chờ người giám sát (mỗi task tối đa 1) */
 export const pendingDueDateRequest = (task: Pick<ApiTask, 'dueDateHistory'>) =>
-  task.dueDateHistory?.find((item) => item.status === DueDateChangeStatus.Pending);
+  task.dueDateHistory?.find((item) => OPEN_DUE_DATE_STATUSES.includes(item.status));
 
 interface ApiErrorBody {
   code?: string;
