@@ -5,6 +5,7 @@ import { AttachmentProvider, detectAttachmentProvider, MAX_TASK_ATTACHMENTS } fr
 import {
   ClipboardList,
   ExternalLink,
+  Eye,
   FileSpreadsheet,
   FileText,
   PenTool,
@@ -23,7 +24,9 @@ import { addAttachment, ApiAttachment, listAttachments, removeAttachment } from 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { toEmbedUrl } from '@/lib/embed-url';
 import { getErrorMessage } from '@/lib/errors';
+import { LinkPreviewDialog } from './link-preview-dialog';
 import { cn } from '@/lib/utils';
 
 /** Biểu tượng + màu theo nguồn link (class viết đủ để Tailwind quét được) */
@@ -63,6 +66,8 @@ export function TaskAttachments({ taskId, canAdd, canRemove, onCountChange }: Ta
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [removingId, setRemovingId] = useState('');
+  const [preview, setPreview] = useState<(ApiAttachment & { embedUrl: string }) | null>(null);
+  const previewStyle = preview ? PROVIDER_STYLES[preview.provider] ?? PROVIDER_STYLES[AttachmentProvider.Other] : null;
 
   const load = useCallback(() => {
     setError('');
@@ -150,17 +155,42 @@ export function TaskAttachments({ taskId, canAdd, canRemove, onCountChange }: Ta
         <ul className="space-y-1.5">
           {items.map((item) => {
             const style = PROVIDER_STYLES[item.provider] ?? PROVIDER_STYLES[AttachmentProvider.Other];
+            const embedUrl = toEmbedUrl(item.url);
             return (
               <li key={item._id} className="group flex items-center gap-3 rounded-xl border bg-card p-2 pr-1.5 transition hover:border-primary/30">
                 <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', style.tone)}>
                   <style.icon className="size-4" />
                 </span>
-                <a href={item.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1" title={item.url}>
+                {/* Bấm tên: xem nhanh trong app nếu nhúng được, không thì mở tab mới */}
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-w-0 flex-1"
+                  title={embedUrl ? 'Xem nhanh trong app' : item.url}
+                  onClick={(event) => {
+                    if (!embedUrl) return;
+                    event.preventDefault();
+                    setPreview({ ...item, embedUrl });
+                  }}
+                >
                   <span className="block truncate text-sm font-semibold hover:text-primary">{item.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">{style.label} · {new URL(item.url).hostname}</span>
                 </a>
+                {embedUrl ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 text-muted-foreground hover:text-primary"
+                    aria-label={`Xem nhanh ${item.name}`}
+                    title="Xem nhanh"
+                    onClick={() => setPreview({ ...item, embedUrl })}
+                  >
+                    <Eye />
+                  </Button>
+                ) : null}
                 <Button variant="ghost" size="icon" className="size-8 text-muted-foreground" asChild>
-                  <a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Mở ${item.name}`}><ExternalLink /></a>
+                  <a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`Mở ${item.name} trong tab mới`} title="Mở trong tab mới"><ExternalLink /></a>
                 </Button>
                 {canRemove(item) ? (
                   <Button
@@ -222,6 +252,19 @@ export function TaskAttachments({ taskId, canAdd, canRemove, onCountChange }: Ta
           </div>
         </form>
       ) : null}
+
+      <LinkPreviewDialog
+        link={preview}
+        providerLabel={previewStyle?.label ?? ''}
+        providerIcon={
+          previewStyle ? (
+            <span className={cn('grid size-9 shrink-0 place-items-center rounded-lg', previewStyle.tone)}>
+              <previewStyle.icon className="size-4" />
+            </span>
+          ) : null
+        }
+        onClose={() => setPreview(null)}
+      />
     </section>
   );
 }
