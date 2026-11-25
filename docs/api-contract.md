@@ -179,8 +179,8 @@ Khi task vào `internal_review` (nộp duyệt hoặc kéo vào cột), API tạ
 ### Danh sách thông báo (`GET /notifications`)
 Trả 100 thông báo mới nhất: `{ _id, type, title, body, readAt?, createdAt, projectId?, projectName?, taskId?, taskTitle?, taskStatusType?, projectCycleId?, cycleName?, actorId?, actorName? }`.
 Tên dự án / task / đợt / người thực hiện lấy theo dữ liệu hiện tại (thông báo cũ cũng có ngữ cảnh). Người nhận theo loại:
-`task.created` người phụ trách (cả khi đổi người phụ trách) · `task.accepted` Leader dự án · `task.declined` Leader dự án + người giao việc (`createdBy`) ·
-`task.reschedule_requested` Leader + người giao việc (cần duyệt) · `task.reschedule_reviewed` người xin (duyệt/từ chối + ghi chú) · `task.rescheduled` Leader/Admin dời trực tiếp → người phụ trách ·
+`task.created` người phụ trách (cả khi đổi người phụ trách) · `task.accepted` Leader dự án · `task.declined` Leader dự án + người giám sát (`supervisorIds`) + người giao việc (`createdBy`) ·
+`task.reschedule_requested` Leader + người giám sát + người giao việc (cần duyệt) · `task.reschedule_reviewed` người xin (duyệt/từ chối + ghi chú) + người giám sát · `task.rescheduled` Leader/Admin dời trực tiếp → người phụ trách + người giám sát ·
 `task.review_requested` người duyệt/Leader · `task.reviewed`, `task.client_reviewed` người phụ trách + phối hợp (kèm góp ý) ·
 `task.moved` người phụ trách (ghi trạng thái cũ → mới, bỏ qua khi chỉ đổi thứ tự trong cột) · `task.commented` xem mục bình luận.
 

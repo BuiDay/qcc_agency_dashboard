@@ -19,6 +19,7 @@ describe('TasksService.reschedule (dời deadline)', () => {
   const leaderId = new Types.ObjectId();
   const ownerId = new Types.ObjectId();
   const creatorId = new Types.ObjectId();
+  const supervisorId = new Types.ObjectId();
   const taskId = new Types.ObjectId();
   const oldDue = new Date('2026-12-01T05:00:00Z');
   const newDue = new Date('2026-12-05T05:00:00Z');
@@ -39,7 +40,7 @@ describe('TasksService.reschedule (dời deadline)', () => {
       findOne: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(task) }),
       findOneAndUpdate: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(task) }),
     } as unknown as Model<Task>;
-    const project = { _id: projectId, workspaceId, leaderIds: [leaderId], memberIds: [ownerId] } as unknown as ProjectDocument;
+    const project = { _id: projectId, workspaceId, leaderIds: [leaderId], supervisorIds: [supervisorId], memberIds: [ownerId] } as unknown as ProjectDocument;
     const projectsService = { findActive: jest.fn().mockResolvedValue(project) } as unknown as ProjectsService;
     const projectCycles = {
       assertTaskCycleActive: jest.fn().mockResolvedValue(undefined),
@@ -59,7 +60,7 @@ describe('TasksService.reschedule (dời deadline)', () => {
     return { service, taskModel, notifications, projectCycles };
   }
 
-  it('người thực hiện xin dời: deadline giữ nguyên, tạo yêu cầu chờ duyệt, báo Leader + người giao việc', async () => {
+  it('người thực hiện xin dời: deadline giữ nguyên, tạo yêu cầu chờ duyệt, báo Leader + người giám sát + người giao việc', async () => {
     const { service, taskModel, notifications, projectCycles } = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress);
     await service.reschedule(actorOf(ownerId), taskId.toString(), { dueDate: newDue, reason: 'Chờ ảnh từ khách' });
 
@@ -77,7 +78,7 @@ describe('TasksService.reschedule (dời deadline)', () => {
       expect.anything(),
     );
     expect(notifications.createForUsers).toHaveBeenCalledWith(
-      expect.anything(), [leaderId, creatorId], expect.anything(), 'task.reschedule_requested',
+      expect.anything(), [leaderId, supervisorId, creatorId], expect.anything(), 'task.reschedule_requested',
       'Xin dời deadline – cần duyệt', expect.stringContaining('Chờ ảnh từ khách'),
     );
   });
@@ -121,6 +122,10 @@ describe('TasksService.reschedule (dời deadline)', () => {
       expect.anything(), [ownerId], expect.anything(), 'task.rescheduled',
       'Deadline đã dời – vui lòng tiếp nhận lại', expect.any(String),
     );
+    expect(notifications.createForUsers).toHaveBeenCalledWith(
+      expect.anything(), [supervisorId], expect.anything(), 'task.rescheduled',
+      'Deadline đã dời & giao lại', expect.any(String),
+    );
   });
 
   it('Leader duyệt yêu cầu → đổi deadline; từ chối → giữ hạn cũ; người thực hiện được báo', async () => {
@@ -133,6 +138,10 @@ describe('TasksService.reschedule (dời deadline)', () => {
     expect(approve.notifications.createForUsers).toHaveBeenCalledWith(
       expect.anything(), [ownerId], expect.anything(), 'task.reschedule_reviewed', 'Đã duyệt dời deadline', expect.any(String),
     );
+    expect(approve.notifications.createForUsers).toHaveBeenCalledWith(
+      expect.anything(), [supervisorId], expect.anything(), 'task.reschedule_reviewed',
+      'Yêu cầu dời deadline đã được duyệt', expect.stringContaining('không tính trễ'),
+    );
 
     const reject = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress, history);
     await reject.service.reviewReschedule(actorOf(leaderId, WorkspaceRole.Leader), taskId.toString(), requestId.toString(), { approved: false, note: 'Không hợp lý' });
@@ -143,6 +152,15 @@ describe('TasksService.reschedule (dời deadline)', () => {
     // Người thực hiện không tự duyệt được
     const self = setup(AcceptanceStatus.Accepted, TaskStatusType.InProgress, history);
     await expect(self.service.reviewReschedule(actorOf(ownerId), taskId.toString(), requestId.toString(), { approved: true })).rejects.toThrow();
+  });
+
+  it('báo bận → Leader + người giám sát + người giao việc', async () => {
+    const { service, notifications } = setup(AcceptanceStatus.Pending);
+    await service.decline(actorOf(ownerId), taskId.toString(), 'Đang làm 3 video gấp');
+    expect(notifications.createForUsers).toHaveBeenCalledWith(
+      expect.anything(), [leaderId, supervisorId, creatorId], expect.anything(), 'task.declined',
+      'Task bị báo bận – cần dời deadline hoặc giao lại', expect.stringContaining('Đang làm 3 video gấp'),
+    );
   });
 
   it('không dời hạn task đã hoàn thành; người ngoài task không được dời', async () => {

@@ -831,7 +831,19 @@ export class TasksService {
     const label = (status: unknown) => TASK_STATUS_LABELS[status as TaskStatusType] ?? String(status ?? '');
     const send = (recipients: Types.ObjectId[], kind: string, title: string, body: string) =>
       this.notifications.createForUsers(actor, recipients, { taskId: task._id, projectId: task.projectId }, kind, title, body);
-    const leaders = async () => (await this.projectsService.findActive(actor, task.projectId.toString())).leaderIds;
+    // Đọc dự án 1 lần cho mỗi thông báo
+    let projectPromise: ReturnType<ProjectsService['findActive']> | undefined;
+    const project = () => (projectPromise ??= this.projectsService.findActive(actor, task.projectId.toString()));
+    const leaders = async () => (await project()).leaderIds;
+    /** Người giám sát dự án (Admin được gán) – nhận mọi thông báo về deadline */
+    const supervisors = async () => (await project()).supervisorIds ?? [];
+    /** Leader + người giám sát + người giao việc (cho báo bận / xin dời) */
+    const deadlineManagers = async () => {
+      const current = await project();
+      return [...current.leaderIds, ...(current.supervisorIds ?? []), ...(task.createdBy ? [task.createdBy] : [])];
+    };
+    const dueRange = () =>
+      `${data.previousDueDate ? this.formatDate(new Date(data.previousDueDate as string)) : 'chưa có'} → ${this.formatDate(new Date(data.newDueDate as string))}`;
 
     // Task vào cột Duyệt nội bộ (nộp duyệt hoặc kéo vào) → báo người duyệt
     if (
@@ -861,7 +873,7 @@ export class TasksService {
         return send(await leaders(), type, 'Task đã được tiếp nhận', `${name} đã được người phụ trách tiếp nhận và bắt đầu thực hiện.`);
       case 'task.declined':
         return send(
-          [...(await leaders()), ...(task.createdBy ? [task.createdBy] : [])],
+          await deadlineManagers(),
           type,
           'Task bị báo bận – cần dời deadline hoặc giao lại',
           `${name}${typeof data.reason === 'string' && data.reason ? ` – lý do: ${data.reason}` : ''}. Mở task để dời deadline hoặc đổi người phụ trách.`,
@@ -870,7 +882,7 @@ export class TasksService {
         const from = data.previousDueDate ? this.formatDate(new Date(data.previousDueDate as string)) : 'chưa có';
         const to = this.formatDate(new Date(data.newDueDate as string));
         return send(
-          [...(await leaders()), ...(task.createdBy ? [task.createdBy] : [])],
+          await deadlineManagers(),
           type,
           data.accepted ? 'Nhận task & xin dời deadline – cần duyệt' : 'Xin dời deadline – cần duyệt',
           `${name}: ${from} → ${to} – lý do: ${String(data.reason ?? '')}. Duyệt thì không tính trễ hạn.`,
@@ -879,13 +891,21 @@ export class TasksService {
       case 'task.reschedule_reviewed': {
         const to = this.formatDate(new Date(data.newDueDate as string));
         const why = typeof data.note === 'string' && data.note ? ` Ghi chú: ${data.note}` : '';
-        return send(
-          [new Types.ObjectId(data.requestedBy as string)],
+        const requesterId = new Types.ObjectId(data.requestedBy as string);
+        await send(
+          [requesterId],
           type,
           data.approved ? 'Đã duyệt dời deadline' : 'Không duyệt dời deadline',
           data.approved
             ? `${name}: deadline mới ${to}.${why}`
             : `${name}: giữ deadline ${task.dueDate ? this.formatDate(task.dueDate) : 'cũ'}; nộp sau hạn sẽ tính trễ.${why}`,
+        );
+        // Người giám sát nắm kết quả (không gửi trùng cho người xin)
+        return send(
+          (await supervisors()).filter((id) => !id.equals(requesterId)),
+          type,
+          data.approved ? 'Yêu cầu dời deadline đã được duyệt' : 'Yêu cầu dời deadline bị từ chối',
+          `${name}: ${dueRange()}${data.approved ? ' – không tính trễ.' : ' – giữ hạn cũ.'}${why}`,
         );
       }
       case 'task.rescheduled': {
@@ -893,18 +913,25 @@ export class TasksService {
         const to = this.formatDate(new Date(data.newDueDate as string));
         const why = typeof data.reason === 'string' && data.reason ? ` – lý do: ${data.reason}` : '';
         if (data.byOwner) {
-          // Người thực hiện tự dời → báo Leader + người giao việc
+          // Leader/Admin dời hạn task của chính mình → báo Leader khác, người giám sát, người giao việc
           return send(
-            [...(await leaders()), ...(task.createdBy ? [task.createdBy] : [])],
+            await deadlineManagers(),
             type,
             data.accepted ? 'Nhận task kèm dời deadline' : 'Người thực hiện dời deadline',
             `${name}: ${from} → ${to}${why}`,
           );
         }
-        return send(
+        await send(
           [task.ownerId],
           type,
           data.reassigned ? 'Deadline đã dời – vui lòng tiếp nhận lại' : 'Deadline được dời',
+          `${name}: ${from} → ${to}${why}`,
+        );
+        // Người giám sát nắm việc Leader/Admin dời hạn
+        return send(
+          (await supervisors()).filter((id) => !id.equals(task.ownerId)),
+          type,
+          data.reassigned ? 'Deadline đã dời & giao lại' : 'Deadline đã được dời',
           `${name}: ${from} → ${to}${why}`,
         );
       }
