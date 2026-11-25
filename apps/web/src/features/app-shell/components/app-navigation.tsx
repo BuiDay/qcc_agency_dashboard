@@ -14,6 +14,7 @@ import {
   LogOut,
   Menu,
   MoreHorizontal,
+  ScrollText,
   Sparkles,
   UsersRound,
   type LucideIcon,
@@ -50,6 +51,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/notifications', label: 'Thông báo', icon: Bell, mobile: true },
   { href: '/workload', label: 'Workload', icon: ChartNoAxesColumn },
   { href: '/team', label: 'Nhân sự', icon: UsersRound, adminOnly: true },
+  { href: '/rules', label: 'Quy định', icon: ScrollText },
 ];
 
 interface AppNavigationProps {

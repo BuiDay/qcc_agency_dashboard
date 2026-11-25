@@ -30,6 +30,7 @@ Bối cảnh chung xem CLAUDE.md ở gốc repo. File này là quy tắc riêng 
   avatar dùng `UserAvatar`/`AvatarStack`, trạng thái trống dùng `EmptyState` (`src/components/app/`).
 - Mở thẳng 1 task: `/projects/<id>?task=<taskId>` (dùng ở Việc của tôi, Thông báo, Tổng quan, Lịch tổng).
 - Lưới lịch tháng + sự kiện task dùng chung `features/tasks/lib/calendar-grid.ts` (lịch dự án và `/calendar`).
+- Nội dung trang Quy định: `features/rules/rules-content.ts` – đổi quyền/quy trình/KPI thì cập nhật luôn file này.
 - Không viết CSS riêng: chỉ Tailwind + token trong globals.css.
 
 ## Cấu trúc gốc
