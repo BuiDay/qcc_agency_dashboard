@@ -18,6 +18,7 @@ export enum Action {
   TasksReview = 'tasks:review',
   TasksClientReview = 'tasks:client-review',
   TasksMove = 'tasks:move',
+  TasksReschedule = 'tasks:reschedule',
   TasksAttachmentsAdd = 'tasks:attachments:add',
   TasksAttachmentsRemove = 'tasks:attachments:remove',
   TasksCommentCreate = 'tasks:comments:create',

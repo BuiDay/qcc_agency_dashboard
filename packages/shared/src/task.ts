@@ -44,6 +44,16 @@ export const SUBMITTABLE_STATUSES: readonly TaskStatusType[] = [
   TaskStatusType.Revision,
 ];
 
+/** Nguồn của 1 lần đổi deadline (lưu trong lịch sử) */
+export enum DueDateChangeSource {
+  /** Sửa task trong form (Leader/Admin) */
+  Edit = 'edit',
+  /** Bấm "Dời deadline" */
+  Reschedule = 'reschedule',
+  /** Người thực hiện nhận việc kèm dời deadline */
+  AcceptWithNewDate = 'accept_with_new_date',
+}
+
 export enum TaskType {
   Normal = 'normal',
   Publication = 'publication',

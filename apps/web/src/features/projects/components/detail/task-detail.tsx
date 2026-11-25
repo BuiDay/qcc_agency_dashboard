@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { TASK_STATUS_ORDER, TaskStatusType, TaskType } from '@qcc/shared';
+import { AcceptanceStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType } from '@qcc/shared';
 import { Archive, Link2, Pencil, Plus } from 'lucide-react';
-import type { ApiTask } from '@/features/tasks/api/tasks-api';
+import { rescheduleTask, type ApiTask } from '@/features/tasks/api/tasks-api';
+import { DueDateHistory } from '@/features/tasks/components/due-date-history';
+import { RescheduleButton } from '@/features/tasks/components/reschedule-button';
 import {
   ACCEPTANCE_LABELS,
   isOverdue,
@@ -26,7 +28,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { daysSince, formatDate, formatDateTime } from '@/lib/dates';
+import { daysSince, formatDate, formatDateTime, toDateKey } from '@/lib/dates';
 import { TASK_STATUS_LABELS } from '@/lib/labels';
 import type { ProjectDetail } from './use-project-detail';
 import { TaskWorkflowPanel } from './task-workflow-panel';
@@ -52,6 +54,13 @@ export function TaskDetail(props: TaskDetailProps) {
   const canMove = detail.canMoveTask(task);
   const manage = canManageTasks && canMutateTasks;
   const isPublication = task.taskType === TaskType.Publication;
+  const isOwner = task.ownerId === currentUserId;
+  // Dời deadline: người thực hiện sau khi đã nhận, hoặc Leader/Admin (task bị báo bận dùng nút trong khung quy trình)
+  const canReschedule =
+    canMutateTasks &&
+    task.statusType !== TaskStatusType.Done &&
+    ((isOwner && task.acceptance.status === AcceptanceStatus.Accepted) ||
+      (canManageTasks && task.acceptance.status !== AcceptanceStatus.Declined));
 
   return (
     <>
@@ -112,7 +121,26 @@ export function TaskDetail(props: TaskDetailProps) {
               </span>
             </Meta>
           ) : null}
-          <Meta label="Hạn hoàn thành">{formatDate(task.dueDate, 'Chưa đặt hạn')}</Meta>
+          <Meta label="Hạn hoàn thành">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className={isOverdue(task) ? 'font-semibold text-danger' : undefined}>{formatDate(task.dueDate, 'Chưa đặt hạn')}</span>
+              {task.dueDateHistory?.length ? (
+                <span className="rounded-full bg-amber-100 px-2 text-[10px] font-bold text-amber-800">Đã dời {task.dueDateHistory.length} lần</span>
+              ) : null}
+              {canReschedule ? (
+                <RescheduleButton
+                  task={task}
+                  size="xs"
+                  requireReason={!canManageTasks}
+                  maxDateKey={toDateKey(selectedCycle?.acceptanceDueDate) || undefined}
+                  busy={busyTaskId === task._id}
+                  onConfirm={(dueDate, reason) =>
+                    detail.runTaskAction(task._id, () => rescheduleTask(task._id, { dueDate, reason }), 'Đã dời deadline').then(Boolean)
+                  }
+                />
+              ) : null}
+            </span>
+          </Meta>
           {isPublication ? <Meta label="Ngày giờ air">{formatDateTime(task.airAt)}</Meta> : null}
           {selectedCycle ? <Meta label="Đợt">{selectedCycle.name}</Meta> : null}
           <Meta label="Số lần sửa">{task.revisionCount}</Meta>
@@ -123,6 +151,8 @@ export function TaskDetail(props: TaskDetailProps) {
           <h4 className="text-xs font-medium text-muted-foreground">Mô tả</h4>
           <p className="text-sm whitespace-pre-line">{task.description || 'Chưa có mô tả.'}</p>
         </section>
+
+        <DueDateHistory items={task.dueDateHistory} nameOf={detail.memberName} />
 
         <TaskAttachments
           taskId={task._id}

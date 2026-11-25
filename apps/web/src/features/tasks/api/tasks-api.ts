@@ -2,6 +2,7 @@ import {
   AttachmentKind,
   AttachmentProvider,
   AcceptanceStatus,
+  DueDateChangeSource,
   TaskApprovalStatus,
   TaskReviewResult,
   TaskStatusType,
@@ -40,6 +41,20 @@ export interface ApiTask {
   reviewerId?: string;
   /** Số bình luận */
   commentCount?: number;
+  /** Người giao việc (task cũ có thể thiếu) */
+  createdBy?: string;
+  /** Lịch sử đổi deadline */
+  dueDateHistory?: ApiDueDateChange[];
+}
+
+export interface ApiDueDateChange {
+  _id: string;
+  previousDueDate?: string;
+  newDueDate: string;
+  reason: string;
+  changedBy: string;
+  changedAt: string;
+  source: DueDateChangeSource;
 }
 
 interface ApiErrorBody {
@@ -201,6 +216,14 @@ export function moveTask(
 export function acceptTask(taskId: string) {
   return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/accept`, {
     method: 'POST',
+  });
+}
+
+/** Dời deadline; accept=true khi người thực hiện nhận việc kèm hạn mới */
+export function rescheduleTask(taskId: string, body: { dueDate: string; reason?: string; accept?: boolean }) {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/reschedule`, {
+    method: 'POST',
+    body: JSON.stringify(body),
   });
 }
 

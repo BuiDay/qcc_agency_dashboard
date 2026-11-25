@@ -1,5 +1,6 @@
 import {
   AcceptanceStatus,
+  DueDateChangeSource,
   TaskApprovalStatus,
   TaskReviewResult,
   TaskStatusType,
@@ -43,6 +44,29 @@ export class TaskReview {
   @Prop({ type: Date, required: true })
   at!: Date;
 }
+
+/** 1 lần đổi deadline: hạn cũ → hạn mới, lý do, ai đổi, lúc nào */
+@Schema({ _id: true })
+export class DueDateChange {
+  @Prop({ type: Date })
+  previousDueDate?: Date;
+
+  @Prop({ type: Date, required: true })
+  newDueDate!: Date;
+
+  @Prop({ type: String, default: '', maxlength: 1000 })
+  reason!: string;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
+  changedBy!: Types.ObjectId;
+
+  @Prop({ type: Date, required: true })
+  changedAt!: Date;
+
+  @Prop({ type: String, enum: Object.values(DueDateChangeSource), required: true })
+  source!: DueDateChangeSource;
+}
+export const DueDateChangeSchema = SchemaFactory.createForClass(DueDateChange);
 
 @Schema({ timestamps: true, versionKey: false })
 export class Task {
@@ -149,6 +173,14 @@ export class Task {
   /** Số bình luận (hiện trên thẻ) */
   @Prop({ type: Number, default: 0 })
   commentCount!: number;
+
+  /** Người giao việc (tạo task); task cũ có thể thiếu */
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
+  createdBy?: Types.ObjectId;
+
+  /** Lịch sử đổi deadline */
+  @Prop({ type: [DueDateChangeSchema], default: [] })
+  dueDateHistory!: DueDateChange[];
 }
 
 export const TaskSchema = SchemaFactory.createForClass(Task);

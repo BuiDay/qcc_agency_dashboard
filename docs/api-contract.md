@@ -144,6 +144,7 @@ khi nạp project, không dựa riêng vào decorator.
 | DELETE | `/tasks/:id/comments/:commentId` | người viết, Admin | — | `{ success: true }`; ẩn nội dung (đặt `deletedAt`), giảm `commentCount` | `NOT_FOUND`, `FORBIDDEN` |
 | POST | `/tasks/:id/archive` | admin/Leader của project | — | task đã `archived=true` | `NOT_FOUND`, `FORBIDDEN` |
 | POST | `/tasks/:id/accept` | người được giao | — | acceptance `accepted`; task đang `todo` tự chuyển `in_progress` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
+| POST | `/tasks/:id/reschedule` | người phụ trách, Leader dự án, Admin | `{ dueDate, reason?, accept? }` – người phụ trách (không phải Leader) bắt buộc `reason`; `accept: true` chỉ khi người phụ trách đang chờ tiếp nhận (nhận việc kèm hạn mới, todo → in_progress) | Task có `dueDate` mới + 1 dòng `dueDateHistory { previousDueDate, newDueDate, reason, changedBy, changedAt, source: reschedule\|accept_with_new_date }`. Leader/Admin dời hạn task bị báo bận → `acceptance` về `pending` (giao lại cùng người). Hạn mới phải trong đợt | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` (task đã xong / accept sai trạng thái), `VALIDATION_FAILED` (thiếu lý do, trùng hạn cũ), `PROJECT_CYCLE_DATE_OUT_OF_RANGE`, `PROJECT_CYCLE_LOCKED` |
 | POST | `/tasks/:id/decline` | người được giao | `{ reason }` (bắt buộc) | acceptance `declined` kèm lý do | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION`, `VALIDATION_FAILED` |
 | POST | `/tasks/:id/submit` | người được giao | `{ note? }` | chỉ từ `in_progress`/`revision` (đã tiếp nhận) → `internal_review` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
 | POST | `/tasks/:id/review` | admin/Leader của project/người duyệt của task (`reviewerId`) | `{ result: "approved" \| "revision_required", note? }` | đạt → `client_review`; trả về → `revision` | `NOT_FOUND`, `FORBIDDEN`, `INVALID_TASK_TRANSITION` |
@@ -176,7 +177,8 @@ Khi task vào `internal_review` (nộp duyệt hoặc kéo vào cột), API tạ
 ### Danh sách thông báo (`GET /notifications`)
 Trả 100 thông báo mới nhất: `{ _id, type, title, body, readAt?, createdAt, projectId?, projectName?, taskId?, taskTitle?, taskStatusType?, projectCycleId?, cycleName?, actorId?, actorName? }`.
 Tên dự án / task / đợt / người thực hiện lấy theo dữ liệu hiện tại (thông báo cũ cũng có ngữ cảnh). Người nhận theo loại:
-`task.created` người phụ trách (cả khi đổi người phụ trách) · `task.accepted`, `task.declined` Leader dự án ·
+`task.created` người phụ trách (cả khi đổi người phụ trách) · `task.accepted` Leader dự án · `task.declined` Leader dự án + người giao việc (`createdBy`) ·
+`task.rescheduled` người phụ trách tự dời → Leader + người giao việc; Leader/Admin dời → người phụ trách (ghi hạn cũ → mới, lý do) ·
 `task.review_requested` người duyệt/Leader · `task.reviewed`, `task.client_reviewed` người phụ trách + phối hợp (kèm góp ý) ·
 `task.moved` người phụ trách (ghi trạng thái cũ → mới, bỏ qua khi chỉ đổi thứ tự trong cột) · `task.commented` xem mục bình luận.
 

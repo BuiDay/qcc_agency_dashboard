@@ -7,9 +7,12 @@ import {
   ApiTask,
   declineTask,
   reviewClientTask,
+  rescheduleTask,
   reviewTask,
   submitTask,
 } from '@/features/tasks/api/tasks-api';
+import { RescheduleButton } from '@/features/tasks/components/reschedule-button';
+import { toDateKey } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import type { ProjectDetail } from './use-project-detail';
@@ -30,7 +33,36 @@ export function TaskWorkflowPanel({ task, detail }: { task: ApiTask; detail: Pro
       if (updated) setNote('');
     });
 
+  /** Dời deadline qua API; accept=true → nhận việc kèm hạn mới */
+  const reschedule = (accept: boolean, success: string) => (dueDate: string, reason: string) =>
+    detail.runTaskAction(task._id, () => rescheduleTask(task._id, { dueDate, reason, accept }), success).then(Boolean);
+  const maxDateKey = toDateKey(detail.selectedCycle?.acceptanceDueDate) || undefined;
+
   if (!canMutateTasks) return null;
+
+  // 0. Người thực hiện báo bận → Leader/Admin dời deadline & giao lại (hoặc đổi người trong Chỉnh sửa)
+  if (task.acceptance.status === AcceptanceStatus.Declined && task.statusType !== TaskStatusType.Done) {
+    if (!canManageTasks) {
+      return isOwner ? <Notice>Bạn đã báo bận. Leader sẽ dời deadline hoặc giao task cho người khác.</Notice> : null;
+    }
+    return (
+      <section className="space-y-2 rounded-lg border border-danger/25 bg-danger/5 p-3">
+        <h4 className="text-sm font-semibold text-danger">{detail.memberName(task.ownerId)} báo bận</h4>
+        <p className="text-sm break-words whitespace-pre-line">“{task.acceptance.reason || 'Không ghi lý do'}”</p>
+        <p className="text-xs text-muted-foreground">Dời deadline để người này nhận lại, hoặc bấm Chỉnh sửa để giao cho người khác.</p>
+        <div className="flex justify-end">
+          <RescheduleButton
+            task={task}
+            mode="reassign"
+            requireReason={false}
+            maxDateKey={maxDateKey}
+            busy={busy}
+            onConfirm={reschedule(false, 'Đã dời deadline, chờ người thực hiện tiếp nhận lại')}
+          />
+        </div>
+      </section>
+    );
+  }
 
   // 1. Chờ tiếp nhận
   if (pending) {
@@ -46,7 +78,7 @@ export function TaskWorkflowPanel({ task, detail }: { task: ApiTask; detail: Pro
     return (
       <Step title="Bạn được giao task này">
         <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Nếu bận: nêu lý do để Leader giao lại…" />
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -56,6 +88,14 @@ export function TaskWorkflowPanel({ task, detail }: { task: ApiTask; detail: Pro
           >
             Báo bận
           </Button>
+          <RescheduleButton
+            task={task}
+            mode="accept"
+            requireReason
+            maxDateKey={maxDateKey}
+            busy={busy}
+            onConfirm={reschedule(true, 'Đã tiếp nhận task với deadline mới')}
+          />
           <Button size="sm" disabled={busy} onClick={() => run(() => acceptTask(task._id), 'Đã tiếp nhận task')}>
             Tiếp nhận
           </Button>

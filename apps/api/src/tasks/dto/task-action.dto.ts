@@ -1,6 +1,8 @@
 import { TaskReviewResult } from '@qcc/shared';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
+  IsDate,
   IsEnum,
   IsOptional,
   IsString,
@@ -31,4 +33,21 @@ export class ReviewTaskDto {
   @IsString()
   @MaxLength(2000)
   note?: string;
+}
+
+/** Dời deadline: người thực hiện bắt buộc có lý do; accept=true → nhận việc kèm dời hạn */
+export class RescheduleTaskDto {
+  @Transform(({ value }) => (value instanceof Date ? value : new Date(value)))
+  @IsDate()
+  dueDate!: Date;
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(1000)
+  reason?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  accept?: boolean;
 }

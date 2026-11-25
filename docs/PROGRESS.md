@@ -62,6 +62,7 @@
 - Đã hoàn thiện nền frontend nội bộ gồm đăng nhập/khôi phục phiên qua API, trang Nhân sự dùng API và “Việc của tôi” dùng mock data; app shell/sidebar dùng chung qua layout để giữ trạng thái khi chuyển trang.
 - Auth cookie/JWT đã xử lý tương thích cookie refresh cũ, chuẩn hóa cookie theo môi trường local và xác thực member/workspace/active; đã thêm test cho controller, service và JWT strategy.
 - Commit `ca7b823` đã push lên `feat/task-api`; xác minh backend 30/30 test, build API, lint frontend và production build frontend đều đạt.
+- Dời deadline (2026-11-25): `POST /tasks/:id/reschedule`; người phụ trách dời ngay kèm lý do (nút đỏ "Trễ deadline – dời hạn" khi quá hạn, có ở chi tiết task và Việc của tôi), "Nhận & dời deadline" khi được giao; báo bận → Leader + người giao việc được báo, Leader "Dời deadline & giao lại". Mọi lần đổi hạn lưu `dueDateHistory`, hiện "Lịch sử deadline" trong task; task có `createdBy`. API 73/73 test đạt, web tsc/lint đạt.
 
 ## Đang làm
 - ✅ Người duyệt task (`reviewerId`, mặc định Leader) + thông báo "Có bài cần duyệt" khi task vào Duyệt nội bộ; nhóm "Chờ bạn duyệt" ở Việc của tôi. Bình luận task (collection `comments`, thông báo người liên quan, xoá = ẩn). Còn thiếu: @nhắc tên, bình luận cho khách (portal).

@@ -163,6 +163,7 @@ export function MyTasksPage() {
                         onAccept={() => void state.accept(task)}
                         onDecline={() => setDialog({ mode: 'decline', task })}
                         onSubmit={() => setDialog({ mode: 'submit', task })}
+                        onReschedule={(dueDate, reason) => state.reschedule(task, dueDate, reason)}
                       />
                     ))}
                   </ul>

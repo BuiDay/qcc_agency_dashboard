@@ -72,6 +72,12 @@ export class PolicyService {
         case Action.TasksDecline:
         case Action.TasksSubmit:
           return resource.ownerId === actor.userId;
+        // Dời deadline: người thực hiện hoặc Leader dự án
+        case Action.TasksReschedule:
+          return (
+            resource.ownerId === actor.userId ||
+            (resource.projectLeaderIds?.includes(actor.userId) ?? false)
+          );
         // Duyệt nội bộ: Leader dự án hoặc người duyệt được chọn cho task
         case Action.TasksReview:
           return (

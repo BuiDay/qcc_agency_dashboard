@@ -20,6 +20,7 @@ import { ListTasksQueryDto } from './dto/list-tasks-query.dto';
 import { MoveTaskDto } from './dto/move-task.dto';
 import {
   DeclineTaskDto,
+  RescheduleTaskDto,
   ReviewTaskDto,
   SubmitTaskDto,
 } from './dto/task-action.dto';
@@ -145,6 +146,16 @@ export class TasksController {
     @Body() dto: DeclineTaskDto,
   ) {
     return this.tasks.decline(actor, id, dto.reason);
+  }
+
+  @Post(':id/reschedule')
+  @RequirePermission(Action.TasksReschedule)
+  reschedule(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() dto: RescheduleTaskDto,
+  ) {
+    return this.tasks.reschedule(actor, id, dto);
   }
 
   @Post(':id/submit')

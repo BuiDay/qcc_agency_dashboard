@@ -5,6 +5,7 @@ import { AcceptanceStatus, SUBMITTABLE_STATUSES, TaskStatusType, TaskType } from
 import { Check, ChevronRight, Radio, Send } from 'lucide-react';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
 import { STATUS_STYLES, StatusBadge, TaskChip } from '@/features/tasks/components/task-status';
+import { RescheduleButton } from '@/features/tasks/components/reschedule-button';
 import { Button } from '@/components/ui/button';
 import { daysSince, formatDateTime, formatShortDate } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -17,6 +18,7 @@ interface MyTaskRowProps {
   onAccept: () => void;
   onDecline: () => void;
   onSubmit: () => void;
+  onReschedule?: (dueDateIso: string, reason: string) => Promise<boolean>;
 }
 
 /** Nhãn hạn dễ đọc: "Hôm nay", "Quá hạn 2 ngày", "28/11" */
@@ -29,7 +31,7 @@ function dueLabel(task: ApiTask) {
 }
 
 /** 1 dòng task: bấm để mở trong dự án; nút nhanh theo bước quy trình */
-export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubmit }: MyTaskRowProps) {
+export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubmit, onReschedule }: MyTaskRowProps) {
   const pending = task.acceptance.status === AcceptanceStatus.Pending && task.statusType !== TaskStatusType.Done;
   const canSubmit = task.acceptance.status === AcceptanceStatus.Accepted && SUBMITTABLE_STATUSES.includes(task.statusType);
   const due = dueLabel(task);
@@ -73,7 +75,11 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
               <Button size="sm" className="h-7" disabled={busy} onClick={onAccept}><Check />Tiếp nhận</Button>
             </>
           ) : canSubmit ? (
-            <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={onSubmit}><Send />Nộp duyệt</Button>
+            <>
+              {/* Quá hạn → nút đỏ "Trễ deadline – dời hạn"; chưa quá hạn vẫn dời được */}
+              {onReschedule ? <RescheduleButton task={task} size="xs" requireReason busy={busy} onConfirm={onReschedule} /> : null}
+              <Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={onSubmit}><Send />Nộp duyệt</Button>
+            </>
           ) : (
             <ChevronRight className="size-4 text-muted-foreground/50 group-hover:text-muted-foreground" />
           )}

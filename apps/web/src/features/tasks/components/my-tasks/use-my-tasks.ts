@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { useAppShell } from '@/features/app-shell/components/app-shell';
 import { useAuth } from '@/features/auth/auth-provider';
 import { listProjects } from '@/features/projects/api/projects-api';
-import { acceptTask, ApiTask, declineTask, listMyTasks, listTasksToReview, submitTask } from '@/features/tasks/api/tasks-api';
+import { acceptTask, ApiTask, declineTask, listMyTasks, listTasksToReview, rescheduleTask, submitTask } from '@/features/tasks/api/tasks-api';
 import { getErrorMessage } from '@/lib/errors';
 
 export type DueGroup = 'overdue' | 'today' | 'upcoming' | 'no-date' | 'done';
@@ -96,6 +96,8 @@ export function useMyTasks() {
     projectName: (projectId: string) => projectNames.get(projectId) ?? 'Dự án',
     accept: (task: ApiTask) => act(task, () => acceptTask(task._id), 'Đã tiếp nhận task'),
     decline: (task: ApiTask, reason: string) => act(task, () => declineTask(task._id, reason), 'Đã báo bận, Leader sẽ giao lại'),
+    reschedule: (task: ApiTask, dueDate: string, reason: string) =>
+      act(task, () => rescheduleTask(task._id, { dueDate, reason }), 'Đã dời deadline, Leader sẽ được báo'),
     submit: (task: ApiTask, note: string) => act(task, () => submitTask(task._id, note), 'Đã nộp task để Leader duyệt'),
   };
 }
