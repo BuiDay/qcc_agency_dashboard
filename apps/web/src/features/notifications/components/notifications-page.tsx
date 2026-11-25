@@ -15,6 +15,9 @@ import { EmptyState } from '@/components/app/empty-state';
 import { PageBody, PageHeader, SectionTitle } from '@/components/app/page-header';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StatusDot } from '@/features/tasks/components/task-status';
+import { projectColor, UserAvatar } from '@/components/app/user-avatar';
+import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { getErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 
@@ -34,6 +37,37 @@ function iconFor(type: string) {
 
 const timeFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Dòng ngữ cảnh: dự án · đợt · task (trạng thái hiện tại) · người thực hiện */
+function NotificationContext({ item }: { item: ApiNotification }) {
+  if (!item.projectName && !item.taskTitle && !item.actorName) return null;
+  return (
+    <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+      {item.projectName ? (
+        <span className="inline-flex max-w-full items-center gap-1.5 font-semibold text-foreground/80">
+          <span className={cn('grid size-4 shrink-0 place-items-center rounded text-[9px] font-extrabold', projectColor(item.projectName).tile)}>
+            {item.projectName.trim().charAt(0).toLocaleUpperCase('vi')}
+          </span>
+          <span className="truncate">{item.projectName}</span>
+        </span>
+      ) : null}
+      {item.cycleName ? <span className="text-muted-foreground">Đợt {item.cycleName}</span> : null}
+      {item.taskTitle ? (
+        <span className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-foreground/80">
+          {item.taskStatusType ? <StatusDot status={item.taskStatusType} /> : null}
+          <span className="truncate">{item.taskTitle}</span>
+          {item.taskStatusType ? <span className="text-muted-foreground">· {TASK_STATUS_LABELS[item.taskStatusType]}</span> : null}
+        </span>
+      ) : null}
+      {item.actorName ? (
+        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+          <UserAvatar name={item.actorName} size="xs" />
+          bởi {item.actorName}
+        </span>
+      ) : null}
+    </span>
+  );
+}
 
 function isToday(value: string) {
   return new Date(value).toDateString() === new Date().toDateString();
@@ -121,6 +155,7 @@ export function NotificationsPage() {
                         <span className="min-w-0 flex-1">
                           <span className={cn('block text-sm', !item.readAt && 'font-semibold')}>{item.title}</span>
                           <span className="block text-sm text-muted-foreground">{item.body}</span>
+                          <NotificationContext item={item} />
                         </span>
                         <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums">
                           {isToday(item.createdAt) ? timeFormat.format(new Date(item.createdAt)) : dateFormat.format(new Date(item.createdAt))}

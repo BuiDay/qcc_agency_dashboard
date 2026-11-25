@@ -172,3 +172,11 @@ vẫn tuân theo quyền và lọc `workspaceId`/`archived=false`.
 
 ### Thông báo người duyệt
 Khi task vào `internal_review` (nộp duyệt hoặc kéo vào cột), API tạo thông báo `task.review_requested` ("Có bài cần duyệt") cho `reviewerId`, nếu trống thì cho các Leader dự án. Đổi người duyệt khi task đang chờ duyệt cũng báo người duyệt mới.
+
+### Danh sách thông báo (`GET /notifications`)
+Trả 100 thông báo mới nhất: `{ _id, type, title, body, readAt?, createdAt, projectId?, projectName?, taskId?, taskTitle?, taskStatusType?, projectCycleId?, cycleName?, actorId?, actorName? }`.
+Tên dự án / task / đợt / người thực hiện lấy theo dữ liệu hiện tại (thông báo cũ cũng có ngữ cảnh). Người nhận theo loại:
+`task.created` người phụ trách (cả khi đổi người phụ trách) · `task.accepted`, `task.declined` Leader dự án ·
+`task.review_requested` người duyệt/Leader · `task.reviewed`, `task.client_reviewed` người phụ trách + phối hợp (kèm góp ý) ·
+`task.moved` người phụ trách (ghi trạng thái cũ → mới, bỏ qua khi chỉ đổi thứ tự trong cột) · `task.commented` xem mục bình luận.
+

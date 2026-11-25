@@ -12,6 +12,16 @@ export enum TaskStatusType {
   Done = 'done',
 }
 
+/** Nhãn tiếng Việt của trạng thái (dùng chung web + nội dung thông báo ở API) */
+export const TASK_STATUS_LABELS: Record<TaskStatusType, string> = {
+  [TaskStatusType.Todo]: 'Tiếp nhận công việc',
+  [TaskStatusType.InProgress]: 'Đang thực hiện',
+  [TaskStatusType.InternalReview]: 'Duyệt nội bộ',
+  [TaskStatusType.ClientReview]: 'Khách duyệt',
+  [TaskStatusType.Revision]: 'Chỉnh sửa',
+  [TaskStatusType.Done]: 'Hoàn thành',
+};
+
 /** Thứ tự cột hiển thị trên bảng */
 export const TASK_STATUS_ORDER: readonly TaskStatusType[] = [
   TaskStatusType.Todo,

@@ -177,6 +177,7 @@ describe('TasksService cycle requirement', () => {
     const projectCycles = {
       assertTaskCycleActive: jest.fn().mockResolvedValue(undefined),
     } as unknown as ProjectCyclesService;
+    const notifications = { createForUsers: jest.fn().mockResolvedValue([]) } as unknown as NotificationsService;
     const service = new TasksService(
       taskModel,
       { create: jest.fn().mockResolvedValue({}) } as unknown as Model<Activity>,
@@ -184,11 +185,21 @@ describe('TasksService cycle requirement', () => {
       new PolicyService(),
       new TaskWorkflowService(),
       projectsService,
-      { createForUsers: jest.fn().mockResolvedValue([]) } as unknown as NotificationsService,
+      notifications,
       projectCycles,
     );
 
     await service.accept(actor, taskId.toString());
+
+    // Tiếp nhận → báo Leader dự án (không báo chính người bấm)
+    expect(notifications.createForUsers).toHaveBeenCalledWith(
+      actor,
+      [leaderId],
+      expect.objectContaining({ taskId }),
+      'task.accepted',
+      'Task đã được tiếp nhận',
+      expect.stringContaining('đã được người phụ trách tiếp nhận'),
+    );
 
     expect(taskModel.findOne).toHaveBeenCalledWith({
       _id: taskId,
@@ -288,7 +299,7 @@ describe('TasksService cycle requirement', () => {
       { taskId, projectId },
       'task.created',
       'Bạn được giao task mới',
-      'Task "Viết nội dung" đã được giao cho bạn.',
+      '"Viết nội dung". Mở task để tiếp nhận hoặc báo bận.',
     );
   });
 

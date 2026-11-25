@@ -1,3 +1,5 @@
+import type { TaskStatusType } from '@qcc/shared';
+
 export interface ApiNotification {
   _id: string;
   type: string;
@@ -5,6 +7,14 @@ export interface ApiNotification {
   body: string;
   taskId?: string;
   projectId?: string;
+  /** Ngữ cảnh để người đọc hiểu thông báo thuộc dự án / task / đợt nào, do ai làm */
+  projectName?: string;
+  taskTitle?: string;
+  taskStatusType?: TaskStatusType;
+  projectCycleId?: string;
+  cycleName?: string;
+  actorId?: string;
+  actorName?: string;
   readAt?: string;
   createdAt: string;
 }

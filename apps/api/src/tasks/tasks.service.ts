@@ -13,6 +13,7 @@ import {
   STAFF_LOCKED_STATUSES,
   TaskApprovalStatus,
   TaskReviewResult,
+  TASK_STATUS_LABELS,
   TaskStatusType,
   TaskType,
   WorkspaceRole,
@@ -629,6 +630,66 @@ export class TasksService {
     return id;
   }
 
+  /**
+   * Soạn thông báo cụ thể theo loại thay đổi: ghi rõ tên task, trạng thái cũ → mới, kết quả duyệt, góp ý, lý do.
+   * Tên dự án / người thực hiện được giao diện hiện thêm từ projectId / actorId.
+   */
+  private async notifyForActivity(actor: Actor, task: TaskDocument, type: string, data: Record<string, unknown>) {
+    const name = `"${task.title}"`;
+    const note = typeof data.note === 'string' && data.note.trim() ? data.note.trim() : '';
+    const approved = data.result === TaskReviewResult.Approved;
+    const label = (status: unknown) => TASK_STATUS_LABELS[status as TaskStatusType] ?? String(status ?? '');
+    const send = (recipients: Types.ObjectId[], kind: string, title: string, body: string) =>
+      this.notifications.createForUsers(actor, recipients, { taskId: task._id, projectId: task.projectId }, kind, title, body);
+    const leaders = async () => (await this.projectsService.findActive(actor, task.projectId.toString())).leaderIds;
+
+    // Task vào cột Duyệt nội bộ (nộp duyệt hoặc kéo vào) → báo người duyệt
+    if (
+      type === 'task.submitted' ||
+      (type === 'task.moved' && data.toStatusType === TaskStatusType.InternalReview && data.fromStatusType !== TaskStatusType.InternalReview)
+    ) {
+      return send(
+        await this.reviewRecipients(actor, task),
+        'task.review_requested',
+        'Có bài cần duyệt',
+        `${name} đã được nộp và đang chờ bạn duyệt nội bộ.${note ? ` Ghi chú: ${note}` : ''}`,
+      );
+    }
+
+    switch (type) {
+      case 'task.created':
+        return send([task.ownerId], type, 'Bạn được giao task mới', `${name}${task.dueDate ? ` – hạn ${this.formatDate(task.dueDate)}` : ''}. Mở task để tiếp nhận hoặc báo bận.`);
+      case 'task.updated':
+        // Đổi người phụ trách → báo người mới
+        // `acceptance` chỉ có trong danh sách khi người phụ trách thực sự đổi
+        if (Array.isArray(data.fields) && data.fields.includes('acceptance')) {
+          return send([task.ownerId], 'task.created', 'Bạn được giao task mới', `${name} vừa được chuyển cho bạn. Mở task để tiếp nhận hoặc báo bận.`);
+        }
+        return;
+      case 'task.accepted':
+        return send(await leaders(), type, 'Task đã được tiếp nhận', `${name} đã được người phụ trách tiếp nhận và bắt đầu thực hiện.`);
+      case 'task.declined':
+        return send(await leaders(), type, 'Task bị báo bận – cần giao lại', `${name}${typeof data.reason === 'string' && data.reason ? ` – lý do: ${data.reason}` : ''}`);
+      case 'task.reviewed':
+        return approved
+          ? send([task.ownerId, ...task.collaboratorIds], type, 'Bài đã được duyệt nội bộ', `${name} đạt, chuyển sang Khách duyệt.${note ? ` Ghi chú: ${note}` : ''}`)
+          : send([task.ownerId, ...task.collaboratorIds], type, 'Bài bị trả về chỉnh sửa', `${name} – góp ý: ${note || 'xem chi tiết trong task'}`);
+      case 'task.client_reviewed':
+        return approved
+          ? send([task.ownerId, ...task.collaboratorIds], type, 'Khách đã duyệt bài', `${name} đã được khách duyệt và hoàn thành.${note ? ` Ghi chú: ${note}` : ''}`)
+          : send([task.ownerId, ...task.collaboratorIds], type, 'Khách yêu cầu chỉnh sửa', `${name} – ý kiến khách: ${note || 'xem chi tiết trong task'}`);
+      case 'task.moved':
+        if (data.fromStatusType === data.toStatusType) return; // chỉ đổi thứ tự trong cột
+        return send([task.ownerId], type, 'Task chuyển trạng thái', `${name}: ${label(data.fromStatusType)} → ${label(data.toStatusType)}`);
+      default:
+        return;
+    }
+  }
+
+  private formatDate(date: Date) {
+    return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' }).format(date);
+  }
+
   /** Người duyệt không được là chính người làm */
   private assertReviewerNotOwner(reviewerId: string | null | undefined, ownerId: string) {
     if (reviewerId && reviewerId === ownerId) {
@@ -775,7 +836,7 @@ export class TasksService {
     type: string,
     data: Record<string, unknown>,
   ) {
-    const activity = await this.activities.create({
+    await this.activities.create({
       workspaceId: task.workspaceId,
       ...(task.clientId ? { clientId: task.clientId } : {}),
       projectId: task.projectId,
@@ -784,43 +845,6 @@ export class TasksService {
       type,
       data,
     });
-    const notificationCopy: Record<string, [string, string]> = {
-      'task.created': [
-        'Bạn được giao task mới',
-        `Task "${task.title}" đã được giao cho bạn.`,
-      ],
-      'task.accepted': ['Task đã được tiếp nhận', 'Nhân viên đã tiếp nhận task.'],
-      'task.declined': ['Task được báo bận', 'Nhân viên không thể tiếp nhận task.'],
-      'task.submitted': ['Task đã nộp duyệt', 'Task đang chờ duyệt nội bộ.'],
-      'task.reviewed': ['Kết quả duyệt task', 'Task đã có kết quả duyệt nội bộ.'],
-      'task.client_reviewed': ['Kết quả duyệt khách', 'Task đã có kết quả duyệt khách.'],
-      'task.moved': ['Task đã chuyển trạng thái', 'Trạng thái task vừa thay đổi.'],
-    };
-    // Task vào cột Duyệt nội bộ (nộp duyệt hoặc kéo vào) → báo người duyệt, không báo người làm
-    const toReview =
-      type === 'task.submitted' ||
-      (type === 'task.moved' && data.toStatusType === TaskStatusType.InternalReview && data.fromStatusType !== TaskStatusType.InternalReview);
-    if (toReview) {
-      await this.notifications.createForUsers(
-        actor,
-        await this.reviewRecipients(actor, task),
-        { taskId: task._id, projectId: task.projectId },
-        'task.review_requested',
-        'Có bài cần duyệt',
-        `Task "${task.title}" đang chờ bạn duyệt nội bộ.`,
-      );
-      return;
-    }
-    const copy = notificationCopy[type];
-    if (copy) {
-      await this.notifications.createForUsers(
-        actor,
-        [task.ownerId],
-        { taskId: task._id, projectId: task.projectId },
-        type,
-        copy[0],
-        copy[1],
-      );
-    }
+    await this.notifyForActivity(actor, task, type, data);
   }
 }
