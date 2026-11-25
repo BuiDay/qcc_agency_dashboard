@@ -141,6 +141,14 @@ export class Task {
   /** Số link đính kèm (để thẻ hiện biểu tượng 📎 mà không cần tải danh sách) */
   @Prop({ type: Number, default: 0 })
   attachmentCount!: number;
+
+  /** Người duyệt nội bộ; trống = Leader dự án duyệt */
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', index: true })
+  reviewerId?: Types.ObjectId;
+
+  /** Số bình luận (hiện trên thẻ) */
+  @Prop({ type: Number, default: 0 })
+  commentCount!: number;
 }
 
 export const TaskSchema = SchemaFactory.createForClass(Task);

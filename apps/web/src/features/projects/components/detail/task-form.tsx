@@ -30,6 +30,9 @@ interface TaskFormProps {
   onCancel: () => void;
 }
 
+/** Giá trị đại diện "Leader duyệt" trong Select (Select không nhận chuỗi rỗng) */
+const LEADER_REVIEW = '__leader__';
+
 export function TaskForm({ mode, initial, members, cycle, saving, linkedTaskTitle, onSubmit, onCancel }: TaskFormProps) {
   const [draft, setDraft] = useState(initial);
   const set = (patch: Partial<TaskDraft>) => setDraft((current) => ({ ...current, ...patch }));
@@ -82,7 +85,7 @@ export function TaskForm({ mode, initial, members, cycle, saving, linkedTaskTitl
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Người phụ trách" required>
-            <Select value={draft.ownerId} onValueChange={(ownerId) => set({ ownerId })}>
+            <Select value={draft.ownerId} onValueChange={(ownerId) => set({ ownerId, ...(ownerId === draft.reviewerId ? { reviewerId: '' } : {}) })}>
               <SelectTrigger className="w-full" aria-label="Người phụ trách">
                 <SelectValue placeholder={members.some((p) => p.active) ? 'Chọn người' : 'Chưa có thành viên'} />
               </SelectTrigger>
@@ -94,6 +97,29 @@ export function TaskForm({ mode, initial, members, cycle, saving, linkedTaskTitl
                     <span className="text-xs text-muted-foreground">{WORKSPACE_ROLE_LABELS[person.role]}{person.active ? '' : ' · ngưng hoạt động'}</span>
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field label="Người duyệt">
+            <Select
+              value={draft.reviewerId || LEADER_REVIEW}
+              onValueChange={(value) => set({ reviewerId: value === LEADER_REVIEW ? '' : value })}
+            >
+              <SelectTrigger className="w-full" aria-label="Người duyệt"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={LEADER_REVIEW}>
+                  <span className={cn('size-2 rounded-full', ROLE_STYLES.leader.dot)} />
+                  Leader dự án duyệt
+                </SelectItem>
+                {members
+                  .filter((person) => person.active && person.userId !== draft.ownerId)
+                  .map((person) => (
+                    <SelectItem key={person.userId} value={person.userId}>
+                      <span className={cn('size-2 rounded-full', ROLE_STYLES[person.role].dot)} />
+                      {person.name}
+                      <span className="text-xs text-muted-foreground">{WORKSPACE_ROLE_LABELS[person.role]}</span>
+                    </SelectItem>
+                  ))}
               </SelectContent>
             </Select>
           </Field>

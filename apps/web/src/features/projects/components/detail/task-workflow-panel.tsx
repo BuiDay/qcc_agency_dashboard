@@ -85,7 +85,12 @@ export function TaskWorkflowPanel({ task, detail }: { task: ApiTask; detail: Pro
       : task.statusType === TaskStatusType.ClientReview
         ? { title: 'Ghi nhận phản hồi khách', approve: 'Khách đã duyệt', api: reviewClientTask, ok: 'Đã ghi nhận khách duyệt', back: 'Đã ghi nhận yêu cầu chỉnh sửa', placeholder: 'Ý kiến của khách…' }
         : null;
-  if (canManageTasks && reviewStep) {
+  // Duyệt nội bộ: Leader/Admin hoặc người duyệt của task; ghi nhận khách: chỉ Leader/Admin
+  const canReviewStep =
+    task.statusType === TaskStatusType.InternalReview
+      ? canManageTasks || task.reviewerId === currentUserId
+      : canManageTasks;
+  if (canReviewStep && reviewStep) {
     return (
       <Step title={reviewStep.title}>
         <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={reviewStep.placeholder} />

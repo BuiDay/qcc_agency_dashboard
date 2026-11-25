@@ -5,8 +5,10 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { ProjectsModule } from '../projects/projects.module';
 import { Activity, ActivitySchema } from './schemas/activity.schema';
 import { Attachment, AttachmentSchema } from './schemas/attachment.schema';
+import { Comment, CommentSchema } from './schemas/comment.schema';
 import { Task, TaskSchema } from './schemas/task.schema';
 import { TaskAttachmentsService } from './task-attachments.service';
+import { TaskCommentsService } from './task-comments.service';
 import { TaskWorkflowService } from './task-workflow.service';
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
@@ -20,9 +22,10 @@ import { TasksService } from './tasks.service';
       { name: Task.name, schema: TaskSchema },
       { name: Activity.name, schema: ActivitySchema },
       { name: Attachment.name, schema: AttachmentSchema },
+      { name: Comment.name, schema: CommentSchema },
     ]),
   ],
   controllers: [TasksController],
-  providers: [TasksService, TaskWorkflowService, TaskAttachmentsService],
+  providers: [TasksService, TaskWorkflowService, TaskAttachmentsService, TaskCommentsService],
 })
 export class TasksModule {}

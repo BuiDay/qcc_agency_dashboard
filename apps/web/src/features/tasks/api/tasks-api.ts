@@ -36,6 +36,10 @@ export interface ApiTask {
   revisionCount: number;
   /** Số link đính kèm */
   attachmentCount?: number;
+  /** Người duyệt nội bộ; trống = Leader dự án duyệt */
+  reviewerId?: string;
+  /** Số bình luận */
+  commentCount?: number;
 }
 
 interface ApiErrorBody {
@@ -45,6 +49,8 @@ interface ApiErrorBody {
 }
 
 interface TaskFields {
+  /** null = bỏ người duyệt (Leader duyệt) */
+  reviewerId?: string | null;
   title?: string;
   description?: string;
   ownerId?: string;
@@ -95,6 +101,7 @@ export function createTask(input: {
   taskType?: TaskType;
   airAt?: string;
   previousTaskId?: string;
+  reviewerId?: string;
 }) {
   return request<ApiTask>('/tasks', {
     method: 'POST',
@@ -130,6 +137,39 @@ export function addAttachment(taskId: string, input: { url: string; name?: strin
 export function removeAttachment(taskId: string, attachmentId: string) {
   return request<{ success: boolean }>(
     `/tasks/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+/** Task tôi được chọn làm người duyệt */
+export function listTasksToReview(userId: string) {
+  return request<ApiTask[]>(`/tasks?reviewerId=${encodeURIComponent(userId)}`);
+}
+
+export interface ApiComment {
+  _id: string;
+  taskId: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  deleted: boolean;
+  createdAt: string;
+}
+
+export function listComments(taskId: string) {
+  return request<ApiComment[]>(`/tasks/${encodeURIComponent(taskId)}/comments`);
+}
+
+export function addComment(taskId: string, body: string) {
+  return request<ApiComment>(`/tasks/${encodeURIComponent(taskId)}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ body }),
+  });
+}
+
+export function removeComment(taskId: string, commentId: string) {
+  return request<{ success: boolean }>(
+    `/tasks/${encodeURIComponent(taskId)}/comments/${encodeURIComponent(commentId)}`,
     { method: 'DELETE' },
   );
 }

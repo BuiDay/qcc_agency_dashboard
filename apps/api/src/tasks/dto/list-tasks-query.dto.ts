@@ -16,6 +16,11 @@ export class ListTasksQueryDto {
   @IsMongoId()
   ownerId?: string;
 
+  /** Task mà người này được chọn làm người duyệt */
+  @IsOptional()
+  @IsMongoId()
+  reviewerId?: string;
+
   @IsOptional()
   @IsEnum(TaskStatusType)
   statusType?: TaskStatusType;

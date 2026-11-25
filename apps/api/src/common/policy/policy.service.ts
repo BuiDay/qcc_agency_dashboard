@@ -16,8 +16,10 @@ export interface PolicyResource {
   statusType?: TaskStatusType;
   projectLeaderIds?: string[];
   collaboratorIds?: string[];
-  /** Người tạo (VD người đã thêm link) */
+  /** Người tạo (VD người đã thêm link, người viết bình luận) */
   createdBy?: string;
+  /** Người duyệt nội bộ của task */
+  reviewerId?: string;
 }
 
 @Injectable()
@@ -64,13 +66,24 @@ export class PolicyService {
         case Action.TasksCreate:
         case Action.TasksUpdate:
         case Action.TasksArchive:
-        case Action.TasksReview:
         case Action.TasksClientReview:
           return resource.projectLeaderIds?.includes(actor.userId) ?? false;
         case Action.TasksAccept:
         case Action.TasksDecline:
         case Action.TasksSubmit:
           return resource.ownerId === actor.userId;
+        // Duyệt nội bộ: Leader dự án hoặc người duyệt được chọn cho task
+        case Action.TasksReview:
+          return (
+            (resource.projectLeaderIds?.includes(actor.userId) ?? false) ||
+            (resource.reviewerId !== undefined && resource.reviewerId === actor.userId)
+          );
+        // Bình luận: ai đọc được task (nhân sự nội bộ) đều bình luận được
+        case Action.TasksCommentCreate:
+          return true;
+        // Xoá bình luận: chỉ người viết (Admin đã được phép ở trên)
+        case Action.TasksCommentDelete:
+          return resource.createdBy === actor.userId;
         // Thêm link: Leader, người phụ trách, người phối hợp
         case Action.TasksAttachmentsAdd:
           return (

@@ -10,6 +10,7 @@ import {
   IsString,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class CreateTaskDto {
@@ -37,6 +38,12 @@ export class CreateTaskDto {
 
   @IsMongoId()
   ownerId!: string;
+
+  /** Người duyệt nội bộ (thành viên dự án, khác người phụ trách); null/bỏ trống = Leader duyệt */
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsMongoId()
+  reviewerId?: string | null;
 
   @IsOptional()
   @IsArray()

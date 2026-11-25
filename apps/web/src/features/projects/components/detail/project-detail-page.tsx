@@ -101,6 +101,7 @@ export function ProjectDetailPage() {
       airAt: toDateTimeInput(task.airAt),
       previousTaskId: task.previousTaskId ?? '',
       links: '',
+      reviewerId: task.reviewerId ?? '',
     });
     setPanel('edit');
   }

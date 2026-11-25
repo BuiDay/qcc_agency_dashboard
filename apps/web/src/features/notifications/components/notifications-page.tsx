@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Bell, CheckCheck, FolderKanban, MessageSquareWarning, UserPlus } from 'lucide-react';
+import { Bell, CheckCheck, ClipboardCheck, FolderKanban, MessageCircle, MessageSquareWarning, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppShell } from '@/features/app-shell/components/app-shell';
 import {
@@ -25,6 +25,8 @@ function iconFor(type: string) {
       ? { icon: UserPlus, tone: 'bg-emerald-100 text-emerald-700' }
       : { icon: FolderKanban, tone: 'bg-sky-100 text-sky-700' };
   }
+  if (type === 'task.review_requested') return { icon: ClipboardCheck, tone: 'bg-orange-100 text-orange-700' };
+  if (type === 'task.commented') return { icon: MessageCircle, tone: 'bg-sky-100 text-sky-700' };
   if (type.includes('review') || type.includes('declined')) return { icon: MessageSquareWarning, tone: 'bg-amber-100 text-amber-700' };
   if (type.includes('cycle') || type.includes('delay')) return { icon: Bell, tone: 'bg-violet-100 text-violet-700' };
   return { icon: Bell, tone: 'bg-indigo-100 text-primary' };

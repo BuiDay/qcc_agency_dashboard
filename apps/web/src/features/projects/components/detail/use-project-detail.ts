@@ -51,6 +51,8 @@ export interface TaskDraft {
   previousTaskId: string;
   /** Link tài liệu dán khi tạo task (mỗi dòng 1 link) */
   links: string;
+  /** Người duyệt nội bộ ('' = Leader dự án duyệt) */
+  reviewerId: string;
 }
 
 export const EMPTY_DRAFT: TaskDraft = {
@@ -63,6 +65,7 @@ export const EMPTY_DRAFT: TaskDraft = {
   airAt: '',
   previousTaskId: '',
   links: '',
+  reviewerId: '',
 };
 
 export type MovePosition = { afterTaskId?: string; beforeTaskId?: string };
@@ -147,7 +150,15 @@ export function useProjectDetail(projectId: string) {
   /** Admin/Leader: quản lý task và thấy toàn bộ task; người khác chỉ thấy task giao cho mình */
   const canManageTasks = isAdmin || isProjectLeader;
   const visibleTasks = useMemo(
-    () => (canManageTasks ? tasks : tasks.filter((task) => task.ownerId === user?.id)),
+    () =>
+      canManageTasks
+        ? tasks
+        : tasks.filter(
+            (task) =>
+              task.ownerId === user?.id ||
+              task.reviewerId === user?.id ||
+              (task.collaboratorIds ?? []).includes(user?.id ?? ''),
+          ),
     [canManageTasks, tasks, user?.id],
   );
   const selectedCycle = cycles.find((cycle) => cycle._id === selectedCycleId) ?? null;
@@ -252,6 +263,7 @@ export function useProjectDetail(projectId: string) {
             title: draft.title.trim(),
             description: draft.description.trim(),
             ...(draft.ownerId !== editing.ownerId ? { ownerId: draft.ownerId } : {}),
+            ...((draft.reviewerId || undefined) !== editing.reviewerId ? { reviewerId: draft.reviewerId || null } : {}),
             collaboratorIds,
             dueDate: dueDate ?? null,
             taskType: draft.taskType,
@@ -262,6 +274,7 @@ export function useProjectDetail(projectId: string) {
             description: draft.description.trim() || undefined,
             projectId,
             ownerId: draft.ownerId,
+            ...(draft.reviewerId ? { reviewerId: draft.reviewerId } : {}),
             collaboratorIds,
             taskType: draft.taskType,
             ...(dueDate ? { dueDate } : {}),
@@ -341,9 +354,13 @@ export function useProjectDetail(projectId: string) {
     }
   }
 
-  /** Cập nhật số link trên thẻ sau khi thêm/gỡ trong chi tiết task */
+  /** Cập nhật số link / bình luận trên thẻ sau khi thay đổi trong chi tiết task */
   const setAttachmentCount = (taskId: string, count: number) =>
     setTasks((current) => current.map((task) => (task._id === taskId ? { ...task, attachmentCount: count } : task)));
+  const setCommentCount = (taskId: string, count: number) =>
+    setTasks((current) => current.map((task) => (task._id === taskId ? { ...task, commentCount: count } : task)));
+  /** Vai trò để tô màu avatar; người đang đăng nhập (VD Admin không thuộc đội) lấy từ phiên */
+  const roleOf = (userId: string) => memberRole(userId) ?? (userId === user?.id ? member?.role ?? null : null);
 
   async function archive(task: ApiTask) {
     setBusyTaskId(task._id);
@@ -357,14 +374,14 @@ export function useProjectDetail(projectId: string) {
     // dữ liệu
     project, cycles, team, tasks, visibleTasks, taskMembers, loading, pageError, taskError,
     selectedCycle, selectedCycleId, setSelectedCycleId, activeCycle, hasActiveCycle, incompleteCount,
-    busyTaskId, cycleSaving, currentUserId: user?.id,
+    busyTaskId, cycleSaving, currentUserId: user?.id, currentUserName: user?.name,
     // quyền
     isAdmin, isProjectLeader, canManageTasks, canMutateTasks, canMoveTask, canMoveToStatus,
     // tiện ích
     memberName, memberRole, load,
     // thao tác
     createCycle, requestDelay, reviewDelay, setDelayDate, acceptCycle,
-    saveTask, runTaskAction, move, archive, setAttachmentCount,
+    saveTask, runTaskAction, move, archive, setAttachmentCount, setCommentCount, roleOf,
   };
 }
 

@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { useAppShell } from '@/features/app-shell/components/app-shell';
 import { useAuth } from '@/features/auth/auth-provider';
 import { listProjects } from '@/features/projects/api/projects-api';
-import { acceptTask, ApiTask, declineTask, listMyTasks, submitTask } from '@/features/tasks/api/tasks-api';
+import { acceptTask, ApiTask, declineTask, listMyTasks, listTasksToReview, submitTask } from '@/features/tasks/api/tasks-api';
 import { getErrorMessage } from '@/lib/errors';
 
 export type DueGroup = 'overdue' | 'today' | 'upcoming' | 'no-date' | 'done';
@@ -28,6 +28,8 @@ export function useMyTasks() {
   const { user } = useAuth();
   const { setTaskCount } = useAppShell();
   const [tasks, setTasks] = useState<ApiTask[]>([]);
+  /** Task tôi là người duyệt và đang chờ duyệt nội bộ */
+  const [toReview, setToReview] = useState<ApiTask[]>([]);
   const [projectNames, setProjectNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -38,8 +40,13 @@ export function useMyTasks() {
     if (showLoading) setLoading(true);
     setError('');
     try {
-      const [myTasks, projects] = await Promise.all([listMyTasks(user.id), listProjects()]);
+      const [myTasks, projects, reviewing] = await Promise.all([
+        listMyTasks(user.id),
+        listProjects(),
+        listTasksToReview(user.id).catch(() => [] as ApiTask[]),
+      ]);
       setTasks(myTasks);
+      setToReview(reviewing.filter((task) => task.statusType === TaskStatusType.InternalReview));
       setProjectNames(new Map(projects.map((project) => [project._id, project.name])));
     } catch (loadError) {
       setError(getErrorMessage(loadError));
@@ -85,7 +92,7 @@ export function useMyTasks() {
   }
 
   return {
-    tasks, counts, loading, error, busyId, load,
+    tasks, toReview, counts, loading, error, busyId, load,
     projectName: (projectId: string) => projectNames.get(projectId) ?? 'Dự án',
     accept: (task: ApiTask) => act(task, () => acceptTask(task._id), 'Đã tiếp nhận task'),
     decline: (task: ApiTask, reason: string) => act(task, () => declineTask(task._id, reason), 'Đã báo bận, Leader sẽ giao lại'),

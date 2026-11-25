@@ -26,6 +26,8 @@ import {
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { TasksService } from './tasks.service';
 import { TaskAttachmentsService } from './task-attachments.service';
+import { TaskCommentsService } from './task-comments.service';
+import { CreateCommentDto } from './dto/comment.dto';
 import { CreateAttachmentDto } from './dto/attachment.dto';
 
 @ApiTags('tasks')
@@ -36,7 +38,29 @@ export class TasksController {
   constructor(
     private readonly tasks: TasksService,
     private readonly attachments: TaskAttachmentsService,
+    private readonly comments: TaskCommentsService,
   ) {}
+
+  /** Bình luận của task (cũ → mới) */
+  @Get(':id/comments')
+  @RequirePermission(Action.TasksRead)
+  listComments(@CurrentActor() actor: Actor, @Param('id') id: string) {
+    return this.comments.list(actor, id);
+  }
+
+  /** Viết bình luận: mọi nhân sự đọc được task */
+  @Post(':id/comments')
+  @RequirePermission(Action.TasksCommentCreate)
+  addComment(@CurrentActor() actor: Actor, @Param('id') id: string, @Body() dto: CreateCommentDto) {
+    return this.comments.create(actor, id, dto);
+  }
+
+  /** Xoá bình luận (ẩn nội dung): người viết hoặc Admin */
+  @Delete(':id/comments/:commentId')
+  @RequirePermission(Action.TasksCommentDelete)
+  removeComment(@CurrentActor() actor: Actor, @Param('id') id: string, @Param('commentId') commentId: string) {
+    return this.comments.remove(actor, id, commentId);
+  }
 
   /** Danh sách link đính kèm của task */
   @Get(':id/attachments')

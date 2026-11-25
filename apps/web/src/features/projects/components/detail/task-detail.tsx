@@ -14,6 +14,7 @@ import {
 } from '@/features/tasks/components/task-status';
 import { RoleBadge } from '@/components/app/role';
 import { TaskAttachments } from '@/features/tasks/components/task-attachments';
+import { TaskComments } from '@/features/tasks/components/task-comments';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -95,6 +96,13 @@ export function TaskDetail(props: TaskDetailProps) {
           <Meta label="Người phụ trách">
             <Person userId={task.ownerId} detail={detail} isMe={task.ownerId === currentUserId} />
           </Meta>
+          <Meta label="Người duyệt">
+            {task.reviewerId ? (
+              <Person userId={task.reviewerId} detail={detail} isMe={task.reviewerId === currentUserId} />
+            ) : (
+              <span className="text-muted-foreground">Leader dự án</span>
+            )}
+          </Meta>
           <Meta label="Tiếp nhận">{ACCEPTANCE_LABELS[task.acceptance.status]}</Meta>
           {task.acceptance.reason ? <Meta label="Lý do báo bận">{task.acceptance.reason}</Meta> : null}
           {task.collaboratorIds?.length ? (
@@ -121,6 +129,16 @@ export function TaskDetail(props: TaskDetailProps) {
           canAdd={canMutateTasks && (canManageTasks || task.ownerId === currentUserId || (task.collaboratorIds ?? []).includes(currentUserId ?? ''))}
           canRemove={(attachment) => canMutateTasks && (canManageTasks || attachment.createdBy === currentUserId)}
           onCountChange={(count) => detail.setAttachmentCount(task._id, count)}
+        />
+
+        <TaskComments
+          taskId={task._id}
+          currentUserId={currentUserId}
+          currentUserName={detail.currentUserName}
+          isAdmin={detail.isAdmin}
+          reviewerId={task.reviewerId}
+          roleOf={detail.roleOf}
+          onCountChange={(count) => detail.setCommentCount(task._id, count)}
         />
 
         {/* Chuỗi công việc: Brief → Design … */}

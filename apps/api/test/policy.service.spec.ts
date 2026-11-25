@@ -198,4 +198,36 @@ describe('PolicyService', () => {
       expect(policy.can(as('owner-1'), Action.TasksAttachmentsAdd, { ...task, workspaceId: 'workspace-khac' })).toBe(false);
     });
   });
+
+  describe('người duyệt và bình luận', () => {
+    const as = (userId: string, role = WorkspaceRole.Designer): Actor => ({ ...staff, userId, role });
+    const task = { workspaceId: staff.workspaceId, ownerId: 'owner-1', projectLeaderIds: ['leader-1'], reviewerId: 'reviewer-1' };
+
+    it('người duyệt được chọn được duyệt nội bộ dù không phải Leader', () => {
+      expect(policy.can(as('reviewer-1'), Action.TasksReview, task)).toBe(true);
+      expect(policy.can(as('leader-1', WorkspaceRole.Leader), Action.TasksReview, task)).toBe(true);
+      expect(policy.can(as('owner-1'), Action.TasksReview, task)).toBe(false);
+      expect(policy.can(as('other'), Action.TasksReview, task)).toBe(false);
+    });
+
+    it('người duyệt KHÔNG được ghi nhận khách duyệt (chỉ Leader/Admin)', () => {
+      expect(policy.can(as('reviewer-1'), Action.TasksClientReview, task)).toBe(false);
+      expect(policy.can(as('leader-1', WorkspaceRole.Leader), Action.TasksClientReview, task)).toBe(true);
+    });
+
+    it('task chưa chọn người duyệt: chỉ Leader duyệt', () => {
+      const noReviewer = { ...task, reviewerId: undefined };
+      expect(policy.can(as('reviewer-1'), Action.TasksReview, noReviewer)).toBe(false);
+      expect(policy.can(as('leader-1', WorkspaceRole.Leader), Action.TasksReview, noReviewer)).toBe(true);
+    });
+
+    it('mọi nhân sự bình luận được; chỉ người viết hoặc Admin xoá', () => {
+      expect(policy.can(as('other'), Action.TasksCommentCreate, task)).toBe(true);
+      expect(policy.can({ ...staff, role: WorkspaceRole.Client }, Action.TasksCommentCreate, task)).toBe(false);
+      const comment = { ...task, createdBy: 'owner-1' };
+      expect(policy.can(as('owner-1'), Action.TasksCommentDelete, comment)).toBe(true);
+      expect(policy.can(as('leader-1', WorkspaceRole.Leader), Action.TasksCommentDelete, comment)).toBe(false);
+      expect(policy.can(as('admin-1', WorkspaceRole.Admin), Action.TasksCommentDelete, comment)).toBe(true);
+    });
+  });
 });

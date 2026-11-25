@@ -109,6 +109,29 @@ export function MyTasksPage() {
           ) : null}
         </div>
 
+        {/* Bài người khác nộp, chờ tôi duyệt */}
+        {!state.loading && state.toReview.length ? (
+          <section aria-label="Chờ bạn duyệt">
+            <SectionTitle count={state.toReview.length} tone="text-status-internal-review">
+              <span className="size-2 rounded-full bg-status-internal-review" />
+              Chờ bạn duyệt
+            </SectionTitle>
+            <ul className="flex flex-col gap-2.5">
+              {state.toReview.map((task) => (
+                <MyTaskRow
+                  key={task._id}
+                  task={task}
+                  projectName={state.projectName(task.projectId)}
+                  busy={false}
+                  onAccept={() => undefined}
+                  onDecline={() => undefined}
+                  onSubmit={() => undefined}
+                />
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {state.loading ? (
           <div className="space-y-2">{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-16 w-full" />)}</div>
         ) : state.error ? (

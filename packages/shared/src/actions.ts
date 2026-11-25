@@ -20,6 +20,8 @@ export enum Action {
   TasksMove = 'tasks:move',
   TasksAttachmentsAdd = 'tasks:attachments:add',
   TasksAttachmentsRemove = 'tasks:attachments:remove',
+  TasksCommentCreate = 'tasks:comments:create',
+  TasksCommentDelete = 'tasks:comments:delete',
   ProjectsRead = 'projects:read',
   ProjectsCreate = 'projects:create',
   ProjectsUpdate = 'projects:update',

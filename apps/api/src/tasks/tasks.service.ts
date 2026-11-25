@@ -67,11 +67,14 @@ export class TasksService {
     await this.assertWorkspaceUsers(actor, [
       dto.ownerId,
       ...(dto.collaboratorIds ?? []),
+      ...(dto.reviewerId ? [dto.reviewerId] : []),
     ]);
     this.assertProjectUsers(project, [
       dto.ownerId,
       ...(dto.collaboratorIds ?? []),
+      ...(dto.reviewerId ? [dto.reviewerId] : []),
     ]);
+    this.assertReviewerNotOwner(dto.reviewerId, dto.ownerId);
     const taskType = dto.taskType ?? TaskType.Normal;
     if (taskType === TaskType.Publication && !dto.airAt) {
       throw new BadRequestException(ErrorCode.ValidationFailed);
@@ -101,6 +104,7 @@ export class TasksService {
     delete taskFields.taskType;
     delete taskFields.airAt;
     delete taskFields.previousTaskId;
+    delete taskFields.reviewerId;
     const position = await this.nextPosition(
       actor.workspaceId,
       projectId,
@@ -115,6 +119,7 @@ export class TasksService {
       taskType,
       ...(dto.airAt ? { airAt: dto.airAt } : {}),
       ...(previousTaskId ? { previousTaskId } : {}),
+      ...(dto.reviewerId ? { reviewerId: new Types.ObjectId(dto.reviewerId) } : {}),
       ownerId: new Types.ObjectId(dto.ownerId),
       collaboratorIds: (dto.collaboratorIds ?? []).map(
         (id) => new Types.ObjectId(id),
@@ -164,6 +169,7 @@ export class TasksService {
     if (query.projectId) filter.projectId = new Types.ObjectId(query.projectId);
     if (query.cycleId) filter.cycleId = new Types.ObjectId(query.cycleId);
     if (query.ownerId) filter.ownerId = new Types.ObjectId(query.ownerId);
+    if (query.reviewerId) filter.reviewerId = new Types.ObjectId(query.reviewerId);
     if (query.statusType) filter.statusType = query.statusType;
     if (query.taskType) filter.taskType = query.taskType;
     if (query.dueFrom || query.dueTo) {
@@ -311,7 +317,12 @@ export class TasksService {
     const userIds = [
       ...(dto.ownerId ? [dto.ownerId] : []),
       ...(dto.collaboratorIds ?? []),
+      ...(dto.reviewerId ? [dto.reviewerId] : []),
     ];
+    this.assertReviewerNotOwner(
+      dto.reviewerId === undefined ? task.reviewerId?.toString() : dto.reviewerId,
+      dto.ownerId ?? task.ownerId.toString(),
+    );
     if (userIds.length) {
       await this.assertWorkspaceUsers(actor, userIds);
       this.assertProjectUsers(project, userIds);
@@ -350,6 +361,12 @@ export class TasksService {
       unset.airAt = 1;
     }
     if (dto.clientId) changes.clientId = new Types.ObjectId(dto.clientId);
+    if (dto.reviewerId === null) {
+      delete changes.reviewerId;
+      unset.reviewerId = 1;
+    } else if (dto.reviewerId) {
+      changes.reviewerId = new Types.ObjectId(dto.reviewerId);
+    }
     if (dto.ownerId) {
       const nextOwnerId = new Types.ObjectId(dto.ownerId);
       if (!nextOwnerId.equals(task.ownerId)) {
@@ -382,6 +399,21 @@ export class TasksService {
         changedFields.map((field) => [field, updated.get(field)]),
       ),
     });
+    // Đổi người duyệt khi task đang chờ duyệt → báo người duyệt mới
+    if (
+      dto.reviewerId &&
+      updated.statusType === TaskStatusType.InternalReview &&
+      dto.reviewerId !== task.reviewerId?.toString()
+    ) {
+      await this.notifications.createForUsers(
+        actor,
+        [updated.reviewerId!],
+        { taskId: updated._id, projectId: updated.projectId },
+        'task.review_requested',
+        'Có bài cần duyệt',
+        `Task "${updated.title}" đang chờ bạn duyệt nội bộ.`,
+      );
+    }
     return updated;
   }
 
@@ -597,10 +629,25 @@ export class TasksService {
     return id;
   }
 
+  /** Người duyệt không được là chính người làm */
+  private assertReviewerNotOwner(reviewerId: string | null | undefined, ownerId: string) {
+    if (reviewerId && reviewerId === ownerId) {
+      throw new BadRequestException(ErrorCode.ValidationFailed, 'Người duyệt phải khác người phụ trách.');
+    }
+  }
+
+  /** Người nhận thông báo "cần duyệt": người duyệt của task, không có thì Leader dự án */
+  private async reviewRecipients(actor: Actor, task: TaskDocument): Promise<Types.ObjectId[]> {
+    if (task.reviewerId) return [task.reviewerId];
+    const project = await this.projectsService.findActive(actor, task.projectId.toString());
+    return project.leaderIds;
+  }
+
   private resource(task: TaskDocument, project: ProjectDocument) {
     return {
       workspaceId: task.workspaceId.toString(),
       ownerId: task.ownerId.toString(),
+      ...(task.reviewerId ? { reviewerId: task.reviewerId.toString() } : {}),
       projectLeaderIds: project.leaderIds.map((id) => id.toString()),
     };
   }
@@ -749,6 +796,21 @@ export class TasksService {
       'task.client_reviewed': ['Kết quả duyệt khách', 'Task đã có kết quả duyệt khách.'],
       'task.moved': ['Task đã chuyển trạng thái', 'Trạng thái task vừa thay đổi.'],
     };
+    // Task vào cột Duyệt nội bộ (nộp duyệt hoặc kéo vào) → báo người duyệt, không báo người làm
+    const toReview =
+      type === 'task.submitted' ||
+      (type === 'task.moved' && data.toStatusType === TaskStatusType.InternalReview && data.fromStatusType !== TaskStatusType.InternalReview);
+    if (toReview) {
+      await this.notifications.createForUsers(
+        actor,
+        await this.reviewRecipients(actor, task),
+        { taskId: task._id, projectId: task.projectId },
+        'task.review_requested',
+        'Có bài cần duyệt',
+        `Task "${task.title}" đang chờ bạn duyệt nội bộ.`,
+      );
+      return;
+    }
     const copy = notificationCopy[type];
     if (copy) {
       await this.notifications.createForUsers(
