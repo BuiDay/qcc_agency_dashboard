@@ -30,6 +30,8 @@ import { TasksService } from './tasks.service';
 import { TaskAttachmentsService } from './task-attachments.service';
 import { TaskCommentsService } from './task-comments.service';
 import { TaskKpiService } from './task-kpi.service';
+import { TaskCalendarService } from './task-calendar.service';
+import { CalendarQueryDto } from './dto/calendar-query.dto';
 import { CreateCommentDto } from './dto/comment.dto';
 import { CreateAttachmentDto } from './dto/attachment.dto';
 
@@ -43,6 +45,7 @@ export class TasksController {
     private readonly attachments: TaskAttachmentsService,
     private readonly comments: TaskCommentsService,
     private readonly kpi: TaskKpiService,
+    private readonly calendar: TaskCalendarService,
   ) {}
 
   /** Bình luận của task (cũ → mới) */
@@ -93,6 +96,13 @@ export class TasksController {
     @Param('attachmentId') attachmentId: string,
   ) {
     return this.attachments.remove(actor, id, attachmentId);
+  }
+
+  /** Lịch tổng mọi dự án: hạn công việc + giờ air trong khoảng from–to */
+  @Get('calendar')
+  @RequirePermission(Action.TasksRead)
+  calendarEvents(@CurrentActor() actor: Actor, @Query() query: CalendarQueryDto) {
+    return this.calendar.list(actor, query);
   }
 
   /** KPI đúng hạn theo người trong tháng (?month=YYYY-MM, mặc định tháng này) */

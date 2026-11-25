@@ -5,7 +5,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export type ViewMode = 'board' | 'calendar';
-export type CalendarFilter = 'all' | 'due' | 'air';
+export type { CalendarFilter } from '@/features/tasks/lib/calendar-grid';
+import type { CalendarFilter } from '@/features/tasks/lib/calendar-grid';
 
 interface TaskToolbarProps {
   view: ViewMode;

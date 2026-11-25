@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { WorkspaceRole } from '@qcc/shared';
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,9 +19,14 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
+/** Trang đầu sau đăng nhập: Admin → Tổng quan, còn lại → Việc của tôi */
+function homePath(role?: WorkspaceRole | null) {
+  return role === WorkspaceRole.Admin ? '/dashboard' : '/my-tasks';
+}
+
 export function LoginForm() {
   const router = useRouter();
-  const { setSession, status } = useAuth();
+  const { setSession, status, member } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,9 +36,9 @@ export function LoginForm() {
 
   useEffect(() => {
     if (status === 'authenticated') {
-      router.replace('/my-tasks');
+      router.replace(homePath(member?.role));
     }
-  }, [router, status]);
+  }, [router, status, member?.role]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,7 +61,7 @@ export function LoginForm() {
       const session = await login(normalizedEmail, password);
       setSession(session);
       setPassword('');
-      router.replace('/my-tasks');
+      router.replace(homePath(session.member?.role));
     } catch (error) {
       setPassword('');
       if (!(error instanceof AuthApiError)) throw error;

@@ -1,65 +1,16 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { TaskType } from '@qcc/shared';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ApiProjectCycle } from '@/features/projects/api/projects-api';
 import type { ApiTask } from '@/features/tasks/api/tasks-api';
 import { STATUS_STYLES, StatusDot } from '@/features/tasks/components/task-status';
 import { Button } from '@/components/ui/button';
-import { formatDateKey, formatTime, localDateKey, toDateKey, todayKey } from '@/lib/dates';
+import { formatDateKey, formatTime, toDateKey, todayKey } from '@/lib/dates';
 import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import type { CalendarFilter } from './task-toolbar';
-
-interface CalendarEvent {
-  task: ApiTask;
-  kind: 'due' | 'air';
-  at: string;
-}
-
-interface CalendarMonth {
-  key: string; // YYYY-MM
-  label: string;
-  days: { date: Date; key: string; inMonth: boolean; inCycle: boolean; events: CalendarEvent[] }[];
-}
-
-/** Sự kiện lịch của task: hạn hoàn thành và/hoặc giờ air */
-export function taskEvents(tasks: ApiTask[], filter: CalendarFilter): CalendarEvent[] {
-  return tasks.flatMap((task) => [
-    ...(task.dueDate && filter !== 'air' ? [{ task, kind: 'due' as const, at: task.dueDate }] : []),
-    ...(task.taskType === TaskType.Publication && task.airAt && filter !== 'due'
-      ? [{ task, kind: 'air' as const, at: task.airAt }]
-      : []),
-  ]);
-}
-
-/** Lưới tháng (tuần bắt đầu thứ Hai) cho mọi tháng trong khoảng đợt */
-export function buildCalendarMonths(startKey: string, endKey: string, events: CalendarEvent[]): CalendarMonth[] {
-  const byDate = new Map<string, CalendarEvent[]>();
-  for (const event of events) {
-    const key = toDateKey(event.at);
-    if (key) byDate.set(key, [...(byDate.get(key) ?? []), event]);
-  }
-  const [startYear, startMonth] = startKey.split('-').map(Number);
-  const [endYear, endMonth] = endKey.split('-').map(Number);
-  const last = new Date(endYear, endMonth - 1, 1);
-  const months: CalendarMonth[] = [];
-  for (let first = new Date(startYear, startMonth - 1, 1); first <= last; first = new Date(first.getFullYear(), first.getMonth() + 1, 1)) {
-    const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-    const offset = (first.getDay() + 6) % 7;
-    const gridStart = new Date(first.getFullYear(), first.getMonth(), 1 - offset);
-    const days = Array.from({ length: Math.ceil((offset + daysInMonth) / 7) * 7 }, (_, index) => {
-      const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
-      const key = localDateKey(date);
-      const inMonth = date.getMonth() === first.getMonth();
-      const inCycle = inMonth && key >= startKey && key <= endKey;
-      return { date, key, inMonth, inCycle, events: inCycle ? byDate.get(key) ?? [] : [] };
-    });
-    months.push({ key: localDateKey(first).slice(0, 7), label: `Tháng ${first.getMonth() + 1}, ${first.getFullYear()}`, days });
-  }
-  return months;
-}
+import { buildCalendarMonths, taskEvents } from '@/features/tasks/lib/calendar-grid';
 
 interface TaskCalendarProps {
   cycle: ApiProjectCycle | null;

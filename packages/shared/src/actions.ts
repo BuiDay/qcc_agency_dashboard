@@ -39,4 +39,6 @@ export enum Action {
   NotificationsRead = 'notifications:read',
   NotificationsUpdate = 'notifications:update',
   WorkloadRead = 'workload:read',
+  /** Trang Tổng quan (chỉ Admin) */
+  DashboardRead = 'dashboard:read',
 }
