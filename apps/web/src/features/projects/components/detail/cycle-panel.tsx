@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { CalendarRange, CheckCircle2, Clock, FileBarChart, Plus } from 'lucide-react';
-import { CycleDelayStatus, ProjectCycleStatus } from '@qcc/shared';
+import { CONTENT_TYPE_LABELS, CycleDelayStatus, ProjectCycleStatus } from '@qcc/shared';
 import type { ApiProjectCycle } from '@/features/projects/api/projects-api';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,6 +22,7 @@ import { TaskChip } from '@/features/tasks/components/task-status';
 import { formatDate, nextMonthEndKey, todayKey } from '@/lib/dates';
 import type { ProjectDetail } from './use-project-detail';
 import { CycleDelayRequests } from './cycle-delay-requests';
+import { CycleKpi, emptyKpiInput, KpiTargetInputs, kpiShortfall, kpiTargetsFrom } from './cycle-kpi';
 
 type DialogKind = 'create' | 'delay' | 'accept' | null;
 
@@ -44,6 +45,8 @@ export function CyclePanel({ detail, projectId, onSelectCycle }: CyclePanelProps
   const [dueDate, setDueDate] = useState(nextMonthEndKey);
   const [delayReason, setDelayReason] = useState('');
   const [acceptNote, setAcceptNote] = useState('');
+  const [kpiInput, setKpiInput] = useState(emptyKpiInput);
+  const shortfall = kpiShortfall(activeCycle?.kpiProgress);
 
   const lastDelay = selectedCycle?.delayRequests.at(-1);
   const delayInProgress =
@@ -62,7 +65,10 @@ export function CyclePanel({ detail, projectId, onSelectCycle }: CyclePanelProps
   function submitCreate(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) return;
-    void closeOnSuccess(detail.createCycle({ name: name.trim(), startDate, acceptanceDueDate: dueDate }), () => setName(''));
+    void closeOnSuccess(
+      detail.createCycle({ name: name.trim(), startDate, acceptanceDueDate: dueDate, kpiTargets: kpiTargetsFrom(kpiInput) }),
+      () => { setName(''); setKpiInput(emptyKpiInput()); },
+    );
   }
 
   return (
@@ -141,6 +147,8 @@ export function CyclePanel({ detail, projectId, onSelectCycle }: CyclePanelProps
         </div>
       </div>
 
+      {selectedCycle ? <CycleKpi key={selectedCycle._id} cycle={selectedCycle} detail={detail} /> : null}
+
       {selectedCycle ? (
         <CycleDelayRequests
           requests={selectedCycle.delayRequests}
@@ -174,6 +182,11 @@ export function CyclePanel({ detail, projectId, onSelectCycle }: CyclePanelProps
                 <Input id="cycle-due" type="date" required min={startDate} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
               </div>
             </div>
+            <fieldset className="space-y-2 rounded-xl border p-3">
+              <legend className="px-1 text-sm font-semibold">KPI đợt</legend>
+              <p className="text-xs text-muted-foreground">Số nội dung cần air. Nghiệm thu sẽ đối chiếu với số bài được xác nhận “Đã air”. Có thể sửa sau.</p>
+              <KpiTargetInputs value={kpiInput} onChange={setKpiInput} />
+            </fieldset>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialog(null)}>Hủy</Button>
               <Button type="submit" disabled={cycleSaving || !name.trim()}>{cycleSaving ? 'Đang tạo…' : 'Tạo đợt'}</Button>
@@ -220,6 +233,15 @@ export function CyclePanel({ detail, projectId, onSelectCycle }: CyclePanelProps
                 : 'Đợt sẽ đóng lại và lưu báo cáo. Sau đó có thể tạo đợt mới.'}
             </DialogDescription>
           </DialogHeader>
+          {shortfall.length ? (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <b>Chưa đạt KPI:</b>{' '}
+              {shortfall.map((item) => `${item.aired}/${item.target} ${CONTENT_TYPE_LABELS[item.contentType].toLowerCase()}`).join(', ')} đã air.
+              Vẫn nghiệm thu được; KPI ghi nhận theo số thực tế{detail.hasSupervisors ? ' sau khi người giám sát chốt' : ''}.
+            </p>
+          ) : activeCycle?.kpiProgress?.length ? (
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Đã đạt KPI đợt.{detail.hasSupervisors ? ' Người giám sát sẽ chốt KPI sau khi nghiệm thu.' : ''}</p>
+          ) : null}
           <Input
             value={acceptNote}
             maxLength={2000}

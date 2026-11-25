@@ -1,6 +1,8 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import {
+  ContentType,
   CycleDelayStatus,
+  CycleKpiStatus,
   ProjectCycleStatus,
   TaskStatusType,
   WorkspaceRole,
@@ -69,6 +71,9 @@ describe('ProjectCyclesService', () => {
     cycle?: Partial<ProjectCycleDocument>;
     tasks?: unknown[];
     updatedCycle?: unknown;
+    /** Kết quả gom task lịch lên bài theo loại nội dung (KPI) */
+    kpiCounts?: unknown[];
+    project?: ProjectDocument;
   }) {
     const cycle = {
       _id: cycleId,
@@ -98,9 +103,10 @@ describe('ProjectCyclesService', () => {
     } as unknown as Model<ProjectCycle>;
     const tasks = {
       find: jest.fn().mockReturnValue(taskQuery),
+      aggregate: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(input.kpiCounts ?? []) }),
     } as unknown as Model<Task>;
     const projectsService = {
-      findActive: jest.fn().mockResolvedValue(project),
+      findActive: jest.fn().mockResolvedValue(input.project ?? project),
       resource: jest.fn().mockReturnValue({
         workspaceId: workspaceId.toString(),
         projectLeaderIds: [leaderId.toString()],
@@ -118,7 +124,7 @@ describe('ProjectCyclesService', () => {
       new PolicyService(),
       notifications,
     );
-    return { service, cycles, tasks, taskQuery, updateQuery };
+    return { service, cycles, tasks, taskQuery, updateQuery, notifications };
   }
 
   it('blocks nghiệm thu khi còn task chưa hoàn thành', async () => {
@@ -546,5 +552,61 @@ describe('ProjectCyclesService', () => {
     expect(result.reportSnapshot).toBeUndefined();
     expect(result.acceptedBy).toBeUndefined();
     expect(result.acceptanceNote).toBe('');
+  });
+
+  describe('KPI đợt (số post / video đã air)', () => {
+    const supervisorId = new Types.ObjectId();
+    const kpiTargets = [{ contentType: ContentType.Post, target: 3 }, { contentType: ContentType.Video, target: 2 }];
+    const kpiCounts = [{ _id: ContentType.Post, planned: 4, aired: 3 }, { _id: ContentType.Video, planned: 2, aired: 1 }];
+    const done = [{ statusType: TaskStatusType.Done, ownerId: leaderId }];
+
+    it('nghiệm thu dự án có giám sát: chốt số liệu, chờ giám sát chốt KPI và báo người giám sát', async () => {
+      const { service, cycles, notifications } = makeService({
+        cycle: { kpiTargets } as Partial<ProjectCycleDocument>,
+        tasks: done,
+        kpiCounts,
+        project: { ...project, supervisorIds: [supervisorId] } as unknown as ProjectDocument,
+      });
+      await service.accept(actor, projectId.toString(), cycleId.toString(), {});
+      const set = (cycles.findOneAndUpdate as jest.Mock).mock.calls[0][1].$set;
+      expect(set.kpiResult).toEqual(expect.objectContaining({
+        achieved: false,
+        status: CycleKpiStatus.AwaitingConfirm,
+        items: [
+          { contentType: ContentType.Post, target: 3, planned: 4, aired: 3 },
+          { contentType: ContentType.Video, target: 2, planned: 2, aired: 1 },
+        ],
+      }));
+      expect(notifications.createForUsers).toHaveBeenCalledWith(
+        actor, [supervisorId], expect.anything(), 'project_cycle.kpi_confirm_requested', 'Cần chốt KPI đợt',
+        expect.stringContaining('3/3 post, 1/2 video – CHƯA đạt KPI'),
+      );
+    });
+
+    it('dự án không có giám sát: KPI được ghi nhận ngay khi nghiệm thu', async () => {
+      const { service, cycles } = makeService({ cycle: { kpiTargets } as Partial<ProjectCycleDocument>, tasks: done, kpiCounts });
+      await service.accept(actor, projectId.toString(), cycleId.toString(), {});
+      expect((cycles.findOneAndUpdate as jest.Mock).mock.calls[0][1].$set.kpiResult).toEqual(
+        expect.objectContaining({ status: CycleKpiStatus.Confirmed, confirmedBy: leaderId }),
+      );
+    });
+
+    it('chỉ người giám sát chốt KPI', async () => {
+      const accepted = {
+        status: ProjectCycleStatus.Accepted,
+        kpiResult: { status: CycleKpiStatus.AwaitingConfirm, items: [], achieved: true },
+      } as unknown as Partial<ProjectCycleDocument>;
+      const supervised = { ...project, supervisorIds: [supervisorId] } as unknown as ProjectDocument;
+      const leader = makeService({ cycle: accepted, project: supervised });
+      await expect(leader.service.confirmKpi(actor, projectId.toString(), cycleId.toString(), {})).rejects.toBeInstanceOf(ForbiddenException);
+
+      const ok = makeService({ cycle: accepted, project: supervised, updatedCycle: { ...accepted, kpiResult: { items: [], status: CycleKpiStatus.Confirmed } } });
+      const supervisor = { ...actor, userId: supervisorId.toString(), role: WorkspaceRole.Admin };
+      await ok.service.confirmKpi(supervisor, projectId.toString(), cycleId.toString(), { note: 'Đồng ý' });
+      expect((ok.cycles.findOneAndUpdate as jest.Mock).mock.calls[0][1].$set).toEqual(expect.objectContaining({
+        'kpiResult.status': CycleKpiStatus.Confirmed,
+        'kpiResult.confirmNote': 'Đồng ý',
+      }));
+    });
   });
 });

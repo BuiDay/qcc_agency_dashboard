@@ -8,6 +8,8 @@ export enum ErrorCode {
   InvalidTaskTransition = 'INVALID_TASK_TRANSITION',
   TaskReschedulePending = 'TASK_RESCHEDULE_PENDING',
   TaskRescheduleNeedsSupervisor = 'TASK_RESCHEDULE_NEEDS_SUPERVISOR',
+  TaskContentTypeRequired = 'TASK_CONTENT_TYPE_REQUIRED',
+  TaskNotAirable = 'TASK_NOT_AIRABLE',
   ProjectCycleActiveExists = 'PROJECT_CYCLE_ACTIVE_EXISTS',
   ProjectCycleRequired = 'PROJECT_CYCLE_REQUIRED',
   ProjectCycleDateOutOfRange = 'PROJECT_CYCLE_DATE_OUT_OF_RANGE',

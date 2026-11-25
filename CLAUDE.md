@@ -45,7 +45,8 @@ statusType cố định: todo, in_progress, internal_review, client_review, revi
 - Tiếp nhận ở todo → tự sang in_progress. Khách duyệt đạt → done.
 - Chuỗi công việc (VD Brief → Design): mỗi người/hạn/lần duyệt riêng = 1 task; task sau có `previousTaskId` trỏ task trước (cùng dự án).
 (tên cột đổi được, logic luôn dựa vào statusType).
-- Task có `taskType`: `normal` (công việc) hoặc `publication` (lịch lên bài). Hai loại dùng chung workflow/status; task publication có `airAt` riêng, không dùng `dueDate` thay cho giờ air.
+- Task có `taskType`: `normal` (công việc) hoặc `publication` (lịch lên bài). Hai loại dùng chung workflow/status; task publication có `airAt` riêng, không dùng `dueDate` thay cho giờ air,
+  bắt buộc `contentType` (post|video) và được bấm "Xác nhận đã air" (airedAt) – chỉ bài đã air mới tính KPI đợt (kpiTargets).
 - Task mới bắt buộc thuộc đợt active; không có đợt active thì không được tạo task.
 - Giao task → acceptance = pending. Nhân viên "Tiếp nhận" hoặc "Báo bận + lý do" → Leader được báo, giao lại.
 - Nhân viên nộp duyệt kèm file (version v1, v2...) → Leader duyệt nội bộ: đạt → client_review; trả về → revision (revisionCount +1).
@@ -69,9 +70,11 @@ projectCycles{workspaceId,projectId,name,sequence,createdBy,startDate,acceptance
   status:active|accepted,delayRequests[{reason,requestedBy,requestedAt,status,
     reviewedBy,reviewedAt,reviewNote,previousAcceptanceDueDate,newAcceptanceDueDate,dateSetBy,dateSetAt}],
   acceptedAt,acceptedBy,acceptanceNote,
-  reportSnapshot{taskCount,completedCount,overdueCount,statusCounts[],assigneeCounts[]}}
+  reportSnapshot{taskCount,completedCount,overdueCount,statusCounts[],assigneeCounts[]},
+  kpiTargets[{contentType,target}], kpiResult{items[{contentType,target,planned,aired}],achieved,status,confirmedBy,confirmedAt}}
 lists{workspaceId,projectId,name,statusType,position}
-tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,taskType:normal|publication,airAt?,listId,position,
+tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,taskType:normal|publication,airAt?,
+  contentType?:post|video,airedAt?,airedBy?,airedUrl,listId,position,
   title,description,statusType,ownerId,collaboratorIds[],
   labelIds[],startDate,dueDate,completedAt,checklist[{text,done,assigneeId,dueDate}],
   acceptance{status:pending|accepted|declined,at,reason},approvalStatus,reviewHistory[],

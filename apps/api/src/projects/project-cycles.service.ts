@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,7 +9,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import {
   AcceptanceStatus,
   Action,
+  ContentType,
   CycleDelayStatus,
+  CycleKpiStatus,
   ErrorCode,
   ProjectCycleStatus,
   TaskApprovalStatus,
@@ -23,7 +26,12 @@ import { Member } from '../members/schemas/member.schema';
 import { NotificationsService } from '../notifications/notifications.service';
 import { Task } from '../tasks/schemas/task.schema';
 import { Activity } from '../tasks/schemas/activity.schema';
-import { CreateProjectCycleDto } from './dto/create-project-cycle.dto';
+import {
+  ConfirmCycleKpiDto,
+  CreateProjectCycleDto,
+  CycleKpiTargetDto,
+  UpdateCycleKpiTargetsDto,
+} from './dto/create-project-cycle.dto';
 import {
   AcceptProjectCycleDto,
   RequestCycleDelayDto,
@@ -140,10 +148,117 @@ export class ProjectCyclesService {
     if (activeCycle) {
       await this.ensureCycleReportTasks(actor, project, activeCycle);
     }
+    // Đợt đang chạy: tiến độ KPI tính trực tiếp từ task (đợt đã nghiệm thu dùng kpiResult đã chốt)
+    const withKpi = await Promise.all(
+      cycles.map(async (cycle) =>
+        cycle.status === ProjectCycleStatus.Active && cycle.kpiTargets?.length
+          ? { ...cycle, kpiProgress: await this.kpiProgress(actor.workspaceId, cycle) }
+          : cycle,
+      ),
+    );
     if (this.canReadReports(actor, project)) {
-      return cycles;
+      return withKpi;
     }
-    return cycles.map((cycle) => this.withoutReport(cycle));
+    return withKpi.map((cycle) => this.withoutReport(cycle));
+  }
+
+  /** Leader/Admin sửa mục tiêu KPI khi đợt đang chạy */
+  async updateKpiTargets(actor: Actor, projectId: string, cycleId: string, dto: UpdateCycleKpiTargetsDto) {
+    const { project, cycle } = await this.getCycle(actor, projectId, cycleId);
+    this.assertCanManage(actor, project);
+    this.assertActive(cycle);
+    const kpiTargets = this.normalizeKpiTargets(dto.kpiTargets);
+    const updated = await this.cycles
+      .findOneAndUpdate(
+        { _id: cycle._id, workspaceId: new Types.ObjectId(actor.workspaceId), status: ProjectCycleStatus.Active },
+        { $set: { kpiTargets } },
+        { new: true, runValidators: true },
+      )
+      .lean()
+      .exec();
+    if (!updated) throw new ConflictException(ErrorCode.InvalidTaskTransition);
+    return { ...updated, kpiProgress: await this.kpiProgress(actor.workspaceId, updated) };
+  }
+
+  /** Người giám sát chốt KPI của đợt đã nghiệm thu → KPI được ghi nhận chính thức */
+  async confirmKpi(actor: Actor, projectId: string, cycleId: string, dto: ConfirmCycleKpiDto) {
+    const { project, cycle } = await this.getCycle(actor, projectId, cycleId);
+    if (!(project.supervisorIds ?? []).some((id) => id.toString() === actor.userId)) {
+      throw new ForbiddenException(ErrorCode.Forbidden);
+    }
+    if (cycle.status !== ProjectCycleStatus.Accepted || cycle.kpiResult?.status !== CycleKpiStatus.AwaitingConfirm) {
+      throw new ConflictException(ErrorCode.InvalidTaskTransition);
+    }
+    const updated = await this.cycles
+      .findOneAndUpdate(
+        { _id: cycle._id, workspaceId: new Types.ObjectId(actor.workspaceId), 'kpiResult.status': CycleKpiStatus.AwaitingConfirm },
+        {
+          $set: {
+            'kpiResult.status': CycleKpiStatus.Confirmed,
+            'kpiResult.confirmedBy': new Types.ObjectId(actor.userId),
+            'kpiResult.confirmedAt': new Date(),
+            'kpiResult.confirmNote': dto.note?.trim() ?? '',
+          },
+        },
+        { new: true, runValidators: true },
+      )
+      .exec();
+    if (!updated) throw new ConflictException(ErrorCode.InvalidTaskTransition);
+    await this.notifications.createForUsers(
+      actor,
+      project.leaderIds,
+      { projectId: project._id, projectCycleId: cycle._id },
+      'project_cycle.kpi_confirmed',
+      'KPI đợt đã được chốt',
+      `Người giám sát đã chốt KPI đợt "${cycle.name}" của dự án "${project.name}": ${this.kpiSummary(updated.kpiResult!.items)}.`,
+    );
+    return this.canReadReports(actor, project) ? updated : this.withoutReport(updated.toObject?.() ?? updated);
+  }
+
+  /** Bỏ mục tiêu 0, mỗi loại nội dung 1 dòng, theo thứ tự enum */
+  private normalizeKpiTargets(targets: CycleKpiTargetDto[] = []) {
+    const byType = new Map(targets.filter((item) => item.target > 0).map((item) => [item.contentType, item.target]));
+    return Object.values(ContentType)
+      .filter((type) => byType.has(type))
+      .map((contentType) => ({ contentType, target: byType.get(contentType)! }));
+  }
+
+  /**
+   * Tiến độ KPI: theo từng loại nội dung có mục tiêu – số task lịch lên bài trong đợt (planned)
+   * và số đã được xác nhận air (aired).
+   */
+  async kpiProgress(workspaceId: string, cycle: Pick<ProjectCycle, 'kpiTargets'> & { _id: Types.ObjectId }) {
+    if (!cycle.kpiTargets?.length) return [];
+    const counts = await this.tasks
+      .aggregate<{ _id: ContentType; planned: number; aired: number }>([
+        {
+          $match: {
+            workspaceId: new Types.ObjectId(workspaceId),
+            cycleId: cycle._id,
+            archived: { $ne: true },
+            taskType: TaskType.Publication,
+          },
+        },
+        {
+          $group: {
+            _id: '$contentType',
+            planned: { $sum: 1 },
+            aired: { $sum: { $cond: [{ $ifNull: ['$airedAt', false] }, 1, 0] } },
+          },
+        },
+      ])
+      .exec();
+    const byType = new Map(counts.map((item) => [item._id, item]));
+    return cycle.kpiTargets.map(({ contentType, target }) => ({
+      contentType,
+      target,
+      planned: byType.get(contentType)?.planned ?? 0,
+      aired: byType.get(contentType)?.aired ?? 0,
+    }));
+  }
+
+  private kpiSummary(items: { contentType: ContentType; target: number; aired: number }[]) {
+    return items.map((item) => `${item.aired}/${item.target} ${item.contentType === ContentType.Video ? 'video' : 'post'}`).join(', ');
   }
 
   async create(actor: Actor, projectId: string, dto: CreateProjectCycleDto) {
@@ -185,6 +300,7 @@ export class ProjectCyclesService {
         startDate: dto.startDate,
         acceptanceDueDate: dto.acceptanceDueDate,
         status: ProjectCycleStatus.Active,
+        kpiTargets: this.normalizeKpiTargets(dto.kpiTargets),
       });
     } catch (error) {
       if (this.isDuplicateKeyError(error)) {
@@ -464,6 +580,19 @@ export class ProjectCyclesService {
         ...counts,
       })),
     };
+    // KPI: chốt số liệu lúc nghiệm thu. Dự án có giám sát → chờ giám sát chốt mới ghi nhận chính thức.
+    const kpiItems = await this.kpiProgress(actor.workspaceId, cycle);
+    const supervised = (project.supervisorIds ?? []).length > 0;
+    const kpiResult = kpiItems.length
+      ? {
+          items: kpiItems,
+          achieved: kpiItems.every((item) => item.aired >= item.target),
+          recordedAt: acceptedAt,
+          status: supervised ? CycleKpiStatus.AwaitingConfirm : CycleKpiStatus.Confirmed,
+          ...(supervised ? {} : { confirmedBy: new Types.ObjectId(actor.userId), confirmedAt: acceptedAt }),
+          confirmNote: '',
+        }
+      : undefined;
     const updated = await this.cycles
       .findOneAndUpdate(
         {
@@ -478,12 +607,23 @@ export class ProjectCyclesService {
             acceptedBy: new Types.ObjectId(actor.userId),
             acceptanceNote: dto.note?.trim() ?? '',
             reportSnapshot,
+            ...(kpiResult ? { kpiResult } : {}),
           },
         },
         { new: true, runValidators: true },
       )
       .exec();
     if (!updated) throw new ConflictException(ErrorCode.ProjectCycleActiveExists);
+    if (kpiResult?.status === CycleKpiStatus.AwaitingConfirm) {
+      await this.notifications.createForUsers(
+        actor,
+        project.supervisorIds,
+        { projectId: project._id, projectCycleId: cycle._id },
+        'project_cycle.kpi_confirm_requested',
+        'Cần chốt KPI đợt',
+        `Đợt "${cycle.name}" của dự án "${project.name}" đã nghiệm thu: ${this.kpiSummary(kpiResult.items)}${kpiResult.achieved ? ' – đạt KPI' : ' – CHƯA đạt KPI'}. KPI chỉ được ghi nhận sau khi bạn chốt.`,
+      );
+    }
     if (this.canReadReports(actor, project)) return updated;
     return this.withoutReport(updated.toObject?.() ?? updated);
   }

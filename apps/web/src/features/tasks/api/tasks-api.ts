@@ -2,6 +2,7 @@ import {
   AttachmentKind,
   AttachmentProvider,
   AcceptanceStatus,
+  ContentType,
   DueDateChangeSource,
   DueDateChangeStatus,
   OPEN_DUE_DATE_STATUSES,
@@ -21,6 +22,12 @@ export interface ApiTask {
   previousTaskId?: string;
   taskType?: TaskType;
   airAt?: string;
+  /** Loại nội dung của lịch lên bài (post/video) – đếm KPI đợt */
+  contentType?: ContentType;
+  /** Đã xác nhận air */
+  airedAt?: string;
+  airedBy?: string;
+  airedUrl?: string;
   ownerId: string;
   collaboratorIds: string[];
   statusType: TaskStatusType;
@@ -89,6 +96,7 @@ interface TaskFields {
   dueDate?: string | null;
   taskType?: TaskType;
   airAt?: string | null;
+  contentType?: ContentType | null;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -131,6 +139,7 @@ export function createTask(input: {
   dueDate?: string;
   taskType?: TaskType;
   airAt?: string;
+  contentType?: ContentType;
   previousTaskId?: string;
   reviewerId?: string;
 }) {
@@ -232,6 +241,14 @@ export function moveTask(
 export function acceptTask(taskId: string) {
   return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/accept`, {
     method: 'POST',
+  });
+}
+
+/** Xác nhận đã air (aired=false để huỷ) – chỉ bài đã air mới tính KPI đợt */
+export function markTaskAired(taskId: string, aired: boolean, url = '') {
+  return request<ApiTask>(`/tasks/${encodeURIComponent(taskId)}/aired`, {
+    method: 'POST',
+    body: JSON.stringify({ aired, url }),
   });
 }
 

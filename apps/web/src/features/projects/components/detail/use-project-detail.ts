@@ -3,6 +3,7 @@
 // Dữ liệu + quyền + thao tác của trang chi tiết dự án. Không chứa giao diện.
 import {
   AcceptanceStatus,
+  ContentType,
   ProjectCycleStatus,
   STAFF_LOCKED_STATUSES,
   TaskStatusType,
@@ -15,8 +16,10 @@ import { useAuth } from '@/features/auth/auth-provider';
 import {
   acceptProjectCycle,
   ApiProject,
+  ApiCycleKpiTarget,
   ApiProjectCycle,
   ApiProjectTeamMember,
+  confirmCycleKpi,
   createProjectCycle,
   getProject,
   getProjectCycles,
@@ -24,6 +27,7 @@ import {
   requestCycleDelay,
   reviewCycleDelay,
   setCycleAcceptanceDate,
+  updateCycleKpiTargets,
 } from '@/features/projects/api/projects-api';
 import {
   addAttachment,
@@ -50,6 +54,8 @@ export interface TaskDraft {
   taskType: TaskType;
   /** giá trị datetime-local */
   airAt: string;
+  /** Loại nội dung của lịch lên bài ('' = chưa chọn) */
+  contentType: ContentType | '';
   /** Task trước khi tạo "task tiếp theo" ('' = không liên kết) */
   previousTaskId: string;
   /** Link tài liệu dán khi tạo task (mỗi dòng 1 link) */
@@ -66,6 +72,7 @@ export const EMPTY_DRAFT: TaskDraft = {
   dueDate: '',
   taskType: TaskType.Normal,
   airAt: '',
+  contentType: '',
   previousTaskId: '',
   links: '',
   reviewerId: '',
@@ -209,7 +216,7 @@ export function useProjectDetail(projectId: string) {
     return ok;
   }
 
-  function createCycle(input: { name: string; startDate: string; acceptanceDueDate: string }) {
+  function createCycle(input: { name: string; startDate: string; acceptanceDueDate: string; kpiTargets: ApiCycleKpiTarget[] }) {
     let createdId = '';
     return withCycleSaving(
       async () => {
@@ -217,6 +224,7 @@ export function useProjectDetail(projectId: string) {
           name: input.name,
           startDate: cycleDateToIso(input.startDate) ?? '',
           acceptanceDueDate: cycleDateToIso(input.acceptanceDueDate) ?? '',
+          kpiTargets: input.kpiTargets,
         });
         createdId = created._id;
         setSelectedCycleId(created._id);
@@ -247,6 +255,16 @@ export function useProjectDetail(projectId: string) {
         )
       : Promise.resolve(false);
 
+  const updateKpiTargets = (kpiTargets: ApiCycleKpiTarget[]) =>
+    activeCycle
+      ? withCycleSaving(() => updateCycleKpiTargets(projectId, activeCycle._id, kpiTargets), 'Đã cập nhật KPI đợt.')
+      : Promise.resolve(false);
+
+  const confirmKpi = (note: string) =>
+    selectedCycle
+      ? withCycleSaving(() => confirmCycleKpi(projectId, selectedCycle._id, note), 'Đã chốt KPI đợt.')
+      : Promise.resolve(false);
+
   const acceptCycle = (note: string) =>
     activeCycle && incompleteCount === 0
       ? withCycleSaving(() => acceptProjectCycle(projectId, activeCycle._id, note), 'Đợt đã được nghiệm thu và lưu báo cáo.')
@@ -265,6 +283,10 @@ export function useProjectDetail(projectId: string) {
   async function saveTask(draft: TaskDraft, editing: ApiTask | null): Promise<ApiTask | null> {
     if (!canMutateTasks || !draft.title.trim() || !draft.ownerId) return null;
     const airAt = dateTimeToIso(draft.airAt);
+    if (draft.taskType === TaskType.Publication && !draft.contentType) {
+      toast.error('Lịch lên bài cần chọn loại nội dung: Post hoặc Video.');
+      return null;
+    }
     if (draft.taskType === TaskType.Publication && !airAt) {
       toast.error('Lịch lên bài cần có ngày và giờ air.');
       return null;
@@ -272,7 +294,8 @@ export function useProjectDetail(projectId: string) {
     const dueDate = dueDateToIso(draft.dueDate);
     const activeIds = new Set(taskMembers.filter((person) => person.active).map((person) => person.userId));
     const collaboratorIds = draft.collaboratorIds.filter((id) => id !== draft.ownerId && activeIds.has(id));
-    const publication = draft.taskType === TaskType.Publication && airAt ? { airAt } : {};
+    const publication =
+      draft.taskType === TaskType.Publication && airAt ? { airAt, ...(draft.contentType ? { contentType: draft.contentType } : {}) } : {};
     try {
       const saved = editing
         ? await updateTask(editing._id, {
@@ -398,7 +421,7 @@ export function useProjectDetail(projectId: string) {
     // tiện ích
     memberName, memberRole, load,
     // thao tác
-    createCycle, requestDelay, reviewDelay, setDelayDate, acceptCycle,
+    createCycle, requestDelay, reviewDelay, setDelayDate, acceptCycle, updateKpiTargets, confirmKpi,
     saveTask, runTaskAction, move, archive, setAttachmentCount, setCommentCount, roleOf,
   };
 }

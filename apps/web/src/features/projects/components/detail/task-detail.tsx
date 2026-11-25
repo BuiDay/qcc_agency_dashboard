@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { AcceptanceStatus, DueDateChangeStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType } from '@qcc/shared';
+import { AcceptanceStatus, CONTENT_TYPE_LABELS, DueDateChangeStatus, TASK_STATUS_ORDER, TaskStatusType, TaskType } from '@qcc/shared';
 import { Archive, Link2, Pencil, Plus } from 'lucide-react';
-import { pendingDueDateRequest, rescheduleTask, reviewRescheduleRequest, type ApiTask } from '@/features/tasks/api/tasks-api';
+import { markTaskAired, pendingDueDateRequest, rescheduleTask, reviewRescheduleRequest, type ApiTask } from '@/features/tasks/api/tasks-api';
+import { TaskAiredPanel } from './task-aired-panel';
 import { RescheduleRequestPanel } from '@/features/tasks/components/reschedule-request-panel';
 import { DueDateHistory } from '@/features/tasks/components/due-date-history';
 import { RescheduleButton } from '@/features/tasks/components/reschedule-button';
@@ -106,6 +107,18 @@ export function TaskDetail(props: TaskDetailProps) {
           }
         />
 
+        <TaskAiredPanel
+          task={task}
+          canMark={canMutateTasks && (canManageTasks || isOwner)}
+          busy={busyTaskId === task._id}
+          nameOf={detail.memberName}
+          onMark={(aired, url) =>
+            detail
+              .runTaskAction(task._id, () => markTaskAired(task._id, aired, url), aired ? 'Đã xác nhận bài đã air – tính vào KPI đợt' : 'Đã huỷ xác nhận air')
+              .then(Boolean)
+          }
+        />
+
         <TaskWorkflowPanel key={`${task._id}-${task.statusType}-${task.acceptance.status}`} task={task} detail={detail} />
 
         <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-2.5 text-sm">
@@ -183,6 +196,7 @@ export function TaskDetail(props: TaskDetailProps) {
             </span>
           </Meta>
           {isPublication ? <Meta label="Ngày giờ air">{formatDateTime(task.airAt)}</Meta> : null}
+          {isPublication ? <Meta label="Loại nội dung">{task.contentType ? CONTENT_TYPE_LABELS[task.contentType] : <span className="text-danger">Chưa chọn – sửa task để chọn Post/Video</span>}</Meta> : null}
           {selectedCycle ? <Meta label="Đợt">{selectedCycle.name}</Meta> : null}
           <Meta label="Số lần sửa">{task.revisionCount}</Meta>
           {task.submissionNote ? <Meta label="Ghi chú nộp duyệt">{task.submissionNote}</Meta> : null}

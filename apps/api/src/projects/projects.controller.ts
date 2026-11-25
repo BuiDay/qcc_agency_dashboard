@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -19,7 +20,11 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectsService } from './projects.service';
 import { ProjectCyclesService } from './project-cycles.service';
-import { CreateProjectCycleDto } from './dto/create-project-cycle.dto';
+import {
+  ConfirmCycleKpiDto,
+  CreateProjectCycleDto,
+  UpdateCycleKpiTargetsDto,
+} from './dto/create-project-cycle.dto';
 import {
   AcceptProjectCycleDto,
   RequestCycleDelayDto,
@@ -139,6 +144,30 @@ export class ProjectsController {
     @Body() dto: SetCycleAcceptanceDateDto,
   ) {
     return this.cycles.setAcceptanceDate(actor, id, cycleId, requestId, dto);
+  }
+
+  /** Sửa mục tiêu KPI (số post / video) của đợt đang chạy */
+  @Put(':id/cycles/:cycleId/kpi-targets')
+  @RequirePermission(Action.ProjectCyclesManage)
+  updateCycleKpiTargets(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('cycleId') cycleId: string,
+    @Body() dto: UpdateCycleKpiTargetsDto,
+  ) {
+    return this.cycles.updateKpiTargets(actor, id, cycleId, dto);
+  }
+
+  /** Người giám sát chốt KPI của đợt đã nghiệm thu */
+  @Post(':id/cycles/:cycleId/kpi-confirm')
+  @RequirePermission(Action.ProjectCyclesConfirmKpi)
+  confirmCycleKpi(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('cycleId') cycleId: string,
+    @Body() dto: ConfirmCycleKpiDto,
+  ) {
+    return this.cycles.confirmKpi(actor, id, cycleId, dto);
   }
 
   @Post(':id/cycles/:cycleId/accept')

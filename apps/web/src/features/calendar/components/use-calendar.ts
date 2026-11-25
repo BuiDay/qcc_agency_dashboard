@@ -2,6 +2,7 @@
 
 // Dữ liệu lịch tổng: tải theo tháng đang xem, lọc phía giao diện (dự án / người / loại / việc của tôi).
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { WorkspaceRole } from '@qcc/shared';
 import { useAuth } from '@/features/auth/auth-provider';
 import { CalendarTask, listCalendarTasks } from '@/features/calendar/api/calendar-api';
 import { buildCalendarMonths, CalendarFilter, taskEvents } from '@/features/tasks/lib/calendar-grid';
@@ -22,7 +23,9 @@ function shiftMonth(monthKey: string, delta: number) {
 }
 
 export function useCalendar() {
-  const { user } = useAuth();
+  const { user, member } = useAuth();
+  /** Lịch tổng chỉ dành cho Admin */
+  const allowed = member?.role === WorkspaceRole.Admin;
   const [monthKey, setMonthKey] = useState(() => todayKey().slice(0, 7));
   const [tasks, setTasks] = useState<CalendarTask[] | null>(null);
   const [error, setError] = useState('');
@@ -32,13 +35,14 @@ export function useCalendar() {
   const [mine, setMine] = useState(false);
 
   const load = useCallback(() => {
+    if (!allowed) return;
     const { from, to } = monthRange(monthKey);
     setTasks(null);
     setError('');
     listCalendarTasks(from, to)
       .then(setTasks)
       .catch((loadError) => setError(getErrorMessage(loadError)));
-  }, [monthKey]);
+  }, [monthKey, allowed]);
   useEffect(load, [load]);
 
   // Lựa chọn lọc lấy từ dữ liệu tháng đang xem
@@ -70,7 +74,7 @@ export function useCalendar() {
   const filtersActive = projectId !== ALL || ownerId !== ALL || mine || kind !== 'all';
 
   return {
-    monthKey, month, events, loading: tasks === null && !error, error, reload: load,
+    allowed, monthKey, month, events, loading: tasks === null && !error, error, reload: load,
     hasAny: Boolean(tasks?.length),
     prev: () => setMonthKey((key) => shiftMonth(key, -1)),
     next: () => setMonthKey((key) => shiftMonth(key, 1)),

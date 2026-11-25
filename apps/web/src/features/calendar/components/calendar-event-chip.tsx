@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { TaskStatusType } from '@qcc/shared';
+import { CONTENT_TYPE_LABELS } from '@qcc/shared';
 import { Radio } from 'lucide-react';
 import type { CalendarTask } from '@/features/calendar/api/calendar-api';
 import { isOverdue, STATUS_STYLES, StatusDot } from '@/features/tasks/components/task-status';
@@ -15,7 +15,6 @@ import { cn } from '@/lib/utils';
 export function CalendarEventChip({ event, compact = false }: { event: CalendarEvent<CalendarTask>; compact?: boolean }) {
   const { task, kind, at } = event;
   const late = kind === 'due' && isOverdue(task);
-  const done = task.statusType === TaskStatusType.Done;
   return (
     <Link
       href={`/projects/${task.projectId}?task=${task._id}`}
@@ -24,7 +23,6 @@ export function CalendarEventChip({ event, compact = false }: { event: CalendarE
         'flex w-full min-w-0 gap-1.5 overflow-hidden rounded-md text-left leading-tight transition hover:brightness-95',
         compact ? 'px-1.5 py-1 text-[11px]' : 'px-2.5 py-2 text-sm',
         STATUS_STYLES[task.statusType].soft,
-        done && 'opacity-60',
       )}
     >
       {/* Vạch màu dự án */}
@@ -33,9 +31,11 @@ export function CalendarEventChip({ event, compact = false }: { event: CalendarE
         <span className="flex items-center gap-1 font-semibold">
           <StatusDot status={task.statusType} className="size-1.5 shrink-0" />
           {kind === 'air' ? (
-            <span className="inline-flex shrink-0 items-center gap-0.5 text-primary"><Radio className="size-3" />{formatTime(at)}</span>
+            <span className="inline-flex shrink-0 items-center gap-0.5 text-primary">
+              <Radio className="size-3" />{formatTime(at)}{task.contentType ? ` · ${CONTENT_TYPE_LABELS[task.contentType]}` : ''}
+            </span>
           ) : null}
-          <span className={cn('truncate', late && 'text-danger', done && 'line-through')}>{task.title}</span>
+          <span className={cn('truncate', late && 'text-danger')}>{task.title}</span>
         </span>
         <span className="block truncate text-muted-foreground">
           {task.projectName}{compact ? '' : ` · ${task.ownerName}`}

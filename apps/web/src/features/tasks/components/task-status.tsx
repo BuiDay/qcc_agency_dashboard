@@ -39,7 +39,7 @@ export function TaskChip({
   children,
   className,
 }: {
-  tone?: 'muted' | 'danger' | 'warning' | 'primary' | 'violet';
+  tone?: 'muted' | 'danger' | 'warning' | 'primary' | 'violet' | 'success';
   children: React.ReactNode;
   className?: string;
 }) {
@@ -49,6 +49,7 @@ export function TaskChip({
     warning: 'bg-amber-400 text-amber-950',
     primary: 'bg-sky-500 text-white',
     violet: 'bg-violet-500 text-white',
+    success: 'bg-emerald-500 text-white',
   };
   return (
     <span className={cn('inline-flex h-5 items-center rounded-full px-2 text-[11px] font-bold whitespace-nowrap', tones[tone], className)}>

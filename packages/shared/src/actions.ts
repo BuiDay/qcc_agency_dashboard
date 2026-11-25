@@ -20,6 +20,8 @@ export enum Action {
   TasksMove = 'tasks:move',
   TasksReschedule = 'tasks:reschedule',
   TasksRescheduleReview = 'tasks:reschedule-review',
+  /** Xác nhận bài đã air (đếm KPI đợt) */
+  TasksMarkAired = 'tasks:mark-aired',
   TasksAttachmentsAdd = 'tasks:attachments:add',
   TasksAttachmentsRemove = 'tasks:attachments:remove',
   TasksCommentCreate = 'tasks:comments:create',
@@ -39,6 +41,10 @@ export enum Action {
   NotificationsRead = 'notifications:read',
   NotificationsUpdate = 'notifications:update',
   WorkloadRead = 'workload:read',
+  /** Người giám sát chốt KPI của đợt đã nghiệm thu */
+  ProjectCyclesConfirmKpi = 'project-cycles:confirm-kpi',
+  /** Lịch tổng mọi dự án (chỉ Admin) */
+  CalendarRead = 'calendar:read',
   /** Trang Tổng quan (chỉ Admin) */
   DashboardRead = 'dashboard:read',
 }

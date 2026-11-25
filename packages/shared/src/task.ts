@@ -75,6 +75,17 @@ export enum DueDateChangeStatus {
 /** Yêu cầu dời deadline còn đang xử lý (chưa có kết quả cuối) */
 export const OPEN_DUE_DATE_STATUSES: DueDateChangeStatus[] = [DueDateChangeStatus.Pending, DueDateChangeStatus.LeaderApproved];
 
+/** Loại nội dung của task lịch lên bài – dùng đếm KPI đợt (số post, số video đã air) */
+export enum ContentType {
+  Post = 'post',
+  Video = 'video',
+}
+
+export const CONTENT_TYPE_LABELS: Record<ContentType, string> = {
+  [ContentType.Post]: 'Post',
+  [ContentType.Video]: 'Video',
+};
+
 export enum TaskType {
   Normal = 'normal',
   Publication = 'publication',

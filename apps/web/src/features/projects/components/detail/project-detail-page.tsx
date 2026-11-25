@@ -100,6 +100,7 @@ export function ProjectDetailPage() {
       dueDate: toDateKey(task.dueDate),
       taskType: task.taskType ?? EMPTY_DRAFT.taskType,
       airAt: toDateTimeInput(task.airAt),
+      contentType: task.contentType ?? '',
       previousTaskId: task.previousTaskId ?? '',
       links: '',
       reviewerId: task.reviewerId ?? '',

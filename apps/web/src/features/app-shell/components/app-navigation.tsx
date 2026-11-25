@@ -46,7 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/dashboard', label: 'Tổng quan', icon: LayoutDashboard, adminOnly: true },
   { href: '/my-tasks', label: 'Việc của tôi', icon: Home, mobile: true },
   { href: '/projects', label: 'Dự án', icon: FolderKanban, mobile: true },
-  { href: '/calendar', label: 'Lịch', icon: CalendarDays },
+  { href: '/calendar', label: 'Lịch tổng', icon: CalendarDays, adminOnly: true },
   { href: '/notifications', label: 'Thông báo', icon: Bell, mobile: true },
   { href: '/workload', label: 'Workload', icon: ChartNoAxesColumn },
   { href: '/team', label: 'Nhân sự', icon: UsersRound, adminOnly: true },

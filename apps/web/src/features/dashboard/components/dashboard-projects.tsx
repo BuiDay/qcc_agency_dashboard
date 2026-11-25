@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { CONTENT_TYPE_LABELS } from '@qcc/shared';
 import { FolderKanban } from 'lucide-react';
 import type { DashboardOverview } from '@/features/dashboard/api/dashboard-api';
 import { EmptyState } from '@/components/app/empty-state';
@@ -51,6 +52,21 @@ export function DashboardProjects({ projects }: { projects: DashboardOverview['p
                         <span className={cn('block truncate text-xs', label.tone)}>
                           {project.cycle ? `${project.cycle.name} · ` : ''}{label.text}
                         </span>
+                        {project.kpi?.length ? (
+                          <span className="mt-0.5 flex flex-wrap gap-1">
+                            {project.kpi.map((item) => (
+                              <span
+                                key={item.contentType}
+                                className={cn(
+                                  'rounded px-1.5 text-[10px] font-bold tabular-nums',
+                                  item.aired >= item.target ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-50 text-primary',
+                                )}
+                              >
+                                KPI {CONTENT_TYPE_LABELS[item.contentType]} {item.aired}/{item.target}
+                              </span>
+                            ))}
+                          </span>
+                        ) : null}
                       </span>
                     </span>
                     <span className="justify-self-end lg:justify-self-start">

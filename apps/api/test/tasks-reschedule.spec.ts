@@ -235,4 +235,29 @@ describe('TasksService.reschedule (dời deadline)', () => {
       expect((taskModel.findOneAndUpdate as jest.Mock).mock.calls[0][1].$set).toEqual({ dueDate: newDue, acceptance: { status: AcceptanceStatus.Pending } });
     });
   });
+
+  describe('xác nhận đã air', () => {
+    it('chỉ lịch lên bài đã Hoàn thành mới xác nhận được; báo Leader', async () => {
+      const notDone = setup(AcceptanceStatus.Accepted, TaskStatusType.ClientReview);
+      const draftTask = (await (notDone.taskModel.findOne as jest.Mock)().exec());
+      Object.assign(draftTask, { taskType: 'publication', contentType: 'video' });
+      await expect(notDone.service.markAired(actorOf(ownerId), taskId.toString(), { aired: true })).rejects.toBeInstanceOf(ConflictException);
+
+      const done = setup(AcceptanceStatus.Accepted, TaskStatusType.Done);
+      Object.assign(await (done.taskModel.findOne as jest.Mock)().exec(), { taskType: 'publication', contentType: 'video' });
+      await done.service.markAired(actorOf(ownerId), taskId.toString(), { aired: true, url: 'https://facebook.com/p/1' });
+      expect((done.taskModel.findOneAndUpdate as jest.Mock).mock.calls[0][1].$set).toEqual(
+        expect.objectContaining({ airedAt: expect.any(Date), airedBy: ownerId, airedUrl: 'https://facebook.com/p/1' }),
+      );
+      expect(done.notifications.createForUsers).toHaveBeenCalledWith(
+        expect.anything(), [leaderId], expect.anything(), 'task.aired', 'Bài đã air · Video', expect.stringContaining('facebook.com'),
+      );
+    });
+
+    it('người ngoài task không xác nhận được', async () => {
+      const done = setup(AcceptanceStatus.Accepted, TaskStatusType.Done);
+      Object.assign(await (done.taskModel.findOne as jest.Mock)().exec(), { taskType: 'publication', contentType: 'post' });
+      await expect(done.service.markAired(actorOf(new Types.ObjectId()), taskId.toString(), { aired: true })).rejects.toThrow();
+    });
+  });
 });

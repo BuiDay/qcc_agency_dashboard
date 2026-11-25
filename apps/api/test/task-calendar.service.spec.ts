@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { TaskType, WorkspaceRole } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { PolicyService } from '../src/common/policy/policy.service';
@@ -17,7 +17,7 @@ describe('TaskCalendarService.list', () => {
   const workspaceId = new Types.ObjectId();
   const projectId = new Types.ObjectId();
   const ownerId = new Types.ObjectId();
-  const actor = { userId: ownerId.toString(), memberId: 'm', workspaceId: workspaceId.toString(), role: WorkspaceRole.Designer };
+  const actor = { userId: ownerId.toString(), memberId: 'm', workspaceId: workspaceId.toString(), role: WorkspaceRole.Admin };
 
   function build() {
     const taskModel = { find: jest.fn().mockReturnValue(query([{ _id: new Types.ObjectId(), projectId, ownerId, title: 'Air bài Noel', taskType: TaskType.Publication }])) };
@@ -47,5 +47,12 @@ describe('TaskCalendarService.list', () => {
     const { service } = build();
     await expect(service.list(actor, { from: new Date('2026-01-01'), to: new Date('2026-06-01') })).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.list(actor, { from: new Date('2026-02-01'), to: new Date('2026-01-01') })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('chỉ Admin xem lịch tổng', async () => {
+    const { service } = build();
+    for (const role of [WorkspaceRole.Leader, WorkspaceRole.Designer]) {
+      await expect(service.list({ ...actor, role }, { from: new Date('2026-11-01'), to: new Date('2026-11-30') })).rejects.toBeInstanceOf(ForbiddenException);
+    }
   });
 });

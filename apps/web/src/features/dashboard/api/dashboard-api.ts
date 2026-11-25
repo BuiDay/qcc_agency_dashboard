@@ -1,4 +1,4 @@
-import type { DueDateChangeStatus, TaskStatusType, WorkspaceRole } from '@qcc/shared';
+import type { ContentType, DueDateChangeStatus, TaskStatusType, WorkspaceRole } from '@qcc/shared';
 
 export interface DashboardPerson {
   userId: string;
@@ -61,6 +61,8 @@ export interface DashboardOverview {
     overdue: number;
     clientReview: number;
     progress: number;
+    /** KPI đợt: đã air / mục tiêu theo loại nội dung */
+    kpi: { contentType: ContentType; target: number; planned: number; aired: number }[];
   }[];
   clientWaits: (DashboardTaskRef & { waitingDays: number })[];
   people: (DashboardPerson & { open: number; overdue: number; pending: number })[];

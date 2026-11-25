@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { TaskType } from '@qcc/shared';
+import { ContentType, TaskType } from '@qcc/shared';
 import {
   ArrayUnique,
   IsArray,
@@ -76,4 +76,9 @@ export class CreateTaskDto {
   )
   @IsDate()
   airAt?: Date | null;
+
+  /** Bắt buộc khi taskType = publication */
+  @IsOptional()
+  @IsEnum(ContentType)
+  contentType?: ContentType | null;
 }

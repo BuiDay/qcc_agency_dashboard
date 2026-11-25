@@ -9,6 +9,7 @@ import {
   ProjectCycleStatus,
   TaskStatusType,
   TASK_STATUS_ORDER,
+  TaskType,
   WorkspaceRole,
 } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
@@ -56,7 +57,7 @@ export class DashboardService {
       this.cycles.find({ workspaceId, projectId: { $in: projectIds }, status: ProjectCycleStatus.Active }).lean().exec(),
       this.tasks
         .find({ workspaceId, projectId: { $in: projectIds }, archived: { $ne: true } })
-        .select('projectId cycleId title ownerId statusType dueDate acceptance statusChangedAt dueDateHistory taskType airAt completedAt')
+        .select('projectId cycleId title ownerId statusType dueDate acceptance statusChangedAt dueDateHistory taskType airAt completedAt contentType airedAt')
         .lean()
         .exec(),
       this.tasks.countDocuments({ workspaceId, archived: { $ne: true }, completedAt: { $gte: monthStart } }).exec(),
@@ -176,6 +177,11 @@ export class DashboardService {
           overdue: list.filter(overdue).length,
           clientReview: list.filter((task) => task.statusType === TaskStatusType.ClientReview).length,
           progress: list.length ? Math.round((done / list.length) * 100) : 0,
+          // KPI đợt: số đã air / mục tiêu theo loại nội dung
+          kpi: (cycle?.kpiTargets ?? []).map(({ contentType, target }) => {
+            const items = list.filter((task) => task.taskType === TaskType.Publication && task.contentType === contentType);
+            return { contentType, target, planned: items.length, aired: items.filter((task) => task.airedAt).length };
+          }),
         };
       })
       .sort(

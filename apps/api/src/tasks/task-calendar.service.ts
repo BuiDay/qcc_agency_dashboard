@@ -15,7 +15,7 @@ const MAX_RANGE_DAYS = 62;
 
 /**
  * Lịch tổng mọi dự án đang hoạt động: hạn công việc (dueDate) + giờ air (lịch lên bài).
- * Mọi nhân sự nội bộ được xem (giống quyền xem dự án); kèm tên dự án/người phụ trách để giao diện không phải gọi thêm.
+ * Chỉ Admin xem; kèm tên dự án/người phụ trách để giao diện không phải gọi thêm.
  */
 @Injectable()
 export class TaskCalendarService {
@@ -28,7 +28,8 @@ export class TaskCalendarService {
   ) {}
 
   async list(actor: Actor, query: CalendarQueryDto) {
-    this.policy.assertCan(actor, Action.TasksRead, { workspaceId: actor.workspaceId });
+    // Chỉ Admin (Action.CalendarRead)
+    this.policy.assertCan(actor, Action.CalendarRead, { workspaceId: actor.workspaceId });
     const span = (query.to.getTime() - query.from.getTime()) / 86_400_000;
     if (span < 0 || span > MAX_RANGE_DAYS) {
       throw new BadRequestException(ErrorCode.ValidationFailed);

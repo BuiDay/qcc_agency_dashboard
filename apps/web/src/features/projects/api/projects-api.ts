@@ -1,5 +1,7 @@
 import {
+  ContentType,
   CycleDelayStatus,
+  CycleKpiStatus,
   ProjectCycleStatus,
   ProjectSupervisorAssignment,
   TaskStatusType,
@@ -61,6 +63,32 @@ export interface ApiProjectCycle {
       completedCount: number;
     }[];
   };
+  /** Mục tiêu KPI: số post / video cần air */
+  kpiTargets?: ApiCycleKpiTarget[];
+  /** Tiến độ KPI (chỉ đợt đang chạy, tính trực tiếp) */
+  kpiProgress?: ApiCycleKpiItem[];
+  /** KPI chốt khi nghiệm thu */
+  kpiResult?: {
+    items: ApiCycleKpiItem[];
+    achieved: boolean;
+    recordedAt: string;
+    status: CycleKpiStatus;
+    confirmedBy?: string;
+    confirmedAt?: string;
+    confirmNote: string;
+  };
+}
+
+export interface ApiCycleKpiTarget {
+  contentType: ContentType;
+  target: number;
+}
+
+export interface ApiCycleKpiItem extends ApiCycleKpiTarget {
+  /** Số task lịch lên bài loại này trong đợt */
+  planned: number;
+  /** Số đã xác nhận air */
+  aired: number;
 }
 
 interface ApiErrorBody {
@@ -112,7 +140,7 @@ export function getProjectCycles(projectId: string): Promise<ApiProjectCycle[]> 
 
 export function createProjectCycle(
   projectId: string,
-  input: { name: string; startDate: string; acceptanceDueDate: string },
+  input: { name: string; startDate: string; acceptanceDueDate: string; kpiTargets?: ApiCycleKpiTarget[] },
 ): Promise<ApiProjectCycle> {
   return request<ApiProjectCycle>(
     `/projects/${encodeURIComponent(projectId)}/cycles`,
@@ -153,6 +181,21 @@ export function setCycleAcceptanceDate(
   return request<ApiProjectCycle>(
     `/projects/${encodeURIComponent(projectId)}/cycles/${encodeURIComponent(cycleId)}/delay-requests/${encodeURIComponent(requestId)}/date`,
     { method: 'POST', body: JSON.stringify({ acceptanceDueDate }) },
+  );
+}
+
+export function updateCycleKpiTargets(projectId: string, cycleId: string, kpiTargets: ApiCycleKpiTarget[]): Promise<ApiProjectCycle> {
+  return request<ApiProjectCycle>(
+    `/projects/${encodeURIComponent(projectId)}/cycles/${encodeURIComponent(cycleId)}/kpi-targets`,
+    { method: 'PUT', body: JSON.stringify({ kpiTargets }) },
+  );
+}
+
+/** Người giám sát chốt KPI đợt đã nghiệm thu */
+export function confirmCycleKpi(projectId: string, cycleId: string, note = ''): Promise<ApiProjectCycle> {
+  return request<ApiProjectCycle>(
+    `/projects/${encodeURIComponent(projectId)}/cycles/${encodeURIComponent(cycleId)}/kpi-confirm`,
+    { method: 'POST', body: JSON.stringify({ note }) },
   );
 }
 

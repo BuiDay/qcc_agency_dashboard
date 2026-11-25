@@ -9,6 +9,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import {
   AcceptanceStatus,
   Action,
+  CONTENT_TYPE_LABELS,
+  ContentType,
   DueDateChangeSource,
   DELIVERED_STATUSES,
   DueDateChangeStatus,
@@ -38,7 +40,7 @@ import { ProjectsService } from '../projects/projects.service';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { ListTasksQueryDto } from './dto/list-tasks-query.dto';
 import { MoveTaskDto } from './dto/move-task.dto';
-import { RescheduleTaskDto, ReviewRescheduleDto, ReviewTaskDto } from './dto/task-action.dto';
+import { MarkAiredDto, RescheduleTaskDto, ReviewRescheduleDto, ReviewTaskDto } from './dto/task-action.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { Activity } from './schemas/activity.schema';
 import {
@@ -89,6 +91,10 @@ export class TasksService {
     if (taskType === TaskType.Normal && dto.airAt) {
       throw new BadRequestException(ErrorCode.ValidationFailed);
     }
+    // Lịch lên bài phải chọn loại nội dung (post/video) để đếm KPI đợt
+    if (taskType === TaskType.Publication && !dto.contentType) {
+      throw new BadRequestException(ErrorCode.TaskContentTypeRequired);
+    }
 
     const projectId = new Types.ObjectId(dto.projectId);
     const cycleId = await this.projectCycles.activeCycleId(
@@ -110,6 +116,7 @@ export class TasksService {
     const taskFields = { ...dto };
     delete taskFields.taskType;
     delete taskFields.airAt;
+    delete taskFields.contentType;
     delete taskFields.previousTaskId;
     delete taskFields.reviewerId;
     const position = await this.nextPosition(
@@ -125,6 +132,7 @@ export class TasksService {
       archived: false,
       taskType,
       ...(dto.airAt ? { airAt: dto.airAt } : {}),
+      ...(taskType === TaskType.Publication && dto.contentType ? { contentType: dto.contentType } : {}),
       ...(previousTaskId ? { previousTaskId } : {}),
       ...(dto.reviewerId ? { reviewerId: new Types.ObjectId(dto.reviewerId) } : {}),
       ownerId: new Types.ObjectId(dto.ownerId),
@@ -347,6 +355,9 @@ export class TasksService {
     if (taskType === TaskType.Normal && dto.airAt) {
       throw new BadRequestException(ErrorCode.ValidationFailed);
     }
+    if (taskType === TaskType.Publication && !(dto.contentType ?? task.contentType)) {
+      throw new BadRequestException(ErrorCode.TaskContentTypeRequired);
+    }
     const nextDueDate = dto.dueDate === null
       ? undefined
       : dto.dueDate ?? task.dueDate;
@@ -365,8 +376,12 @@ export class TasksService {
       unset.dueDate = 1;
     }
     if (taskType === TaskType.Normal) {
+      // Công việc thường: không có giờ air / loại nội dung / xác nhận air
       delete changes.airAt;
-      unset.airAt = 1;
+      delete changes.contentType;
+      Object.assign(unset, { airAt: 1, contentType: 1, airedAt: 1, airedBy: 1 });
+    } else if (dto.contentType === null) {
+      delete changes.contentType;
     }
     if (dto.clientId) changes.clientId = new Types.ObjectId(dto.clientId);
     if (dto.reviewerId === null) {
@@ -679,6 +694,36 @@ export class TasksService {
     return updated;
   }
 
+  /**
+   * Xác nhận bài lịch lên bài đã air (chỉ bài đã air mới tính KPI đợt).
+   * Người thực hiện hoặc Leader/Admin; task phải là lịch lên bài và đã Hoàn thành (khách đã duyệt).
+   */
+  async markAired(actor: Actor, taskId: string, dto: MarkAiredDto) {
+    const task = await this.findTask(actor, taskId);
+    const project = await this.projectForTask(actor, task);
+    this.policy.assertCan(actor, Action.TasksMarkAired, this.resource(task, project));
+    await this.projectCycles.assertTaskCycleActive(actor.workspaceId, task.projectId, task.cycleId);
+    if (task.taskType !== TaskType.Publication || (dto.aired && task.statusType !== TaskStatusType.Done)) {
+      throw new ConflictException(ErrorCode.TaskNotAirable);
+    }
+    const url = dto.url?.trim() ?? '';
+    if (url && !/^https?:\/\//i.test(url)) {
+      throw new BadRequestException(ErrorCode.ValidationFailed, 'Link bài đăng phải bắt đầu bằng http(s)://');
+    }
+    const update: UpdateQuery<Task> = dto.aired
+      ? { $set: { airedAt: new Date(), airedBy: new Types.ObjectId(actor.userId), airedUrl: url } }
+      : { $unset: { airedAt: 1, airedBy: 1 }, $set: { airedUrl: '' } };
+    const updated = await this.tasks
+      .findOneAndUpdate({ _id: task._id, workspaceId: task.workspaceId, archived: { $ne: true } }, update, { new: true, runValidators: true })
+      .exec();
+    if (!updated) throw new NotFoundException(ErrorCode.NotFound);
+    await this.log(actor, updated, dto.aired ? 'task.aired' : 'task.unaired', {
+      contentType: task.contentType,
+      ...(url ? { url } : {}),
+    });
+    return updated;
+  }
+
   /** Yêu cầu dời deadline đang xử lý (chờ Leader hoặc chờ giám sát) */
   private openDueDateRequest(task: TaskDocument) {
     return (task.dueDateHistory ?? []).find((item) => OPEN_DUE_DATE_STATUSES.includes(item.status)) as
@@ -921,6 +966,14 @@ export class TasksService {
           return send([task.ownerId], 'task.created', 'Bạn được giao task mới', `${name} vừa được chuyển cho bạn. Mở task để tiếp nhận hoặc báo bận.`);
         }
         return;
+      case 'task.aired':
+        // Báo Leader để theo dõi KPI đợt (không báo chính Leader bấm)
+        return send(
+          await leaders(),
+          type,
+          `Bài đã air · ${CONTENT_TYPE_LABELS[data.contentType as ContentType] ?? 'Nội dung'}`,
+          `${name} đã được xác nhận air.${typeof data.url === 'string' ? ` Link: ${data.url}` : ''}`,
+        );
       case 'task.accepted':
         if (data.withDueDateRequest) return; // đã có thông báo xin dời deadline
         return send(await leaders(), type, 'Task đã được tiếp nhận', `${name} đã được người phụ trách tiếp nhận và bắt đầu thực hiện.`);

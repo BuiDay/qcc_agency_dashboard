@@ -1,5 +1,7 @@
 import {
+  ContentType,
   CycleDelayStatus,
+  CycleKpiStatus,
   ProjectCycleStatus,
   TaskStatusType,
 } from '@qcc/shared';
@@ -89,6 +91,58 @@ export class CycleReportSnapshot {
   assigneeCounts!: CycleAssigneeCount[];
 }
 
+/** Mục tiêu KPI của đợt: VD 12 post, 4 video */
+@Schema({ _id: false })
+export class CycleKpiTarget {
+  @Prop({ type: String, enum: Object.values(ContentType), required: true })
+  contentType!: ContentType;
+
+  @Prop({ type: Number, required: true, min: 0 })
+  target!: number;
+}
+
+/** Kết quả 1 loại nội dung: mục tiêu / đã lên lịch / đã air */
+@Schema({ _id: false })
+export class CycleKpiItem {
+  @Prop({ type: String, enum: Object.values(ContentType), required: true })
+  contentType!: ContentType;
+
+  @Prop({ type: Number, required: true })
+  target!: number;
+
+  @Prop({ type: Number, required: true })
+  planned!: number;
+
+  @Prop({ type: Number, required: true })
+  aired!: number;
+}
+
+/** KPI chốt lúc nghiệm thu (số liệu cố định, không đổi theo task về sau) */
+@Schema({ _id: false })
+export class CycleKpiResult {
+  @Prop({ type: [CycleKpiItem], default: [] })
+  items!: CycleKpiItem[];
+
+  /** Đạt mọi mục tiêu */
+  @Prop({ type: Boolean, required: true })
+  achieved!: boolean;
+
+  @Prop({ type: Date, required: true })
+  recordedAt!: Date;
+
+  @Prop({ type: String, enum: Object.values(CycleKpiStatus), required: true })
+  status!: CycleKpiStatus;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
+  confirmedBy?: Types.ObjectId;
+
+  @Prop({ type: Date })
+  confirmedAt?: Date;
+
+  @Prop({ type: String, default: '', maxlength: 2000 })
+  confirmNote!: string;
+}
+
 @Schema({ timestamps: true, versionKey: false })
 export class ProjectCycle {
   @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'Workspace', index: true })
@@ -134,6 +188,14 @@ export class ProjectCycle {
 
   @Prop({ type: CycleReportSnapshot })
   reportSnapshot?: CycleReportSnapshot;
+
+  /** Mục tiêu KPI số lượng nội dung đã air trong đợt */
+  @Prop({ type: [CycleKpiTarget], default: [] })
+  kpiTargets!: CycleKpiTarget[];
+
+  /** Kết quả KPI chốt khi nghiệm thu */
+  @Prop({ type: CycleKpiResult })
+  kpiResult?: CycleKpiResult;
 }
 
 export const ProjectCycleSchema = SchemaFactory.createForClass(ProjectCycle);

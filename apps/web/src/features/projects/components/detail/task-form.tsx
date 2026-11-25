@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { TaskType } from '@qcc/shared';
+import { CONTENT_TYPE_LABELS, ContentType, TaskType } from '@qcc/shared';
 import { Link2, X } from 'lucide-react';
 import type { ApiProjectCycle, ApiProjectTeamMember } from '@/features/projects/api/projects-api';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { ROLE_STYLES } from '@/components/app/role';
 import { WORKSPACE_ROLE_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import type { TaskDraft } from './use-project-detail';
+import { CONTENT_TYPE_ICONS } from './cycle-kpi';
 
 interface TaskFormProps {
   mode: 'create' | 'edit';
@@ -129,7 +130,11 @@ export function TaskForm({ mode, initial, members, cycle, saving, dueDateLock, l
             <Select
               value={draft.taskType}
               onValueChange={(value) =>
-                set({ taskType: value as TaskType, airAt: value === TaskType.Publication ? draft.airAt : '' })
+                set({
+                  taskType: value as TaskType,
+                  airAt: value === TaskType.Publication ? draft.airAt : '',
+                  contentType: value === TaskType.Publication ? draft.contentType : '',
+                })
               }
             >
               <SelectTrigger className="w-full" aria-label="Loại task"><SelectValue /></SelectTrigger>
@@ -152,6 +157,31 @@ export function TaskForm({ mode, initial, members, cycle, saving, dueDateLock, l
             />
             {dueDateLock ? <p className="text-xs text-muted-foreground">{dueDateLock}</p> : null}
           </Field>
+          {draft.taskType === TaskType.Publication ? (
+            <Field label="Loại nội dung (tính KPI đợt)" required>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Loại nội dung">
+                {Object.values(ContentType).map((type) => {
+                  const Icon = CONTENT_TYPE_ICONS[type];
+                  const selected = draft.contentType === type;
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => set({ contentType: type })}
+                      className={cn(
+                        'flex h-9 items-center justify-center gap-1.5 rounded-md border text-sm font-semibold transition',
+                        selected ? 'border-primary bg-primary text-primary-foreground shadow-primary' : 'bg-card hover:bg-accent',
+                      )}
+                    >
+                      <Icon className="size-4" />{CONTENT_TYPE_LABELS[type]}
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
+          ) : null}
           {draft.taskType === TaskType.Publication ? (
             <Field label="Ngày giờ air" htmlFor="task-air" required>
               <Input

@@ -1,5 +1,6 @@
 import {
   AcceptanceStatus,
+  ContentType,
   DueDateChangeSource,
   DueDateChangeStatus,
   TaskApprovalStatus,
@@ -124,6 +125,21 @@ export class Task {
 
   @Prop({ type: Date })
   airAt?: Date;
+
+  /** Loại nội dung (bắt buộc với lịch lên bài): post | video – đếm KPI đợt */
+  @Prop({ type: String, enum: Object.values(ContentType) })
+  contentType?: ContentType;
+
+  /** Xác nhận đã air (chỉ bài đã air mới tính KPI) */
+  @Prop({ type: Date })
+  airedAt?: Date;
+
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
+  airedBy?: Types.ObjectId;
+
+  /** Link bài đã đăng (tuỳ chọn) */
+  @Prop({ type: String, default: '', maxlength: 2000 })
+  airedUrl!: string;
 
   // Task trước trong chuỗi công việc (VD: Brief → Design). Cùng dự án, có thể khác đợt.
   @Prop({ type: SchemaTypes.ObjectId, ref: 'Task', index: true })

@@ -22,6 +22,7 @@ import {
   DeclineTaskDto,
   RescheduleTaskDto,
   ReviewRescheduleDto,
+  MarkAiredDto,
   ReviewTaskDto,
   SubmitTaskDto,
 } from './dto/task-action.dto';
@@ -100,7 +101,7 @@ export class TasksController {
 
   /** Lịch tổng mọi dự án: hạn công việc + giờ air trong khoảng from–to */
   @Get('calendar')
-  @RequirePermission(Action.TasksRead)
+  @RequirePermission(Action.CalendarRead)
   calendarEvents(@CurrentActor() actor: Actor, @Query() query: CalendarQueryDto) {
     return this.calendar.list(actor, query);
   }
@@ -187,6 +188,13 @@ export class TasksController {
     @Body() dto: ReviewRescheduleDto,
   ) {
     return this.tasks.reviewReschedule(actor, id, requestId, dto);
+  }
+
+  /** Xác nhận đã air / huỷ xác nhận (đếm KPI đợt) */
+  @Post(':id/aired')
+  @RequirePermission(Action.TasksMarkAired)
+  markAired(@CurrentActor() actor: Actor, @Param('id') id: string, @Body() dto: MarkAiredDto) {
+    return this.tasks.markAired(actor, id, dto);
   }
 
   @Post(':id/submit')

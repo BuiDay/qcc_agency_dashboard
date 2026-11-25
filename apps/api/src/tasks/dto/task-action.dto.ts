@@ -62,3 +62,15 @@ export class ReviewRescheduleDto {
   @MaxLength(1000)
   note?: string;
 }
+
+/** Xác nhận đã air (aired=false để huỷ xác nhận); url = link bài đã đăng */
+export class MarkAiredDto {
+  @IsBoolean()
+  aired!: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MaxLength(2000)
+  url?: string;
+}

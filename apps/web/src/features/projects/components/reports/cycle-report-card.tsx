@@ -1,4 +1,4 @@
-import { TASK_STATUS_ORDER, TaskStatusType, WorkspaceRole } from '@qcc/shared';
+import { CONTENT_TYPE_LABELS, CycleKpiStatus, TASK_STATUS_ORDER, TaskStatusType, WorkspaceRole } from '@qcc/shared';
 import { CheckCircle2 } from 'lucide-react';
 import type { ApiProjectCycle } from '@/features/projects/api/projects-api';
 import { STATUS_STYLES, StatusDot } from '@/features/tasks/components/task-status';
@@ -71,6 +71,32 @@ export function CycleReportCard({
                 <p className="text-sm text-muted-foreground">Đợt không có task.</p>
               )}
             </section>
+            {cycle.kpiResult?.items.length ? (
+              <section className="space-y-2">
+                <h3 className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  KPI đợt (đã air / mục tiêu)
+                  <span className={cn('rounded-full px-2 py-0.5 text-[11px] tracking-normal normal-case', cycle.kpiResult.achieved ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-danger')}>
+                    {cycle.kpiResult.achieved ? 'Đạt' : 'Chưa đạt'}
+                  </span>
+                  <span className={cn('rounded-full px-2 py-0.5 text-[11px] tracking-normal normal-case', cycle.kpiResult.status === CycleKpiStatus.Confirmed ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-100 text-orange-800')}>
+                    {cycle.kpiResult.status === CycleKpiStatus.Confirmed
+                      ? `Đã chốt${cycle.kpiResult.confirmedBy ? ` · ${memberName(cycle.kpiResult.confirmedBy)}` : ''}`
+                      : 'Chờ người giám sát chốt'}
+                  </span>
+                </h3>
+                <dl className="grid grid-cols-2 gap-3">
+                  {cycle.kpiResult.items.map((item) => (
+                    <Kpi
+                      key={item.contentType}
+                      label={`${CONTENT_TYPE_LABELS[item.contentType]} (lên lịch ${item.planned})`}
+                      value={`${item.aired}/${item.target}`}
+                      alert={item.aired < item.target}
+                    />
+                  ))}
+                </dl>
+                {cycle.kpiResult.confirmNote ? <p className="text-sm text-muted-foreground">Nhận xét: “{cycle.kpiResult.confirmNote}”</p> : null}
+              </section>
+            ) : null}
             {cycle.acceptanceNote ? (
               <section className="rounded-lg bg-muted px-3 py-2 text-sm">
                 <span className="font-medium">Ghi chú nghiệm thu: </span>{cycle.acceptanceNote}
