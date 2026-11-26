@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -20,6 +21,8 @@ import { CreateProjectDto } from './dto/create-project.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
 import { ProjectsService } from './projects.service';
 import { ProjectCyclesService } from './project-cycles.service';
+import { ProjectAttachmentsService } from './project-attachments.service';
+import { CreateAttachmentDto } from '../tasks/dto/attachment.dto';
 import {
   ConfirmCycleKpiDto,
   CreateProjectCycleDto,
@@ -40,7 +43,27 @@ export class ProjectsController {
   constructor(
     private readonly projects: ProjectsService,
     private readonly cycles: ProjectCyclesService,
+    private readonly attachments: ProjectAttachmentsService,
   ) {}
+
+  /** Link tài liệu của dự án (brand guideline, brief tổng, Drive…) */
+  @Get(':id/attachments')
+  @RequirePermission(Action.ProjectsRead)
+  listAttachments(@CurrentActor() actor: Actor, @Param('id') id: string) {
+    return this.attachments.list(actor, id);
+  }
+
+  @Post(':id/attachments')
+  @RequirePermission(Action.ProjectsAttachmentsManage)
+  addAttachment(@CurrentActor() actor: Actor, @Param('id') id: string, @Body() dto: CreateAttachmentDto) {
+    return this.attachments.add(actor, id, dto);
+  }
+
+  @Delete(':id/attachments/:attachmentId')
+  @RequirePermission(Action.ProjectsAttachmentsManage)
+  removeAttachment(@CurrentActor() actor: Actor, @Param('id') id: string, @Param('attachmentId') attachmentId: string) {
+    return this.attachments.remove(actor, id, attachmentId);
+  }
 
   @Post()
   @RequirePermission(Action.ProjectsCreate)

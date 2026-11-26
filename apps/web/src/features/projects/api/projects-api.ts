@@ -3,10 +3,12 @@ import {
   CycleDelayStatus,
   CycleKpiStatus,
   ProjectCycleStatus,
+  ProjectRole,
   ProjectSupervisorAssignment,
   TaskStatusType,
   WorkspaceRole,
 } from '@qcc/shared';
+import type { ApiAttachment } from '@/features/tasks/api/tasks-api';
 
 export interface ApiProject extends ProjectSupervisorAssignment {
   _id: string;
@@ -22,6 +24,8 @@ export interface ApiProjectTeamMember {
   name: string;
   avatar?: string;
   role: WorkspaceRole;
+  /** Vai trò trong dự án: leader / member / supervisor (người giám sát) */
+  projectRole?: ProjectRole;
   active: boolean;
 }
 
@@ -196,6 +200,22 @@ export function confirmCycleKpi(projectId: string, cycleId: string, note = ''): 
   return request<ApiProjectCycle>(
     `/projects/${encodeURIComponent(projectId)}/cycles/${encodeURIComponent(cycleId)}/kpi-confirm`,
     { method: 'POST', body: JSON.stringify({ note }) },
+  );
+}
+
+/** Link tài liệu của dự án (không thuộc task) */
+export function listProjectAttachments(projectId: string) {
+  return request<ApiAttachment[]>(`/projects/${encodeURIComponent(projectId)}/attachments`);
+}
+
+export function addProjectAttachment(projectId: string, input: { url: string; name?: string }) {
+  return request<ApiAttachment>(`/projects/${encodeURIComponent(projectId)}/attachments`, { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function removeProjectAttachment(projectId: string, attachmentId: string) {
+  return request<{ success: boolean }>(
+    `/projects/${encodeURIComponent(projectId)}/attachments/${encodeURIComponent(attachmentId)}`,
+    { method: 'DELETE' },
   );
 }
 

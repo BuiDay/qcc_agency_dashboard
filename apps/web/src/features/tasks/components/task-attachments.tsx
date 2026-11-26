@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { AttachmentProvider, detectAttachmentProvider, MAX_TASK_ATTACHMENTS } from '@qcc/shared';
 import {
   ClipboardList,
@@ -47,8 +47,28 @@ export function extractUrls(text: string): string[] {
   return [...new Set(found.map((url) => url.replace(/[),.;]+$/, '')))];
 }
 
+/** Nguồn link đính kèm: task hoặc dự án (cùng giao diện, khác API) */
+export interface AttachmentSource {
+  /** Đổi key → tải lại danh sách */
+  key: string;
+  list: () => Promise<ApiAttachment[]>;
+  add: (input: { url: string; name?: string }) => Promise<ApiAttachment>;
+  remove: (attachmentId: string) => Promise<unknown>;
+}
+
+export const taskAttachmentSource = (taskId: string): AttachmentSource => ({
+  key: `task:${taskId}`,
+  list: () => listAttachments(taskId),
+  add: (input) => addAttachment(taskId, input),
+  remove: (attachmentId) => removeAttachment(taskId, attachmentId),
+});
+
 interface TaskAttachmentsProps {
-  taskId: string;
+  /** Task: truyền taskId; nơi khác (dự án): truyền source */
+  taskId?: string;
+  source?: AttachmentSource;
+  /** Tiêu đề mục (mặc định "Tài liệu & link") */
+  title?: string;
   /** Được thêm link (Admin, Leader, người phụ trách, người phối hợp; đợt còn mở) */
   canAdd: boolean;
   /** Được gỡ link này không (Admin/Leader: mọi link; người khác: link mình thêm) */
@@ -58,7 +78,11 @@ interface TaskAttachmentsProps {
 }
 
 /** Danh sách link đính kèm của task + ô dán link */
-export function TaskAttachments({ taskId, canAdd, canRemove, onCountChange }: TaskAttachmentsProps) {
+export function TaskAttachments({ taskId, source: sourceProp, title = 'Tài liệu & link', canAdd, canRemove, onCountChange }: TaskAttachmentsProps) {
+  const source = sourceProp ?? taskAttachmentSource(taskId ?? '');
+  // Giữ nguồn mới nhất mà không tải lại mỗi lần render
+  const sourceRef = useRef(source);
+  sourceRef.current = source;
   const [items, setItems] = useState<ApiAttachment[] | null>(null);
   const [error, setError] = useState('');
   const [adding, setAdding] = useState(false);
@@ -71,10 +95,11 @@ export function TaskAttachments({ taskId, canAdd, canRemove, onCountChange }: Ta
 
   const load = useCallback(() => {
     setError('');
-    listAttachments(taskId)
+    sourceRef.current
+      .list()
       .then(setItems)
       .catch((loadError) => setError(getErrorMessage(loadError)));
-  }, [taskId]);
+  }, [source.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setItems(null);
@@ -93,7 +118,7 @@ export function TaskAttachments({ taskId, canAdd, canRemove, onCountChange }: Ta
     // Thêm lần lượt để giữ đúng thứ tự dán
     for (const url of urls) {
       try {
-        added.push(await addAttachment(taskId, { url, ...(single && name.trim() ? { name: name.trim() } : {}) }));
+        added.push(await source.add({ url, ...(single && name.trim() ? { name: name.trim() } : {}) }));
       } catch (addError) {
         failed += 1;
         if (failed === 1) toast.error(getErrorMessage(addError));
@@ -116,7 +141,7 @@ export function TaskAttachments({ taskId, canAdd, canRemove, onCountChange }: Ta
   async function remove(attachment: ApiAttachment) {
     setRemovingId(attachment._id);
     try {
-      await removeAttachment(taskId, attachment._id);
+      await source.remove(attachment._id);
       const next = (items ?? []).filter((item) => item._id !== attachment._id);
       setItems(next);
       onCountChange?.(next.length);
@@ -135,7 +160,7 @@ export function TaskAttachments({ taskId, canAdd, canRemove, onCountChange }: Ta
       <div className="flex items-center justify-between gap-2">
         <h4 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <Paperclip className="size-3.5" />
-          Tài liệu & link {items?.length ? <span className="tabular-nums">({items.length})</span> : null}
+          {title} {items?.length ? <span className="tabular-nums">({items.length})</span> : null}
         </h4>
         {canAdd && !adding && !full ? (
           <Button variant="ghost" size="sm" className="h-7 text-primary" onClick={() => setAdding(true)}>

@@ -80,6 +80,7 @@ export const RULE_SECTIONS: RuleSection[] = [
       { text: 'Nhân viên (Designer, Editor, Content Writer) xem được mọi dự án nội bộ, nhưng chỉ thao tác trên task được giao: tiếp nhận hoặc báo bận, nộp duyệt, thêm link tài liệu, kéo thả task của mình.', audience: ['staff'] },
       { text: 'Nhân viên không tạo task. Cần thêm việc thì báo Leader để Leader tạo và giao.', audience: ['staff'], important: true },
       { text: 'Người duyệt của task được duyệt hoặc trả về ở bước Duyệt nội bộ, nhưng không ghi nhận ý kiến khách.', audience: ['staff', 'leader'] },
+      { text: 'Người phụ trách, người duyệt và người phối hợp chọn trong danh sách người của dự án: Leader, thành viên và người giám sát.', audience: ['leader', 'admin'] },
       { text: 'Chỉ Admin xem được trang Tổng quan, Lịch tổng, Nhân sự và Báo cáo nghiệm thu.', audience: ['admin'] },
       { text: 'Mật khẩu do Admin đặt phải có ít nhất 12 ký tự. Admin không tự hạ quyền hay tạm ngưng tài khoản của chính mình.', audience: ['admin'] },
     ],
@@ -204,6 +205,7 @@ export const RULE_SECTIONS: RuleSection[] = [
     summary: 'Mọi trao đổi và tài liệu của task để ngay trong task.',
     rules: [
       { text: 'Đính kèm tài liệu bằng link (Google Drive, Docs, Sheets, Slides, Figma, Canva…). Tối đa 50 link mỗi task.' },
+      { text: 'Tài liệu chung của dự án (brand guideline, brief tổng, thư mục Drive…) để ở mục “Tài liệu dự án” trên trang dự án: mọi người xem được, Leader/Admin thêm và gỡ.' },
       { text: 'Người được thêm link: Leader, người phụ trách và người phối hợp. Người được gỡ link: Leader hoặc chính người đã thêm.' },
       { text: 'Link Google có thể xem nhanh ngay trong app. Muốn chỉnh sửa thì bấm “Mở trong Google”. File phải được chia sẻ quyền xem thì mới xem được.' },
       { text: 'Mọi người xem được task đều bình luận được. Chỉ xoá được bình luận của chính mình (Admin xoá được mọi bình luận). Bình luận đã xoá vẫn để lại dấu “đã bị xoá”.' },

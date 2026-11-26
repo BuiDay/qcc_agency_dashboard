@@ -14,8 +14,9 @@ export class Activity {
   @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'Project', index: true })
   projectId!: Types.ObjectId;
 
-  @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'Task', index: true })
-  taskId!: Types.ObjectId;
+  /** Trống với hoạt động cấp dự án (VD thêm tài liệu dự án) */
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Task', index: true })
+  taskId?: Types.ObjectId;
 
   @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'User', index: true })
   actorId!: Types.ObjectId;

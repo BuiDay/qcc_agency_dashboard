@@ -1,14 +1,14 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
-import { CONTENT_TYPE_LABELS, ContentType, TaskType } from '@qcc/shared';
+import { CONTENT_TYPE_LABELS, ContentType, ProjectRole, TaskType } from '@qcc/shared';
 import { Link2, X } from 'lucide-react';
 import type { ApiProjectCycle, ApiProjectTeamMember } from '@/features/projects/api/projects-api';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { toDateKey } from '@/lib/dates';
 import { TASK_TYPE_LABELS } from '@/features/tasks/components/task-status';
@@ -93,13 +93,7 @@ export function TaskForm({ mode, initial, members, cycle, saving, dueDateLock, l
                 <SelectValue placeholder={members.some((p) => p.active) ? 'Chọn người' : 'Chưa có thành viên'} />
               </SelectTrigger>
               <SelectContent>
-                {members.map((person) => (
-                  <SelectItem key={person.userId} value={person.userId} disabled={!person.active && person.userId !== draft.ownerId}>
-                    <span className={cn('size-2 rounded-full', ROLE_STYLES[person.role].dot)} />
-                    {person.name}
-                    <span className="text-xs text-muted-foreground">{WORKSPACE_ROLE_LABELS[person.role]}{person.active ? '' : ' · ngưng hoạt động'}</span>
-                  </SelectItem>
-                ))}
+                <MemberOptions members={members} isDisabled={(person) => !person.active && person.userId !== draft.ownerId} />
               </SelectContent>
             </Select>
           </Field>
@@ -114,15 +108,7 @@ export function TaskForm({ mode, initial, members, cycle, saving, dueDateLock, l
                   <span className={cn('size-2 rounded-full', ROLE_STYLES.leader.dot)} />
                   Leader dự án duyệt
                 </SelectItem>
-                {members
-                  .filter((person) => person.active && person.userId !== draft.ownerId)
-                  .map((person) => (
-                    <SelectItem key={person.userId} value={person.userId}>
-                      <span className={cn('size-2 rounded-full', ROLE_STYLES[person.role].dot)} />
-                      {person.name}
-                      <span className="text-xs text-muted-foreground">{WORKSPACE_ROLE_LABELS[person.role]}</span>
-                    </SelectItem>
-                  ))}
+                <MemberOptions members={members.filter((person) => person.active && person.userId !== draft.ownerId)} />
               </SelectContent>
             </Select>
           </Field>
@@ -231,6 +217,7 @@ export function TaskForm({ mode, initial, members, cycle, saving, dueDateLock, l
                   />
                   <span className={cn('size-2 rounded-full', ROLE_STYLES[person.role].dot)} />
                   {person.name}
+                  {person.projectRole === ProjectRole.Supervisor ? <span className="text-xs text-muted-foreground">Giám sát</span> : null}
                 </label>
               ))}
             </div>
@@ -260,4 +247,30 @@ function Field({ label, htmlFor, required, children }: { label: string; htmlFor?
       {children}
     </div>
   );
+}
+
+const PROJECT_ROLE_GROUPS: { role: ProjectRole; label: string }[] = [
+  { role: ProjectRole.Leader, label: 'Leader dự án' },
+  { role: ProjectRole.Member, label: 'Thành viên' },
+  { role: ProjectRole.Supervisor, label: 'Người giám sát' },
+];
+
+/** Danh sách người trong dự án, nhóm theo vai trò trong dự án (màu chấm = vai trò workspace) */
+function MemberOptions({ members, isDisabled }: { members: ApiProjectTeamMember[]; isDisabled?: (person: ApiProjectTeamMember) => boolean }) {
+  return PROJECT_ROLE_GROUPS.map((group) => {
+    const people = members.filter((person) => (person.projectRole ?? ProjectRole.Member) === group.role);
+    if (!people.length) return null;
+    return (
+      <SelectGroup key={group.role}>
+        <SelectLabel className="text-[11px] font-bold tracking-wide uppercase">{group.label}</SelectLabel>
+        {people.map((person) => (
+          <SelectItem key={person.userId} value={person.userId} disabled={isDisabled?.(person)}>
+            <span className={cn('size-2 rounded-full', ROLE_STYLES[person.role].dot)} />
+            {person.name}
+            <span className="text-xs text-muted-foreground">{WORKSPACE_ROLE_LABELS[person.role]}{person.active ? '' : ' · ngưng hoạt động'}</span>
+          </SelectItem>
+        ))}
+      </SelectGroup>
+    );
+  });
 }

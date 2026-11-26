@@ -20,7 +20,7 @@ import { Attachment } from './schemas/attachment.schema';
 import { Task, TaskDocument } from './schemas/task.schema';
 
 /** Tên mặc định theo nguồn link */
-const PROVIDER_NAMES: Record<AttachmentProvider, string> = {
+export const PROVIDER_NAMES: Record<AttachmentProvider, string> = {
   [AttachmentProvider.GoogleDrive]: 'Google Drive',
   [AttachmentProvider.GoogleDocs]: 'Google Docs',
   [AttachmentProvider.GoogleSheets]: 'Google Sheets',

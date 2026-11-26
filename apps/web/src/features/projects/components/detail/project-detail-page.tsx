@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState } from '@/components/app/empty-state';
 import { PageBody } from '@/components/app/page-header';
 import { CyclePanel } from './cycle-panel';
+import { ProjectDocuments } from './project-documents';
 import { ProjectHeader } from './project-header';
 import { ProjectStats } from './project-stats';
 import { TaskBoard } from './task-board';
@@ -96,6 +97,7 @@ export function ProjectDetailPage() {
         actions={canCreate ? <Button size="lg" onClick={() => taskPanel.openCreate()}><Plus />Tạo task</Button> : null}
       />
       <CyclePanel detail={detail} projectId={projectId} onSelectCycle={selectCycle} />
+      <ProjectDocuments projectId={projectId} detail={detail} />
       {selectedCycle ? <ProjectStats tasks={visibleTasks} mineOnly={!canManageTasks} /> : null}
 
       <TaskToolbar

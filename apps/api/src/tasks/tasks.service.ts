@@ -1132,9 +1132,11 @@ export class TasksService {
   }
 
   private assertProjectUsers(project: ProjectDocument, userIds: string[]) {
+    // Người phụ trách / duyệt / phối hợp: Leader, thành viên hoặc người giám sát của dự án
     const projectUserIds = new Set([
       ...project.leaderIds.map((id) => id.toString()),
       ...project.memberIds.map((id) => id.toString()),
+      ...(project.supervisorIds ?? []).map((id) => id.toString()),
     ]);
     if (userIds.some((id) => !projectUserIds.has(id))) {
       throw new BadRequestException(ErrorCode.ValidationFailed);
@@ -1147,7 +1149,8 @@ export class TasksService {
       workspaceId: new Types.ObjectId(actor.workspaceId),
       userId: { $in: uniqueIds.map((id) => new Types.ObjectId(id)) },
       active: true,
-      role: { $nin: [WorkspaceRole.Admin, WorkspaceRole.Client] },
+      // Admin (VD người giám sát, Admin làm Leader) được giao/duyệt; tài khoản khách hàng thì không
+      role: { $ne: WorkspaceRole.Client },
     });
     if (count !== uniqueIds.length) {
       throw new BadRequestException(ErrorCode.ValidationFailed);

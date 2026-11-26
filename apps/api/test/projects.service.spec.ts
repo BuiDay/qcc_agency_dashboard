@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { WorkspaceRole } from '@qcc/shared';
+import { ProjectRole, WorkspaceRole } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { Actor } from '../src/common/interfaces/actor.interface';
 import { PolicyService } from '../src/common/policy/policy.service';
@@ -31,8 +31,14 @@ describe('ProjectsService team', () => {
       workspaceId,
       leaderIds: [leaderId],
       memberIds: [memberId],
+      supervisorIds: [adminId],
     } as unknown as ProjectDocument;
     const rows = [
+      {
+        userId: { _id: adminId, name: 'Quỳnh' },
+        role: WorkspaceRole.Admin,
+        active: true,
+      },
       {
         userId: { _id: memberId, name: 'An' },
         role: WorkspaceRole.Designer,
@@ -68,8 +74,16 @@ describe('ProjectsService team', () => {
       expect.objectContaining({
         userId: memberId.toString(),
         name: 'An',
+        projectRole: ProjectRole.Member,
+      }),
+      // Người giám sát cũng nằm trong đội ngũ dự án (chọn làm người duyệt / phụ trách)
+      expect.objectContaining({
+        userId: adminId.toString(),
+        name: 'Quỳnh',
+        projectRole: ProjectRole.Supervisor,
       }),
     ]);
+    expect((members.find as jest.Mock).mock.calls[0][0].userId.$in).toEqual([leaderId, memberId, adminId]);
     expect(query.populate).toHaveBeenCalledWith(
       'userId',
       'name avatar',

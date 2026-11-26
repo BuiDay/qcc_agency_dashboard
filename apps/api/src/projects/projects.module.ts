@@ -10,6 +10,8 @@ import { Project, ProjectSchema } from './schemas/project.schema';
 import { ProjectsController } from './projects.controller';
 import { ProjectsService } from './projects.service';
 import { ProjectCyclesService } from './project-cycles.service';
+import { ProjectAttachmentsService } from './project-attachments.service';
+import { Attachment, AttachmentSchema } from '../tasks/schemas/attachment.schema';
 
 @Module({
   imports: [
@@ -21,10 +23,11 @@ import { ProjectCyclesService } from './project-cycles.service';
       { name: Task.name, schema: TaskSchema },
       { name: Activity.name, schema: ActivitySchema },
       { name: Member.name, schema: MemberSchema },
+      { name: Attachment.name, schema: AttachmentSchema },
     ]),
   ],
   controllers: [ProjectsController],
-  providers: [ProjectsService, ProjectCyclesService],
+  providers: [ProjectsService, ProjectCyclesService, ProjectAttachmentsService],
   exports: [ProjectsService, ProjectCyclesService],
 })
 export class ProjectsModule {}

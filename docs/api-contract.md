@@ -199,3 +199,8 @@ Mọi nhân sự nội bộ. Trả `[{ kind, projectId, projectName, taskId?, cy
 `kind` (`InboxItemKind`): `review` (task Duyệt nội bộ – người duyệt của task, không có thì Leader; không gồm task của chính mình) · `reschedule` (xin dời chờ duyệt – Leader + người giám sát) · `reschedule_supervisor` (Leader đã duyệt, chờ giám sát – người giám sát) · `declined` (báo bận – Leader + người giám sát) · `kpi_confirm` (đợt đã nghiệm thu chờ chốt KPI – người giám sát) · `cycle_delay` (xin gia hạn đợt – Admin là người giám sát dự án, dự án không có giám sát thì mọi Admin). Chỉ dự án đang hoạt động, task thuộc đợt đang chạy.
 Web: link `/projects/:id?task=` hoặc `/projects/:id?cycle=` (mở thẳng đúng đợt).
 
+### Đội ngũ & tài liệu dự án (2026-11-26)
+- `GET /projects/:id/team` trả thêm người giám sát; mỗi người có `projectRole` (`ProjectRole`: leader | member | supervisor), xếp Leader → thành viên → giám sát.
+- Người phụ trách / người duyệt / người phối hợp của task: bất kỳ ai trong dự án (leaderIds, memberIds, supervisorIds), tài khoản active, không phải khách hàng (Admin được phép).
+- `GET /projects/:id/attachments` (ai xem được dự án), `POST /projects/:id/attachments` `{ url, name? }` và `DELETE /projects/:id/attachments/:attachmentId` (Leader dự án, Admin – `ProjectsAttachmentsManage`). Lưu chung collection `attachments` với `taskId` trống; tối đa 50 link; ghi activity `project.attachment_added/removed` (activity cấp dự án, `taskId` trống).
+

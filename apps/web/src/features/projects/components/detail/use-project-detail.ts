@@ -189,11 +189,8 @@ export function useProjectDetail(projectId: string) {
         : null;
   /** Chỉ thao tác task khi đang xem đợt đang thực hiện */
   const canMutateTasks = Boolean(activeCycle);
-  /** Người nhận được task: thành viên dự án, trừ Admin/Client */
-  const taskMembers = useMemo(
-    () => team.filter((person) => person.role !== WorkspaceRole.Admin && person.role !== WorkspaceRole.Client),
-    [team],
-  );
+  /** Người giao / duyệt / phối hợp được: mọi người trong dự án (Leader, thành viên, người giám sát), trừ tài khoản khách */
+  const taskMembers = useMemo(() => team.filter((person) => person.role !== WorkspaceRole.Client), [team]);
   const teamById = useMemo(() => new Map(team.map((person) => [person.userId, person])), [team]);
   // Nghiệm thu tính trên toàn bộ task của đợt, không chỉ task đang hiển thị
   const incompleteCount = tasks.filter((task) => task.statusType !== TaskStatusType.Done).length;

@@ -32,6 +32,8 @@ export enum Action {
   ProjectsArchive = 'projects:archive',
   ProjectsRestore = 'projects:restore',
   ProjectsManageMembers = 'projects:manage-members',
+  /** Thêm / gỡ link tài liệu của dự án (Leader, Admin) */
+  ProjectsAttachmentsManage = 'projects:attachments-manage',
   ProjectCyclesRead = 'projects:cycles:read',
   ProjectCyclesReportRead = 'projects:cycles:report:read',
   ProjectCyclesManage = 'projects:cycles:manage',

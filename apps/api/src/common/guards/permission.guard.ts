@@ -51,6 +51,7 @@ export class PermissionGuard implements CanActivate {
         Action.ProjectsArchive,
         Action.ProjectsRestore,
         Action.ProjectsManageMembers,
+        Action.ProjectsAttachmentsManage,
         Action.ProjectCyclesRead,
         Action.ProjectCyclesManage,
         Action.ProjectCyclesRequestDelay,

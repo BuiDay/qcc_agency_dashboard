@@ -62,6 +62,7 @@ export class PolicyService {
         case Action.ProjectCyclesReportRead:
           return false;
         case Action.ProjectsManageMembers:
+        case Action.ProjectsAttachmentsManage:
         case Action.ProjectCyclesManage:
         case Action.TasksCreate:
         case Action.TasksUpdate:

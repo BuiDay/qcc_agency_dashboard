@@ -19,8 +19,9 @@ export class Attachment {
   @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'Project' })
   projectId!: Types.ObjectId;
 
-  @Prop({ type: SchemaTypes.ObjectId, required: true, ref: 'Task' })
-  taskId!: Types.ObjectId;
+  /** Trống = tài liệu của dự án (không thuộc task nào) */
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Task' })
+  taskId?: Types.ObjectId;
 
   @Prop({ type: String, enum: Object.values(AttachmentKind), default: AttachmentKind.Link })
   kind!: AttachmentKind;
@@ -40,3 +41,4 @@ export class Attachment {
 
 export const AttachmentSchema = SchemaFactory.createForClass(Attachment);
 AttachmentSchema.index({ workspaceId: 1, taskId: 1, createdAt: 1 });
+AttachmentSchema.index({ workspaceId: 1, projectId: 1, taskId: 1, createdAt: 1 });

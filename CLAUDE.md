@@ -80,7 +80,7 @@ tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,taskType:normal|pub
   acceptance{status:pending|accepted|declined,at,reason},approvalStatus,reviewHistory[],submissionHistory[{by,note,at}],
   clientVisible,revisionCount,statusChangedAt,archived}
 comments{workspaceId,clientId,taskId,authorId,body,mentions[],visibility:internal|client}
-attachments{workspaceId,clientId,taskId,url,name,size,version,uploadedBy}
+attachments{workspaceId,clientId,projectId,taskId?(trống = tài liệu dự án),url,name,size,version,uploadedBy}
 labels{workspaceId,name,color,kind} · templates{workspaceId,name,serviceType,lists[],labels[],defaultChecklists[]}
 activities{workspaceId,clientId,projectId,taskId,actorId,type,data,createdAt}
 notifications{workspaceId,userId,type,taskId,projectId,projectCycleId,activityId,readAt}

@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Action, ErrorCode, WorkspaceRole } from '@qcc/shared';
+import { Action, ErrorCode, ProjectRole, WorkspaceRole } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
 import { PolicyService } from '../common/policy/policy.service';
@@ -75,12 +75,15 @@ export class ProjectsService {
   async team(actor: Actor, projectId: string) {
     const project = await this.findActive(actor, projectId);
     this.policy.assertCan(actor, Action.ProjectsRead, this.resource(project));
-    const leaders = new Set(
-      project.leaderIds.map((id) => id.toString()),
-    );
+    // Mọi người trong dự án: Leader, thành viên, người giám sát (Admin được gán)
+    const leaders = new Set(project.leaderIds.map((id) => id.toString()));
+    const supervisors = new Set((project.supervisorIds ?? []).map((id) => id.toString()));
+    const projectRole = (userId: string) =>
+      leaders.has(userId) ? ProjectRole.Leader : supervisors.has(userId) && !project.memberIds.some((id) => id.toString() === userId) ? ProjectRole.Supervisor : ProjectRole.Member;
     const assignedIds = [
       ...project.leaderIds,
       ...project.memberIds,
+      ...(project.supervisorIds ?? []),
     ];
     if (!assignedIds.length) return [];
 
@@ -106,15 +109,13 @@ export class ProjectsService {
         name: member.userId.name,
         ...(member.userId.avatar ? { avatar: member.userId.avatar } : {}),
         role: member.role,
+        projectRole: projectRole(member.userId._id.toString()),
         active: member.active,
       }))
+      // Leader → thành viên → người giám sát, trong nhóm xếp theo tên
       .sort((a, b) => {
-        const aIsLeader = leaders.has(a.userId);
-        const bIsLeader = leaders.has(b.userId);
-        if (aIsLeader !== bIsLeader) {
-          return aIsLeader ? -1 : 1;
-        }
-        return a.name.localeCompare(b.name, 'vi');
+        const order = [ProjectRole.Leader, ProjectRole.Member, ProjectRole.Supervisor];
+        return order.indexOf(a.projectRole) - order.indexOf(b.projectRole) || a.name.localeCompare(b.name, 'vi');
       });
   }
 
