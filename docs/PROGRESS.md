@@ -69,6 +69,7 @@
 - Trang Quy định `/rules` (2026-11-25): 6 điều cần nhớ, quy định theo nhóm (vai trò, đợt, quy trình task, tiếp nhận/báo bận, deadline, KPI cá nhân, lịch lên bài & KPI đợt, người giám sát, tài liệu/bình luận, thông báo, dữ liệu) + thuật ngữ; lọc theo vai trò, tìm kiếm, mục lục; desktop + mobile.
 - Lịch tổng: bấm task mở khung chi tiết bên phải ngay trên lịch (xem, thao tác, sửa, tạo task tiếp theo) giống bảng Kanban; khung task tách thành component dùng chung `task-panel.tsx` (2026-11-26).
 - Các vòng duyệt & góp ý (2026-11-26): lưu ghi chú từng lần nộp, bắt buộc góp ý khi trả về, chi tiết task hiện timeline theo vòng. Việc của tôi làm nổi bật nhóm Hôm nay/Quá hạn. API 93 test đạt.
+- "Cần bạn xử lý" ở Việc của tôi (2026-11-26): người giám sát thấy việc chờ xác nhận dời hạn, chốt KPI, xin gia hạn đợt, báo bận; Leader thấy bài chờ duyệt (kể cả không chọn người duyệt), xin dời, báo bận; người duyệt thấy bài của mình. Badge menu cộng thêm số việc chờ. Link `?cycle=` mở đúng đợt. API 96 test đạt.
 ## Đang làm
 - ✅ Người duyệt task (`reviewerId`, mặc định Leader) + thông báo "Có bài cần duyệt" khi task vào Duyệt nội bộ; nhóm "Chờ bạn duyệt" ở Việc của tôi. Bình luận task (collection `comments`, thông báo người liên quan, xoá = ẩn). Còn thiếu: @nhắc tên, bình luận cho khách (portal).
 - ✅ Đính kèm link cho task (Google Drive/Docs/Sheets/Slides/Forms, Figma, Canva…): collection `attachments`, API `GET/POST/DELETE /tasks/:id/attachments`, dán nhiều link một lần, link khi tạo task, số 📎 trên thẻ. Upload file thật (R2) để sau.

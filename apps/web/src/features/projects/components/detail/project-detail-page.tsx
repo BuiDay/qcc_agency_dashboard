@@ -24,7 +24,10 @@ export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const detail = useProjectDetail(projectId);
   const router = useRouter();
-  const taskParam = useSearchParams().get('task');
+  const searchParams = useSearchParams();
+  const taskParam = searchParams.get('task');
+  /** Mở thẳng 1 đợt (VD từ "Cần bạn xử lý" → chốt KPI đợt đã nghiệm thu) */
+  const cycleParam = searchParams.get('cycle');
   const { project, team, visibleTasks, taskMembers, canManageTasks, canMutateTasks, selectedCycle } = detail;
 
   // ----- Trạng thái giao diện -----
@@ -49,6 +52,13 @@ export function ProjectDetailPage() {
     router.replace(`/projects/${projectId}`, { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail.loading, projectId, router, taskParam, visibleTasks]);
+
+  useEffect(() => {
+    if (!cycleParam || detail.loading) return;
+    if (detail.cycles.some((cycle) => cycle._id === cycleParam)) detail.setSelectedCycleId(cycleParam);
+    router.replace(`/projects/${projectId}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cycleParam, detail.loading, projectId, router]);
 
   function selectCycle(cycleId: string) {
     taskPanel.close();

@@ -194,3 +194,8 @@ Tên dự án / task / đợt / người thực hiện lấy theo dữ liệu hi
 - `POST /tasks/:id/review` và `/client-review` với `result = revision_required` bắt buộc `note` không rỗng → lỗi `REVIEW_NOTE_REQUIRED` (400).
 - Giao diện gom `submissionHistory` + `reviewHistory` theo thời gian: mỗi lần nộp mở 1 vòng, các lần duyệt sau đó thuộc vòng đó.
 
+### Cần bạn xử lý (`GET /dashboard/inbox`) – 2026-11-26
+Mọi nhân sự nội bộ. Trả `[{ kind, projectId, projectName, taskId?, cycleId?, title, fromUserId?, fromName?, note?, dueDate?, newDueDate?, at }]`, cũ nhất trước.
+`kind` (`InboxItemKind`): `review` (task Duyệt nội bộ – người duyệt của task, không có thì Leader; không gồm task của chính mình) · `reschedule` (xin dời chờ duyệt – Leader + người giám sát) · `reschedule_supervisor` (Leader đã duyệt, chờ giám sát – người giám sát) · `declined` (báo bận – Leader + người giám sát) · `kpi_confirm` (đợt đã nghiệm thu chờ chốt KPI – người giám sát) · `cycle_delay` (xin gia hạn đợt – Admin là người giám sát dự án, dự án không có giám sát thì mọi Admin). Chỉ dự án đang hoạt động, task thuộc đợt đang chạy.
+Web: link `/projects/:id?task=` hoặc `/projects/:id?cycle=` (mở thẳng đúng đợt).
+

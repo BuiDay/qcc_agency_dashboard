@@ -15,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { MyTaskRow } from './my-task-row';
 import { TaskNoteDialog } from './task-note-dialog';
+import { InboxSection } from './inbox-section';
 import { DueGroup, dueGroup, useMyTasks } from './use-my-tasks';
 
 type Filter = 'open' | 'pending' | 'done' | 'all';
@@ -72,8 +73,11 @@ export function MyTasksPage() {
               <p className="mt-1.5 text-sm text-white/85">
                 {state.loading
                   ? 'Đang tải công việc…'
-                  : counts.open
-                    ? `Bạn có ${counts.open} việc đang mở${counts.overdue ? ` – ${counts.overdue} việc quá hạn cần xử lý trước` : ''}.`
+                  : counts.open || counts.inbox
+                    ? [
+                        counts.open ? `Bạn có ${counts.open} việc đang mở${counts.overdue ? ` – ${counts.overdue} việc quá hạn cần xử lý trước` : ''}.` : '',
+                        counts.inbox ? `${counts.inbox} việc đang chờ bạn duyệt / xác nhận.` : '',
+                      ].filter(Boolean).join(' ')
                     : 'Bạn không có việc nào đang mở. Nghỉ ngơi chút nhé!'}
               </p>
             </div>
@@ -113,28 +117,8 @@ export function MyTasksPage() {
           ) : null}
         </div>
 
-        {/* Bài người khác nộp, chờ tôi duyệt */}
-        {!state.loading && state.toReview.length ? (
-          <section aria-label="Chờ bạn duyệt">
-            <SectionTitle count={state.toReview.length} tone="text-status-internal-review">
-              <span className="size-2 rounded-full bg-status-internal-review" />
-              Chờ bạn duyệt
-            </SectionTitle>
-            <ul className="flex flex-col gap-2.5">
-              {state.toReview.map((task) => (
-                <MyTaskRow
-                  key={task._id}
-                  task={task}
-                  projectName={state.projectName(task.projectId)}
-                  busy={false}
-                  onAccept={() => undefined}
-                  onDecline={() => undefined}
-                  onSubmit={() => undefined}
-                />
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        {/* Việc chờ tôi duyệt / xác nhận */}
+        {!state.loading ? <InboxSection items={state.inbox} /> : null}
 
         {state.loading ? (
           <div className="space-y-2">{[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-16 w-full" />)}</div>

@@ -7,6 +7,7 @@ import { Task, TaskSchema } from '../tasks/schemas/task.schema';
 import { TasksModule } from '../tasks/tasks.module';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
+import { InboxService } from './inbox.service';
 
 @Module({
   imports: [
@@ -19,6 +20,6 @@ import { DashboardService } from './dashboard.service';
     ]),
   ],
   controllers: [DashboardController],
-  providers: [DashboardService],
+  providers: [DashboardService, InboxService],
 })
 export class DashboardModule {}

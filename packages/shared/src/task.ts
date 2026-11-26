@@ -86,6 +86,22 @@ export const CONTENT_TYPE_LABELS: Record<ContentType, string> = {
   [ContentType.Video]: 'Video',
 };
 
+/** Loại việc chờ người dùng xử lý (mục "Cần bạn xử lý" ở Việc của tôi) */
+export enum InboxItemKind {
+  /** Bài chờ duyệt nội bộ (người duyệt / Leader) */
+  Review = 'review',
+  /** Xin dời deadline chờ duyệt (Leader / người giám sát) */
+  Reschedule = 'reschedule',
+  /** Leader đã duyệt dời hạn task quá hạn – chờ người giám sát xác nhận */
+  RescheduleSupervisor = 'reschedule_supervisor',
+  /** Task bị báo bận – cần dời hạn hoặc giao lại */
+  Declined = 'declined',
+  /** Đợt đã nghiệm thu chờ người giám sát chốt KPI */
+  KpiConfirm = 'kpi_confirm',
+  /** Leader xin gia hạn đợt – chờ Admin duyệt */
+  CycleDelay = 'cycle_delay',
+}
+
 export enum TaskType {
   Normal = 'normal',
   Publication = 'publication',

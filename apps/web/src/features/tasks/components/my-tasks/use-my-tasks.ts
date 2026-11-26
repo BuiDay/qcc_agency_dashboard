@@ -7,7 +7,8 @@ import { toast } from 'sonner';
 import { useAppShell } from '@/features/app-shell/components/app-shell';
 import { useAuth } from '@/features/auth/auth-provider';
 import { listProjects } from '@/features/projects/api/projects-api';
-import { acceptTask, ApiTask, declineTask, listMyTasks, listTasksToReview, rescheduleTask, submitTask } from '@/features/tasks/api/tasks-api';
+import { acceptTask, ApiTask, declineTask, listMyTasks, rescheduleTask, submitTask } from '@/features/tasks/api/tasks-api';
+import { InboxItem, listInbox } from '@/features/dashboard/api/inbox-api';
 import { getErrorMessage } from '@/lib/errors';
 
 export type DueGroup = 'overdue' | 'today' | 'upcoming' | 'no-date' | 'done';
@@ -28,8 +29,8 @@ export function useMyTasks() {
   const { user } = useAuth();
   const { setTaskCount } = useAppShell();
   const [tasks, setTasks] = useState<ApiTask[]>([]);
-  /** Task tôi là người duyệt và đang chờ duyệt nội bộ */
-  const [toReview, setToReview] = useState<ApiTask[]>([]);
+  /** Việc chờ tôi duyệt / xác nhận (người duyệt, Leader, người giám sát, Admin) */
+  const [inbox, setInbox] = useState<InboxItem[]>([]);
   const [projectNames, setProjectNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,13 +41,13 @@ export function useMyTasks() {
     if (showLoading) setLoading(true);
     setError('');
     try {
-      const [myTasks, projects, reviewing] = await Promise.all([
+      const [myTasks, projects, waiting] = await Promise.all([
         listMyTasks(user.id),
         listProjects(),
-        listTasksToReview(user.id).catch(() => [] as ApiTask[]),
+        listInbox().catch(() => [] as InboxItem[]),
       ]);
       setTasks(myTasks);
-      setToReview(reviewing.filter((task) => task.statusType === TaskStatusType.InternalReview));
+      setInbox(waiting);
       setProjectNames(new Map(projects.map((project) => [project._id, project.name])));
     } catch (loadError) {
       setError(getErrorMessage(loadError));
@@ -68,12 +69,13 @@ export function useMyTasks() {
     reviewing: open.filter((task) => task.statusType === TaskStatusType.InternalReview || task.statusType === TaskStatusType.ClientReview).length,
     revision: open.filter((task) => task.statusType === TaskStatusType.Revision).length,
     done: tasks.length - open.length,
+    inbox: inbox.length,
   };
 
-  // Số việc cần làm hiện cạnh "Việc của tôi" trên menu
+  // Số việc cần làm (việc được giao + việc chờ mình xử lý) hiện cạnh "Việc của tôi" trên menu
   useEffect(() => {
-    setTaskCount(counts.open);
-  }, [counts.open, setTaskCount]);
+    setTaskCount(counts.open + counts.inbox);
+  }, [counts.open, counts.inbox, setTaskCount]);
 
   async function act(task: ApiTask, action: () => Promise<ApiTask>, success: string) {
     setBusyId(task._id);
@@ -92,7 +94,7 @@ export function useMyTasks() {
   }
 
   return {
-    tasks, toReview, counts, loading, error, busyId, load,
+    tasks, inbox, counts, loading, error, busyId, load,
     projectName: (projectId: string) => projectNames.get(projectId) ?? 'Dự án',
     accept: (task: ApiTask) => act(task, () => acceptTask(task._id), 'Đã tiếp nhận task'),
     decline: (task: ApiTask, reason: string) => act(task, () => declineTask(task._id, reason), 'Đã báo bận, Leader sẽ giao lại'),
