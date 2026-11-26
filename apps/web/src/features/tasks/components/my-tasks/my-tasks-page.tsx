@@ -19,12 +19,16 @@ import { DueGroup, dueGroup, useMyTasks } from './use-my-tasks';
 
 type Filter = 'open' | 'pending' | 'done' | 'all';
 
-const GROUPS: { key: DueGroup; label: string }[] = [
-  { key: 'overdue', label: 'Quá hạn' },
-  { key: 'today', label: 'Hôm nay' },
-  { key: 'upcoming', label: 'Sắp tới' },
-  { key: 'no-date', label: 'Chưa có hạn' },
-  { key: 'done', label: 'Đã hoàn thành' },
+/**
+ * Nhóm theo hạn. Quá hạn / Hôm nay nằm trong khung màu nổi bật (việc phải làm ngay),
+ * Sắp tới / Chưa có hạn / Đã xong để chìm hơn.
+ */
+const GROUPS: { key: DueGroup; label: string; hint?: string; box?: string; title: string; dot: string }[] = [
+  { key: 'overdue', label: 'Quá hạn', hint: 'Xử lý trước tiên hoặc xin dời deadline', box: 'border-red-200 bg-red-50/70', title: 'text-danger', dot: 'bg-danger' },
+  { key: 'today', label: 'Hôm nay', hint: 'Cần hoàn thành trong hôm nay', box: 'border-amber-300 bg-amber-50 shadow-card', title: 'text-amber-700', dot: 'bg-amber-500' },
+  { key: 'upcoming', label: 'Sắp tới', title: 'text-muted-foreground', dot: 'bg-primary/60' },
+  { key: 'no-date', label: 'Chưa có hạn', title: 'text-muted-foreground', dot: 'bg-slate-400' },
+  { key: 'done', label: 'Đã hoàn thành', title: 'text-muted-foreground', dot: 'bg-success' },
 ];
 
 function greeting() {
@@ -148,11 +152,22 @@ export function MyTasksPage() {
               const items = shown.filter((task) => dueGroup(task) === group.key);
               if (!items.length) return null;
               return (
-                <section key={group.key} aria-label={group.label}>
-                  <SectionTitle count={items.length} tone={group.key === 'overdue' ? 'text-danger' : undefined}>
-                    <span className={cn('size-2 rounded-full', group.key === 'overdue' ? 'bg-danger' : group.key === 'today' ? 'bg-warning' : group.key === 'done' ? 'bg-success' : 'bg-primary')} />
-                    {group.label}
-                  </SectionTitle>
+                <section key={group.key} aria-label={group.label} className={cn(group.box && 'rounded-2xl border p-3 sm:p-4', group.box)}>
+                  {group.box ? (
+                    <header className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-1">
+                      <h2 className={cn('flex items-center gap-2 text-base font-extrabold tracking-tight', group.title)}>
+                        <span className={cn('size-2.5 rounded-full', group.dot, group.key === 'today' && 'animate-pulse')} />
+                        {group.label}
+                        <span className={cn('rounded-full px-2 text-xs font-bold text-white tabular-nums', group.key === 'overdue' ? 'bg-danger' : 'bg-amber-500')}>{items.length}</span>
+                      </h2>
+                      <p className="text-xs text-muted-foreground">{group.hint}</p>
+                    </header>
+                  ) : (
+                    <SectionTitle count={items.length} tone={group.title}>
+                      <span className={cn('size-2 rounded-full', group.dot)} />
+                      {group.label}
+                    </SectionTitle>
+                  )}
                   <ul className="flex flex-col gap-2.5">
                     {items.map((task) => (
                       <MyTaskRow

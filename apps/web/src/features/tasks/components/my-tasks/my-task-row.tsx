@@ -42,7 +42,7 @@ export function MyTaskRow({ task, projectName, busy, onAccept, onDecline, onSubm
       className={cn(
         'group relative flex flex-col gap-3 rounded-2xl border border-l-4 bg-card p-4 shadow-card transition hover:-translate-y-px hover:border-primary/30 sm:flex-row sm:items-center sm:gap-4',
         // Viền trái: đỏ nếu quá hạn, còn lại theo màu trạng thái
-        dueGroup(task) === 'overdue' ? 'border-l-danger' : STATUS_STYLES[task.statusType].edge,
+        dueGroup(task) === 'overdue' ? 'border-l-danger' : dueGroup(task) === 'today' ? 'border-l-amber-500' : STATUS_STYLES[task.statusType].edge,
       )}
     >
       <div className="min-w-0 flex-1">
