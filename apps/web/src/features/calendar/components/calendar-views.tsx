@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import type { CalendarTask } from '@/features/calendar/api/calendar-api';
+
+type OnOpen = (task: CalendarTask) => void;
 import type { CalendarMonth } from '@/features/tasks/lib/calendar-grid';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { todayKey } from '@/lib/dates';
@@ -15,7 +17,7 @@ const dayTitle = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numer
 type Day = CalendarMonth<CalendarTask>['days'][number];
 
 /** Lưới tháng (máy tính / máy tính bảng) */
-export function MonthGrid({ month }: { month: CalendarMonth<CalendarTask> }) {
+export function MonthGrid({ month, onOpen }: { month: CalendarMonth<CalendarTask>; onOpen: OnOpen }) {
   const today = todayKey();
   const [openDay, setOpenDay] = useState<Day | null>(null);
   return (
@@ -39,7 +41,7 @@ export function MonthGrid({ month }: { month: CalendarMonth<CalendarTask> }) {
             ) : null}
             <div className="flex flex-col gap-1">
               {day.events.slice(0, MAX_PER_DAY).map((event) => (
-                <CalendarEventChip key={`${event.task._id}-${event.kind}`} event={event} compact />
+                <CalendarEventChip key={`${event.task._id}-${event.kind}`} event={event} compact onOpen={onOpen} />
               ))}
               {day.events.length > MAX_PER_DAY ? (
                 <button type="button" className="rounded px-1.5 py-0.5 text-left text-[11px] font-semibold text-primary hover:bg-accent" onClick={() => setOpenDay(day)}>
@@ -58,7 +60,9 @@ export function MonthGrid({ month }: { month: CalendarMonth<CalendarTask> }) {
             <DialogDescription>{openDay?.events.length} việc trong ngày</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
-            {openDay?.events.map((event) => <CalendarEventChip key={`${event.task._id}-${event.kind}`} event={event} />)}
+            {openDay?.events.map((event) => (
+              <CalendarEventChip key={`${event.task._id}-${event.kind}`} event={event} onOpen={(task) => { setOpenDay(null); onOpen(task); }} />
+            ))}
           </div>
         </DialogContent>
       </Dialog>
@@ -67,7 +71,7 @@ export function MonthGrid({ month }: { month: CalendarMonth<CalendarTask> }) {
 }
 
 /** Danh sách theo ngày (điện thoại): chỉ ngày có việc, hôm nay được đánh dấu */
-export function AgendaList({ month }: { month: CalendarMonth<CalendarTask> }) {
+export function AgendaList({ month, onOpen }: { month: CalendarMonth<CalendarTask>; onOpen: OnOpen }) {
   const today = todayKey();
   const days = month.days.filter((day) => day.inMonth && day.events.length);
   return (
@@ -81,7 +85,7 @@ export function AgendaList({ month }: { month: CalendarMonth<CalendarTask> }) {
             </div>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-            {day.events.map((event) => <CalendarEventChip key={`${event.task._id}-${event.kind}`} event={event} />)}
+            {day.events.map((event) => <CalendarEventChip key={`${event.task._id}-${event.kind}`} event={event} onOpen={onOpen} />)}
           </div>
         </li>
       ))}

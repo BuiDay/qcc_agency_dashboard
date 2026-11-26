@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { CONTENT_TYPE_LABELS } from '@qcc/shared';
 import { Radio } from 'lucide-react';
 import type { CalendarTask } from '@/features/calendar/api/calendar-api';
@@ -11,13 +10,22 @@ import { formatTime } from '@/lib/dates';
 import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
-/** 1 sự kiện trên lịch: vạch màu dự án + trạng thái; Air có giờ; hạn đã quá → chữ đỏ. Bấm mở task trong dự án. */
-export function CalendarEventChip({ event, compact = false }: { event: CalendarEvent<CalendarTask>; compact?: boolean }) {
+/** 1 sự kiện trên lịch: vạch màu dự án + trạng thái; Air có giờ; hạn đã quá → chữ đỏ. Bấm mở chi tiết task bên phải. */
+export function CalendarEventChip({
+  event,
+  compact = false,
+  onOpen,
+}: {
+  event: CalendarEvent<CalendarTask>;
+  compact?: boolean;
+  onOpen: (task: CalendarTask) => void;
+}) {
   const { task, kind, at } = event;
   const late = kind === 'due' && isOverdue(task);
   return (
-    <Link
-      href={`/projects/${task.projectId}?task=${task._id}`}
+    <button
+      type="button"
+      onClick={() => onOpen(task)}
       title={`${kind === 'air' ? 'Lịch air' : 'Hạn công việc'} · ${task.projectName} · ${task.title} · ${task.ownerName} · ${TASK_STATUS_LABELS[task.statusType]}`}
       className={cn(
         'flex w-full min-w-0 gap-1.5 overflow-hidden rounded-md text-left leading-tight transition hover:brightness-95',
@@ -42,6 +50,6 @@ export function CalendarEventChip({ event, compact = false }: { event: CalendarE
         </span>
         {compact ? <span className="block truncate text-muted-foreground">{task.ownerName}</span> : null}
       </span>
-    </Link>
+    </button>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, ShieldAlert, X } from 'lucide-react';
 import type { CalendarFilter } from '@/features/tasks/lib/calendar-grid';
 import { EmptyState } from '@/components/app/empty-state';
@@ -10,6 +11,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { AgendaList, MonthGrid } from './calendar-views';
 import { CalendarLegend } from './calendar-legend';
+import { CalendarTaskPanel } from './calendar-task-panel';
+import type { CalendarTask } from '@/features/calendar/api/calendar-api';
 import { ALL, useCalendar } from './use-calendar';
 
 const KIND_LABELS: Record<CalendarFilter, string> = { all: 'Hạn & lịch air', due: 'Chỉ hạn công việc', air: 'Chỉ lịch air' };
@@ -17,6 +20,8 @@ const KIND_LABELS: Record<CalendarFilter, string> = { all: 'Hạn & lịch air',
 /** Lịch tổng mọi dự án: hạn công việc + lịch lên bài (air) */
 export function CalendarPage() {
   const state = useCalendar();
+  /** Task đang mở trong khung bên phải */
+  const [openTask, setOpenTask] = useState<CalendarTask | null>(null);
   const [year, month] = state.monthKey.split('-').map(Number);
 
   return (
@@ -78,12 +83,25 @@ export function CalendarPage() {
                 {state.hasAny ? 'Không có việc nào khớp bộ lọc trong tháng này.' : 'Tháng này chưa có hạn công việc hoặc lịch air.'}
               </p>
             ) : null}
-            <div className={cn('hidden md:block')}><MonthGrid month={state.month} /></div>
-            <div className="md:hidden"><AgendaList month={state.month} /></div>
+            <div className={cn('hidden md:block')}><MonthGrid month={state.month} onOpen={setOpenTask} /></div>
+            <div className="md:hidden"><AgendaList month={state.month} onOpen={setOpenTask} /></div>
           </>
         )}
       </section>
       )}
+
+      {openTask ? (
+        <CalendarTaskPanel
+          key={openTask._id}
+          projectId={openTask.projectId}
+          cycleId={openTask.cycleId}
+          taskId={openTask._id}
+          onClose={() => {
+            setOpenTask(null);
+            state.reload(); // cập nhật lịch sau khi thao tác trong task
+          }}
+        />
+      ) : null}
     </PageBody>
   );
 }

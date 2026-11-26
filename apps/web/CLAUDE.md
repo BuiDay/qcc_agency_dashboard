@@ -28,7 +28,8 @@ Bối cảnh chung xem CLAUDE.md ở gốc repo. File này là quy tắc riêng 
   Không tự đặt màu lẻ ngoài các bảng này.
 - Khung trang: `<PageBody>` + `<PageHeader eyebrow title description back actions>` (`src/components/app/page-header.tsx`);
   avatar dùng `UserAvatar`/`AvatarStack`, trạng thái trống dùng `EmptyState` (`src/components/app/`).
-- Mở thẳng 1 task: `/projects/<id>?task=<taskId>` (dùng ở Việc của tôi, Thông báo, Tổng quan, Lịch tổng).
+- Mở thẳng 1 task: `/projects/<id>?task=<taskId>` (dùng ở Việc của tôi, Thông báo, Tổng quan).
+- Khung chi tiết task bên phải dùng chung: `features/projects/components/detail/task-panel.tsx` (`useTaskPanel` + `TaskPanel`) – trang dự án và Lịch tổng (`CalendarTaskPanel`) đều dùng, không viết lại.
 - Lưới lịch tháng + sự kiện task dùng chung `features/tasks/lib/calendar-grid.ts` (lịch dự án và `/calendar`).
 - Nội dung trang Quy định: `features/rules/rules-content.ts` – đổi quyền/quy trình/KPI thì cập nhật luôn file này.
 - Không viết CSS riêng: chỉ Tailwind + token trong globals.css.
