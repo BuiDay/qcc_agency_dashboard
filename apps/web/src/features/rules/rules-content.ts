@@ -114,7 +114,7 @@ export const RULE_SECTIONS: RuleSection[] = [
       { text: 'Duyệt nội bộ: đạt thì task chuyển sang Khách duyệt. Trả về thì task chuyển sang Chỉnh sửa và số vòng sửa tăng thêm 1.', audience: ['leader', 'staff'] },
       { text: 'Leader ghi nhận ý kiến khách: khách duyệt thì task Hoàn thành, khách yêu cầu sửa thì task chuyển sang Chỉnh sửa.', audience: ['leader'] },
       { text: 'Khách góp ý nhiều vòng thì task lặp giữa Khách duyệt và Chỉnh sửa, không tạo task mới. Lịch sử từng vòng được lưu trong task.' },
-      { text: 'Trả về chỉnh sửa (duyệt nội bộ hoặc ý kiến khách) bắt buộc ghi góp ý. Góp ý của mọi vòng được lưu trong mục “Các vòng duyệt & góp ý” của task, và góp ý mới nhất hiện ngay ở bước nộp lại.', audience: ['leader', 'staff'], important: true },
+      { text: 'Trả về chỉnh sửa (duyệt nội bộ hoặc ý kiến khách) bắt buộc ghi góp ý. Góp ý của mọi vòng được lưu trong mục “Các vòng duyệt & góp ý” của task.', audience: ['leader', 'staff'], important: true },
       { text: 'Mỗi lần nộp duyệt là 1 vòng mới. Khi nộp lại, nên ghi rõ đã sửa những gì để người duyệt đối chiếu nhanh.', audience: ['staff'] },
       { text: 'Nhân viên chỉ kéo thả task của mình, và không được thả vào cột Khách duyệt hoặc Hoàn thành. Thả sai thì thẻ tự quay về chỗ cũ.', audience: ['staff'], important: true },
       { text: 'Việc có nhiều bước do nhiều người làm (VD: Brief → Thiết kế) thì tách thành nhiều task. Leader dùng “Tạo task tiếp theo” để nối các task với nhau.', audience: ['leader'] },

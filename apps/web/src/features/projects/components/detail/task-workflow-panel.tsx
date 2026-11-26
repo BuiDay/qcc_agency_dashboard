@@ -15,7 +15,6 @@ import { RescheduleButton } from '@/features/tasks/components/reschedule-button'
 import { toDateKey } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { latestRevisionFeedback } from '@/features/tasks/components/review-rounds';
 import type { ProjectDetail } from './use-project-detail';
 
 /**
@@ -26,8 +25,6 @@ export function TaskWorkflowPanel({ task, detail }: { task: ApiTask; detail: Pro
   const { canMutateTasks, canManageTasks, isAdmin, isProjectLeader, currentUserId, busyTaskId } = detail;
   const [note, setNote] = useState('');
   const busy = busyTaskId === task._id;
-  /** Góp ý trả về gần nhất – hiện lại khi người làm nộp lại */
-  const feedback = latestRevisionFeedback(task);
   const isOwner = task.ownerId === currentUserId;
   const pending = task.acceptance.status === AcceptanceStatus.Pending && task.statusType !== TaskStatusType.Done;
 
@@ -111,14 +108,6 @@ export function TaskWorkflowPanel({ task, detail }: { task: ApiTask; detail: Pro
   if ((isOwner || isAdmin) && task.acceptance.status === AcceptanceStatus.Accepted && SUBMITTABLE_STATUSES.includes(task.statusType)) {
     return (
       <Step title={task.statusType === TaskStatusType.Revision ? 'Nộp lại sau chỉnh sửa' : 'Nộp duyệt'}>
-        {feedback && task.statusType === TaskStatusType.Revision ? (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm">
-            <p className="text-xs font-semibold text-amber-800">
-              Góp ý cần sửa ({feedback.source === 'client' ? 'khách' : 'duyệt nội bộ'} · {detail.memberName(feedback.by)}):
-            </p>
-            <p className="mt-0.5 break-words whitespace-pre-line text-amber-950">{feedback.note}</p>
-          </div>
-        ) : null}
         <Textarea
           rows={2}
           value={note}

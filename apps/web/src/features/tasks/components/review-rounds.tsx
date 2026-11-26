@@ -29,11 +29,6 @@ export function buildReviewRounds(task: Pick<ApiTask, 'reviewHistory' | 'submiss
   return rounds;
 }
 
-/** Góp ý "trả về chỉnh sửa" mới nhất (hiện ngay ở bước nộp lại) */
-export function latestRevisionFeedback(task: Pick<ApiTask, 'reviewHistory'>) {
-  return [...(task.reviewHistory ?? [])].reverse().find((item) => item.result === TaskReviewResult.RevisionRequired);
-}
-
 const reviewLabel = (event: ApiTaskReview) =>
   event.source === 'client'
     ? event.result === TaskReviewResult.Approved ? 'Khách đã duyệt' : 'Khách yêu cầu sửa'
