@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { AuthApiError, login } from '../api/auth-api';
 import { useAuth } from '../auth-provider';
+import { BrandLogo } from '@/components/app/brand-logo';
 
 type FieldErrors = {
   email?: string;
@@ -111,7 +112,7 @@ export function LoginForm() {
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-primary-foreground/60">QCC Agency · Workspace nội bộ</p>
+        <p className="relative text-xs text-primary-foreground/60">QCC Mastery Agency · Workspace nội bộ</p>
       </section>
 
       {/* Form đăng nhập */}
@@ -192,13 +193,11 @@ export function LoginForm() {
   );
 }
 
+/** Logo trang đăng nhập: bản trắng trên khung xanh, bản màu trên nền trắng */
 function Brand({ light }: { light?: boolean }) {
   return (
-    <div className="relative flex items-center gap-2.5">
-      <span className="grid size-9 place-items-center rounded-xl bg-highlight text-base font-extrabold text-highlight-foreground">Q</span>
-      <span className={light ? 'text-[15px] tracking-[0.12em] text-white' : 'text-[15px] tracking-[0.12em]'}>
-        <b className="font-extrabold">QCC</b> <span className="font-medium">AGENCY</span>
-      </span>
+    <div className="relative">
+      <BrandLogo tone={light ? 'white' : 'color'} priority className="h-12" />
     </div>
   );
 }

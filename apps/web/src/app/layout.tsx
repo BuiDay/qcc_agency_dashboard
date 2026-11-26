@@ -13,10 +13,10 @@ const beVietnam = Be_Vietnam_Pro({
 
 export const metadata: Metadata = {
   title: {
-    default: 'QCC Agency',
-    template: '%s | QCC Agency',
+    default: 'QCC Mastery Agency',
+    template: '%s | QCC Mastery Agency',
   },
-  description: 'Quản lý công việc và quy trình dự án của QCC Agency.',
+  description: 'Quản lý công việc và quy trình dự án của QCC Mastery Agency.',
 };
 
 export default function RootLayout({

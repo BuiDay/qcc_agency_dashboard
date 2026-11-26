@@ -23,6 +23,9 @@ import { useAuth } from '@/features/auth/auth-provider';
 import { WORKSPACE_ROLE_LABELS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { UserAvatar } from '@/components/app/user-avatar';
+import { BrandLogo } from '@/components/app/brand-logo';
+import logoMark from '@/assets/logo-mark.png';
+import Image from 'next/image';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -66,14 +69,11 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Logo: ô xanh lá chanh + chữ QCC AGENCY */
-export function BrandMark({ className }: { className?: string }) {
+/** Logo QCC Mastery Agency, bấm về Việc của tôi. tone="white" cho sidebar nền tối */
+export function BrandMark({ className, tone = 'color' }: { className?: string; tone?: 'color' | 'white' }) {
   return (
-    <Link href="/my-tasks" aria-label="QCC Agency – Việc của tôi" className={cn('flex items-center gap-2.5', className)}>
-      <span className="grid size-9 place-items-center rounded-xl bg-highlight text-base font-extrabold text-highlight-foreground">Q</span>
-      <span className="text-[15px] tracking-[0.12em] text-current">
-        <b className="font-extrabold">QCC</b> <span className="font-medium">AGENCY</span>
-      </span>
+    <Link href="/my-tasks" aria-label="QCC Mastery Agency – Việc của tôi" className={cn('flex items-center', className)}>
+      <BrandLogo tone={tone} priority className="h-10" />
     </Link>
   );
 }
@@ -110,12 +110,14 @@ export function AppNavigation({ taskCount, unreadCount, onLogout, loggingOut }: 
         aria-label="Điều hướng chính"
         className="sticky top-0 hidden h-svh w-[248px] shrink-0 flex-col bg-gradient-to-b from-[#2d27a8] via-primary to-[#7b4ff0] px-4 pt-7 pb-4 text-white md:flex"
       >
-        <BrandMark className="px-1 text-white" />
+        <BrandMark className="px-1" tone="white" />
 
         <div className="mt-7 flex items-center gap-3 rounded-xl bg-white/10 p-2.5 ring-1 ring-white/15">
-          <span className="grid size-9 place-items-center rounded-lg bg-white text-sm font-extrabold text-primary">Q</span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white p-1.5">
+            <Image src={logoMark} alt="" className="size-full" />
+          </span>
           <span className="min-w-0">
-            <span className="block truncate text-sm font-bold">QCC Agency</span>
+            <span className="block truncate text-sm font-bold">QCC Mastery Agency</span>
             <span className="block truncate text-xs text-white/70">Workspace nội bộ</span>
           </span>
         </div>
