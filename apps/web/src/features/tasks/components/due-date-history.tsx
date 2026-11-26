@@ -5,6 +5,7 @@ import { ArrowRight, History } from 'lucide-react';
 import type { ApiDueDateChange } from '@/features/tasks/api/tasks-api';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { cn } from '@/lib/utils';
+import { CollapsibleSection } from '@/components/app/collapsible-section';
 
 const SOURCE_LABELS: Record<DueDateChangeSource, string> = {
   [DueDateChangeSource.Reschedule]: 'Dời deadline',
@@ -24,11 +25,7 @@ export function DueDateHistory({ items, nameOf }: { items?: ApiDueDateChange[]; 
   if (!items?.length) return null;
   const sorted = [...items].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
   return (
-    <section className="space-y-2" aria-label="Lịch sử deadline">
-      <h4 className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-        <History className="size-3.5" />
-        Lịch sử deadline <span className="tabular-nums">({items.length})</span>
-      </h4>
+    <CollapsibleSection title="Lịch sử deadline" count={items.length} icon={History}>
       <ol className="space-y-2.5">
         {sorted.map((item) => {
           const status = STATUS[item.status];
@@ -67,6 +64,6 @@ export function DueDateHistory({ items, nameOf }: { items?: ApiDueDateChange[]; 
           );
         })}
       </ol>
-    </section>
+    </CollapsibleSection>
   );
 }

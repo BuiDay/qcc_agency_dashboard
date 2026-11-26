@@ -1,7 +1,8 @@
 'use client';
 
 import { TaskReviewResult } from '@qcc/shared';
-import { CheckCircle2, Send, Undo2, UserRound } from 'lucide-react';
+import { CheckCircle2, MessageSquareQuote, Send, Undo2, UserRound } from 'lucide-react';
+import { CollapsibleSection } from '@/components/app/collapsible-section';
 import type { ApiTask, ApiTaskReview } from '@/features/tasks/api/tasks-api';
 import { formatDateTime } from '@/lib/dates';
 import { cn } from '@/lib/utils';
@@ -39,8 +40,7 @@ export function ReviewRounds({ task, nameOf }: { task: ApiTask; nameOf: (userId:
   const rounds = buildReviewRounds(task);
   if (!rounds.length) return null;
   return (
-    <section className="space-y-2" aria-label="Các vòng duyệt và góp ý">
-      <h4 className="text-xs font-semibold text-muted-foreground">Các vòng duyệt & góp ý ({rounds.length} vòng)</h4>
+    <CollapsibleSection title="Các vòng duyệt & góp ý" count={rounds.length} icon={MessageSquareQuote} ariaLabel="Các vòng duyệt và góp ý">
       <ol className="space-y-2.5">
         {[...rounds].reverse().map((round, position) => (
           <li key={round.index} className={cn('rounded-xl border p-3', position === 0 ? 'bg-card shadow-card' : 'bg-muted/30')}>
@@ -80,6 +80,6 @@ export function ReviewRounds({ task, nameOf }: { task: ApiTask; nameOf: (userId:
           </li>
         ))}
       </ol>
-    </section>
+    </CollapsibleSection>
   );
 }

@@ -23,7 +23,7 @@ interface TaskSheetProps {
 export function TaskSheet({ mode, projectName, locked, onClose, children }: TaskSheetProps) {
   return (
     <Sheet open={Boolean(mode)} onOpenChange={(open) => !open && !locked && onClose()}>
-      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-xl">
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-2xl">
         <SheetHeader className="border-b px-5 py-3.5">
           <SheetDescription className="text-xs">{projectName}</SheetDescription>
           <SheetTitle>{mode ? TITLES[mode] : ''}</SheetTitle>
