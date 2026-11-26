@@ -33,6 +33,8 @@ export interface TaskWorkflowChanges {
   completedAt?: Date;
   deliveredAt?: Date;
   reviewHistory?: TaskReviewEntry[];
+  /** Lần nộp duyệt (service thêm vào khi nộp) */
+  submissionHistory?: { by: string; note: string; at: Date }[];
 }
 
 @Injectable()

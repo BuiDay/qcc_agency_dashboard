@@ -189,3 +189,8 @@ Tên dự án / task / đợt / người thực hiện lấy theo dữ liệu hi
 `task.review_requested` người duyệt/Leader · `task.reviewed`, `task.client_reviewed` người phụ trách + phối hợp (kèm góp ý) ·
 `task.moved` người phụ trách (ghi trạng thái cũ → mới, bỏ qua khi chỉ đổi thứ tự trong cột) · `task.commented` xem mục bình luận.
 
+### Các vòng duyệt & góp ý (2026-11-26)
+- Task trả thêm `submissionHistory[{ by, note, at }]`: mỗi lần `POST /tasks/:id/submit` thêm 1 phần tử (1 vòng mới); `submissionNote` vẫn là ghi chú lần nộp gần nhất.
+- `POST /tasks/:id/review` và `/client-review` với `result = revision_required` bắt buộc `note` không rỗng → lỗi `REVIEW_NOTE_REQUIRED` (400).
+- Giao diện gom `submissionHistory` + `reviewHistory` theo thời gian: mỗi lần nộp mở 1 vòng, các lần duyệt sau đó thuộc vòng đó.
+

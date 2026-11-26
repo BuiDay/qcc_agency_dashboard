@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
-import { AcceptanceStatus, DueDateChangeSource, DueDateChangeStatus, TaskStatusType, WorkspaceRole } from '@qcc/shared';
+import { AcceptanceStatus, DueDateChangeSource, DueDateChangeStatus, TaskReviewResult, TaskStatusType, WorkspaceRole } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { Actor } from '../src/common/interfaces/actor.interface';
 import { PolicyService } from '../src/common/policy/policy.service';
@@ -258,6 +258,31 @@ describe('TasksService.reschedule (dời deadline)', () => {
       const done = setup(AcceptanceStatus.Accepted, TaskStatusType.Done);
       Object.assign(await (done.taskModel.findOne as jest.Mock)().exec(), { taskType: 'publication', contentType: 'post' });
       await expect(done.service.markAired(actorOf(new Types.ObjectId()), taskId.toString(), { aired: true })).rejects.toThrow();
+    });
+  });
+
+  describe('các vòng duyệt & góp ý', () => {
+    it('mỗi lần nộp duyệt lưu 1 vòng kèm ghi chú (không ghi đè vòng trước)', async () => {
+      const { service, taskModel } = setup(AcceptanceStatus.Accepted, TaskStatusType.Revision);
+      await service.submit(actorOf(ownerId), taskId.toString(), '  Đã sửa màu chữ theo góp ý  ');
+      const update = (taskModel.findOneAndUpdate as jest.Mock).mock.calls[0][1];
+      expect(update.$push.submissionHistory.$each).toEqual([
+        { by: ownerId, note: 'Đã sửa màu chữ theo góp ý', at: expect.any(Date) },
+      ]);
+      expect(update.$set.statusType).toBe(TaskStatusType.InternalReview);
+    });
+
+    it('trả về chỉnh sửa bắt buộc có góp ý; duyệt đạt thì không bắt buộc', async () => {
+      const { service } = setup(AcceptanceStatus.Accepted, TaskStatusType.InternalReview);
+      const leader = actorOf(leaderId, WorkspaceRole.Leader);
+      await expect(service.review(leader, taskId.toString(), { result: TaskReviewResult.RevisionRequired, note: '   ' }))
+        .rejects.toMatchObject({ response: expect.objectContaining({ message: 'REVIEW_NOTE_REQUIRED' }) });
+      await expect(service.clientReview(leader, taskId.toString(), { result: TaskReviewResult.RevisionRequired }))
+        .rejects.toBeInstanceOf(BadRequestException);
+
+      const ok = setup(AcceptanceStatus.Accepted, TaskStatusType.InternalReview);
+      await ok.service.review(leader, taskId.toString(), { result: TaskReviewResult.Approved });
+      expect(ok.taskModel.findOneAndUpdate).toHaveBeenCalled();
     });
   });
 });

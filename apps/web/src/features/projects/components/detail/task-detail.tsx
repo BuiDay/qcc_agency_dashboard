@@ -7,6 +7,7 @@ import { markTaskAired, pendingDueDateRequest, rescheduleTask, reviewRescheduleR
 import { TaskAiredPanel } from './task-aired-panel';
 import { RescheduleRequestPanel } from '@/features/tasks/components/reschedule-request-panel';
 import { DueDateHistory } from '@/features/tasks/components/due-date-history';
+import { ReviewRounds } from '@/features/tasks/components/review-rounds';
 import { RescheduleButton } from '@/features/tasks/components/reschedule-button';
 import {
   ACCEPTANCE_LABELS,
@@ -206,6 +207,8 @@ export function TaskDetail(props: TaskDetailProps) {
           <h4 className="text-xs font-medium text-muted-foreground">Mô tả</h4>
           <p className="text-sm whitespace-pre-line">{task.description || 'Chưa có mô tả.'}</p>
         </section>
+
+        <ReviewRounds task={task} nameOf={detail.memberName} />
 
         <DueDateHistory items={task.dueDateHistory} nameOf={detail.memberName} />
 

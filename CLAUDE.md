@@ -77,7 +77,7 @@ tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,taskType:normal|pub
   contentType?:post|video,airedAt?,airedBy?,airedUrl,listId,position,
   title,description,statusType,ownerId,collaboratorIds[],
   labelIds[],startDate,dueDate,completedAt,checklist[{text,done,assigneeId,dueDate}],
-  acceptance{status:pending|accepted|declined,at,reason},approvalStatus,reviewHistory[],
+  acceptance{status:pending|accepted|declined,at,reason},approvalStatus,reviewHistory[],submissionHistory[{by,note,at}],
   clientVisible,revisionCount,statusChangedAt,archived}
 comments{workspaceId,clientId,taskId,authorId,body,mentions[],visibility:internal|client}
 attachments{workspaceId,clientId,taskId,url,name,size,version,uploadedBy}

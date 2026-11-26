@@ -724,6 +724,14 @@ export class TasksService {
     return updated;
   }
 
+  /** Trả về chỉnh sửa (nội bộ hoặc khách) bắt buộc có góp ý để người làm biết cần sửa gì */
+  private assertReviewNote(dto: ReviewTaskDto) {
+    dto.note = dto.note?.trim() ?? '';
+    if (dto.result === TaskReviewResult.RevisionRequired && !dto.note) {
+      throw new BadRequestException(ErrorCode.ReviewNoteRequired);
+    }
+  }
+
   /** Yêu cầu dời deadline đang xử lý (chờ Leader hoặc chờ giám sát) */
   private openDueDateRequest(task: TaskDocument) {
     return (task.dueDateHistory ?? []).find((item) => OPEN_DUE_DATE_STATUSES.includes(item.status)) as
@@ -753,13 +761,21 @@ export class TasksService {
       actor,
       taskId,
       Action.TasksSubmit,
-      (task) => this.workflow.submit(task, note),
+      (task) => {
+        const now = new Date();
+        // Mỗi lần nộp = 1 vòng duyệt mới, giữ lại ghi chú của từng vòng
+        return {
+          ...this.workflow.submit(task, note.trim(), now),
+          submissionHistory: [{ by: actor.userId, note: note.trim(), at: now }],
+        };
+      },
       'task.submitted',
-      { note },
+      { note: note.trim() },
     );
   }
 
   async review(actor: Actor, taskId: string, dto: ReviewTaskDto) {
+    this.assertReviewNote(dto);
     return this.applyWorkflowAction(
       actor,
       taskId,
@@ -772,6 +788,7 @@ export class TasksService {
   }
 
   async clientReview(actor: Actor, taskId: string, dto: ReviewTaskDto) {
+    this.assertReviewNote(dto);
     return this.applyWorkflowAction(
       actor,
       taskId,
@@ -864,7 +881,7 @@ export class TasksService {
       task.cycleId,
     );
     const changes = transition(task);
-    const { reviewHistory, ...setChanges } = changes;
+    const { reviewHistory, submissionHistory, ...setChanges } = changes;
     const update: UpdateQuery<Task> = { $set: setChanges };
     if (reviewHistory?.length) {
       const entry = reviewHistory[0];
@@ -873,6 +890,12 @@ export class TasksService {
         by: new Types.ObjectId(entry.by),
       };
       update.$push = { reviewHistory: { $each: [review] } };
+    }
+    if (submissionHistory?.length) {
+      update.$push = {
+        ...(update.$push ?? {}),
+        submissionHistory: { $each: submissionHistory.map((entry) => ({ ...entry, by: new Types.ObjectId(entry.by) })) },
+      };
     }
     const updated = await this.tasks
       .findOneAndUpdate(

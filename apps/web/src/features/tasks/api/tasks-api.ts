@@ -52,10 +52,22 @@ export interface ApiTask {
   commentCount?: number;
   /** Người giao việc (task cũ có thể thiếu) */
   createdBy?: string;
+  /** Kết quả duyệt từng lần (nội bộ / khách) kèm góp ý */
+  reviewHistory?: ApiTaskReview[];
+  /** Mỗi lần nộp duyệt = 1 vòng, kèm ghi chú */
+  submissionHistory?: { by: string; note: string; at: string }[];
   /** Lần đầu nộp duyệt (bàn giao) – tính đúng/trễ hạn */
   deliveredAt?: string;
   /** Lịch sử đổi deadline (gồm cả yêu cầu chờ duyệt / bị từ chối) */
   dueDateHistory?: ApiDueDateChange[];
+}
+
+export interface ApiTaskReview {
+  by: string;
+  result: TaskReviewResult;
+  note: string;
+  source: 'internal' | 'client';
+  at: string;
 }
 
 export interface ApiDueDateChange {

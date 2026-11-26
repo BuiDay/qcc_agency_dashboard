@@ -47,6 +47,19 @@ export class TaskReview {
   at!: Date;
 }
 
+/** 1 lần nộp duyệt = bắt đầu 1 vòng duyệt (ghi chú nộp của từng vòng được giữ lại) */
+@Schema({ _id: false })
+export class TaskSubmission {
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'User', required: true })
+  by!: Types.ObjectId;
+
+  @Prop({ type: String, default: '', maxlength: 2000 })
+  note!: string;
+
+  @Prop({ type: Date, required: true })
+  at!: Date;
+}
+
 /**
  * 1 lần đổi deadline: hạn cũ → hạn mới, lý do, ai xin/đổi, lúc nào, trạng thái duyệt.
  * Người thực hiện xin → pending (deadline chưa đổi); Leader/Admin duyệt → approved (đổi deadline, không tính trễ).
@@ -195,6 +208,10 @@ export class Task {
 
   @Prop({ type: [TaskReview], default: [] })
   reviewHistory!: TaskReview[];
+
+  /** Lịch sử nộp duyệt (mỗi lần nộp = 1 vòng) */
+  @Prop({ type: [SchemaFactory.createForClass(TaskSubmission)], default: [] })
+  submissionHistory!: TaskSubmission[];
 
   @Prop({ type: Number, default: 0 })
   revisionCount!: number;
