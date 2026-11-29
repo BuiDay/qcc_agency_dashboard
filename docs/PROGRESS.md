@@ -71,6 +71,7 @@
 - Các vòng duyệt & góp ý (2026-11-26): lưu ghi chú từng lần nộp, bắt buộc góp ý khi trả về, chi tiết task hiện timeline theo vòng. Việc của tôi làm nổi bật nhóm Hôm nay/Quá hạn. API 93 test đạt.
 - "Cần bạn xử lý" ở Việc của tôi (2026-11-26): người giám sát thấy việc chờ xác nhận dời hạn, chốt KPI, xin gia hạn đợt, báo bận; Leader thấy bài chờ duyệt (kể cả không chọn người duyệt), xin dời, báo bận; người duyệt thấy bài của mình. Badge menu cộng thêm số việc chờ. Link `?cycle=` mở đúng đợt. API 96 test đạt.
 - Form task: người phụ trách/duyệt/phối hợp chọn từ mọi người trong dự án (Leader, thành viên, người giám sát), nhóm theo vai trò. Trang dự án có "Tài liệu dự án" (link Drive/Docs…, xem nhanh, Leader/Admin quản lý). API 98 test đạt (2026-11-26).
+- Chặn tự xoá trễ hạn (2026-11-29): task của chính mình ai cũng phải xin dời, không tự duyệt, không tự sửa deadline; tự chuyển cho Leader/giám sát/Admin khác. API 103 test đạt.
 ## Đang làm
 - ✅ Người duyệt task (`reviewerId`, mặc định Leader) + thông báo "Có bài cần duyệt" khi task vào Duyệt nội bộ; nhóm "Chờ bạn duyệt" ở Việc của tôi. Bình luận task (collection `comments`, thông báo người liên quan, xoá = ẩn). Còn thiếu: @nhắc tên, bình luận cho khách (portal).
 - ✅ Đính kèm link cho task (Google Drive/Docs/Sheets/Slides/Forms, Figma, Canva…): collection `attachments`, API `GET/POST/DELETE /tasks/:id/attachments`, dán nhiều link một lần, link khi tạo task, số 📎 trên thẻ. Upload file thật (R2) để sau.

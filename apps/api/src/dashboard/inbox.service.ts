@@ -62,7 +62,10 @@ export class InboxService {
     const isLeader = (projectId: Types.ObjectId) => has(byId.get(projectId.toString())?.leaderIds);
     const isSupervisor = (projectId: Types.ObjectId) => has(byId.get(projectId.toString())?.supervisorIds);
     // Chỉ những dự án mình có vai trò xử lý (Leader / giám sát) hoặc có task mình là người duyệt
-    const managed = projects.filter((project) => has(project.leaderIds) || has(project.supervisorIds)).map((project) => project._id);
+    // Admin cũng xem các dự án để nhận yêu cầu dời hạn khi không còn ai khác duyệt (VD người giám sát duy nhất là người xin)
+    const managed = projects.filter((project) => isAdmin || has(project.leaderIds) || has(project.supervisorIds)).map((project) => project._id);
+    const others = (ids: Types.ObjectId[] | undefined, ownerId: Types.ObjectId, requesterId: Types.ObjectId) =>
+      (ids ?? []).filter((id) => !id.equals(ownerId) && !id.equals(requesterId));
     const projectIds = projects.map((project) => project._id);
 
     const activeCycles = await this.cycles
@@ -108,9 +111,16 @@ export class InboxService {
         items.push({ ...ref, kind: InboxItemKind.Review, fromUserId: task.ownerId.toString(), note: task.submissionNote, at: task.statusChangedAt ?? new Date() });
       }
       const request = (task.dueDateHistory ?? []).find((item) => [DueDateChangeStatus.Pending, DueDateChangeStatus.LeaderApproved].includes(item.status));
-      if (request && request.requestedBy.toString() !== me) {
+      // Không ai duyệt yêu cầu của chính mình / trên task mình phụ trách
+      if (request && request.requestedBy.toString() !== me && task.ownerId.toString() !== me) {
         const waitingSupervisor = request.status === DueDateChangeStatus.LeaderApproved;
-        if (waitingSupervisor ? isSupervisor(task.projectId) : isLeader(task.projectId) || isSupervisor(task.projectId)) {
+        const project = byId.get(task.projectId.toString());
+        const deciders = waitingSupervisor
+          ? others(project?.supervisorIds, task.ownerId, request.requestedBy)
+          : others([...(project?.leaderIds ?? []), ...(project?.supervisorIds ?? [])], task.ownerId, request.requestedBy);
+        // Có người duyệt hợp lệ → chỉ họ thấy; không còn ai → mọi Admin
+        const mine = deciders.length ? deciders.some((id) => id.toString() === me) : isAdmin;
+        if (mine) {
           items.push({
             ...ref,
             kind: waitingSupervisor ? InboxItemKind.RescheduleSupervisor : InboxItemKind.Reschedule,

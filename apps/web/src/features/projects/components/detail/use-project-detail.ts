@@ -177,14 +177,28 @@ export function useProjectDetail(projectId: string) {
   /** Người giám sát dự án (Admin được gán): xác nhận dời hạn task đã quá hạn */
   const hasSupervisors = (project?.supervisorIds?.length ?? 0) > 0;
   const isSupervisor = Boolean(user?.id && project?.supervisorIds?.includes(user.id));
-  /** Đổi deadline task quá hạn (chưa báo bận) cần người giám sát xác nhận – trừ khi chính mình là giám sát */
+  /**
+   * Mình có được xác nhận cuối việc dời hạn task quá hạn không (khớp backend):
+   * người giám sát (trừ người phụ trách task); giám sát duy nhất là người phụ trách → Admin khác; không có giám sát → ai duyệt cũng được.
+   * Không bao giờ là người phụ trách task.
+   */
+  const canConfirmFinal = (task: ApiTask) => {
+    if (!user?.id || task.ownerId === user.id) return false;
+    const supervisors = project?.supervisorIds ?? [];
+    if (!supervisors.length) return true;
+    const eligible = supervisors.filter((id) => id !== task.ownerId);
+    return eligible.length ? eligible.includes(user.id) : isAdmin;
+  };
+  /** Đổi deadline task quá hạn (chưa báo bận) cần thêm bước xác nhận cuối – trừ khi chính mình xác nhận được */
   const dueDateNeedsSupervisor = (task: ApiTask) =>
-    hasSupervisors && !isSupervisor && isOverdue(task) && task.acceptance.status !== AcceptanceStatus.Declined;
+    hasSupervisors && !canConfirmFinal(task) && isOverdue(task) && task.acceptance.status !== AcceptanceStatus.Declined;
   /** Lý do khoá ô deadline trong form sửa (null = sửa được) */
   const dueDateLock = (task: ApiTask): string | null =>
     pendingDueDateRequest(task)
       ? 'Đang có yêu cầu dời deadline chờ duyệt – xử lý yêu cầu trong chi tiết task.'
-      : dueDateNeedsSupervisor(task)
+      : task.ownerId === user?.id && task.acceptance.status === AcceptanceStatus.Accepted
+        ? 'Task của chính bạn: đổi deadline bằng nút "Xin dời deadline" để người khác duyệt.'
+        : dueDateNeedsSupervisor(task)
         ? 'Task đã quá hạn: đổi deadline bằng nút "Dời deadline" để người giám sát xác nhận.'
         : null;
   /** Chỉ thao tác task khi đang xem đợt đang thực hiện */
@@ -409,7 +423,7 @@ export function useProjectDetail(projectId: string) {
 
   return {
     // dữ liệu
-    hasSupervisors, isSupervisor, dueDateNeedsSupervisor, dueDateLock,
+    hasSupervisors, isSupervisor, canConfirmFinal, dueDateNeedsSupervisor, dueDateLock,
     project, cycles, team, tasks, visibleTasks, taskMembers, loading, pageError, taskError,
     selectedCycle, selectedCycleId, setSelectedCycleId, activeCycle, hasActiveCycle, incompleteCount,
     busyTaskId, cycleSaving, currentUserId: user?.id, currentUserName: user?.name,

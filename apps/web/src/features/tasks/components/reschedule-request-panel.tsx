@@ -13,8 +13,10 @@ interface RescheduleRequestPanelProps {
   task: ApiTask;
   /** Leader dự án / Admin: được duyệt */
   canReview: boolean;
-  /** Người giám sát dự án: xác nhận bước cuối khi task đã quá hạn */
-  isSupervisor: boolean;
+  /** Mình là người phụ trách task → không được duyệt yêu cầu trên task này */
+  isTaskOwner: boolean;
+  /** Mình được xác nhận bước cuối (task quá hạn): người giám sát, hoặc Admin khác khi giám sát là người phụ trách */
+  canConfirmFinal: boolean;
   /** Dự án có người giám sát */
   hasSupervisors: boolean;
   currentUserId?: string;
@@ -29,19 +31,20 @@ interface RescheduleRequestPanelProps {
  * (chưa xác nhận thì deadline chưa đổi, vẫn tính trễ). Người giám sát có thể quyết định ở bất kỳ bước nào.
  */
 export function RescheduleRequestPanel(props: RescheduleRequestPanelProps) {
-  const { task, canReview, isSupervisor, hasSupervisors, currentUserId, nameOf, busy, onReview } = props;
+  const { task, canReview, isTaskOwner, canConfirmFinal, hasSupervisors, currentUserId, nameOf, busy, onReview } = props;
   const [note, setNote] = useState('');
   const request = pendingDueDateRequest(task);
   if (!request) return null;
   const mine = request.requestedBy === currentUserId;
   const waitingSupervisor = request.status === DueDateChangeStatus.LeaderApproved;
-  if (!canReview && !mine && !isSupervisor) return null;
+  if (!canReview && !mine && !isTaskOwner && !canConfirmFinal) return null;
 
   // Ai được bấm ở bước này
-  const canAct = waitingSupervisor ? isSupervisor : canReview || isSupervisor;
-  // Leader duyệt task quá hạn → còn bước người giám sát
-  const goesToSupervisor = !waitingSupervisor && !isSupervisor && hasSupervisors && isOverdue(task);
-  const approveLabel = isSupervisor
+  // Không ai duyệt yêu cầu của chính mình / trên task mình phụ trách
+  const canAct = !mine && !isTaskOwner && (waitingSupervisor ? canConfirmFinal : canReview || canConfirmFinal);
+  // Leader duyệt task quá hạn → còn bước xác nhận cuối
+  const goesToSupervisor = !waitingSupervisor && !canConfirmFinal && hasSupervisors && isOverdue(task);
+  const approveLabel = canConfirmFinal && isOverdue(task) && hasSupervisors
     ? 'Xác nhận – không tính trễ'
     : goesToSupervisor
       ? 'Duyệt – chuyển giám sát xác nhận'

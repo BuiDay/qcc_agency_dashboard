@@ -58,6 +58,8 @@ export function TaskDetail(props: TaskDetailProps) {
   const manage = canManageTasks && canMutateTasks;
   const isPublication = task.taskType === TaskType.Publication;
   const isOwner = task.ownerId === currentUserId;
+  // Task của chính mình (kể cả Admin/Leader) hoặc nhân viên: chỉ được XIN dời, người khác duyệt
+  const selfRequest = isOwner || !canManageTasks;
   const pendingRequest = pendingDueDateRequest(task);
   const approvedChanges = (task.dueDateHistory ?? []).filter((item) => item.status === DueDateChangeStatus.Approved).length;
   // Dời deadline: người thực hiện (xin, chờ duyệt) sau khi đã nhận, hoặc Leader/Admin (đổi ngay).
@@ -88,7 +90,8 @@ export function TaskDetail(props: TaskDetailProps) {
         <RescheduleRequestPanel
           task={task}
           canReview={manage}
-          isSupervisor={detail.isSupervisor}
+          isTaskOwner={isOwner}
+          canConfirmFinal={detail.canConfirmFinal(task)}
           hasSupervisors={detail.hasSupervisors}
           currentUserId={currentUserId}
           nameOf={detail.memberName}
@@ -175,8 +178,8 @@ export function TaskDetail(props: TaskDetailProps) {
                 <RescheduleButton
                   task={task}
                   size="xs"
-                  asRequest={!canManageTasks}
-                  needsSupervisor={canManageTasks && detail.dueDateNeedsSupervisor(task)}
+                  asRequest={selfRequest}
+                  needsSupervisor={!selfRequest && detail.dueDateNeedsSupervisor(task)}
                   maxDateKey={toDateKey(selectedCycle?.acceptanceDueDate) || undefined}
                   busy={busyTaskId === task._id}
                   onConfirm={(dueDate, reason) =>
@@ -184,8 +187,8 @@ export function TaskDetail(props: TaskDetailProps) {
                       .runTaskAction(
                         task._id,
                         () => rescheduleTask(task._id, { dueDate, reason }),
-                        !canManageTasks
-                          ? 'Đã gửi yêu cầu dời deadline, chờ Leader duyệt'
+                        selfRequest
+                          ? 'Đã gửi yêu cầu dời deadline, chờ duyệt'
                           : detail.dueDateNeedsSupervisor(task)
                             ? 'Đã gửi, chờ người giám sát xác nhận'
                             : 'Đã dời deadline',

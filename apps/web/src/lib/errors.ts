@@ -12,6 +12,8 @@ const MESSAGES: Record<string, string> = {
   TASK_CONTENT_TYPE_REQUIRED: 'Lịch lên bài cần chọn loại nội dung (Post hoặc Video).',
   TASK_NOT_AIRABLE: 'Chỉ xác nhận đã air cho lịch lên bài đã hoàn thành (khách đã duyệt).',
   REVIEW_NOTE_REQUIRED: 'Trả về chỉnh sửa cần ghi góp ý để người làm biết cần sửa gì.',
+  RESCHEDULE_SELF_REVIEW: 'Không thể tự duyệt yêu cầu dời deadline trên task của chính mình – cần người khác duyệt.',
+  OWN_TASK_DUE_DATE_LOCKED: 'Task của chính bạn: không tự sửa deadline, hãy dùng “Xin dời deadline” để người khác duyệt.',
   TASK_COLUMN_LOCKED: 'Bạn chưa thể chuyển task tới cột này.',
   PROJECT_CYCLE_ACTIVE_EXISTS: 'Dự án đang có một đợt chưa nghiệm thu.',
   PROJECT_CYCLE_REQUIRED: 'Tạo hoặc mở đợt đang thực hiện trước khi tạo task.',

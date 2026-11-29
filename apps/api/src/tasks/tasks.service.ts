@@ -411,6 +411,10 @@ export class TasksService {
     if (dueDateChanged && this.openDueDateRequest(task)) {
       throw new ConflictException(ErrorCode.TaskReschedulePending);
     }
+    // Task của chính mình đã tiếp nhận: không tự sửa deadline (tránh tự xoá trễ hạn), phải xin dời
+    if (dueDateChanged && task.ownerId.toString() === actor.userId && task.acceptance.status === AcceptanceStatus.Accepted) {
+      throw new ForbiddenException(ErrorCode.OwnTaskDueDateLocked);
+    }
     if (
       dueDateChanged &&
       task.acceptance.status !== AcceptanceStatus.Declined &&
@@ -544,8 +548,10 @@ export class TasksService {
     }
     const isOwner = task.ownerId.toString() === actor.userId;
     const isManager = this.isManager(actor, project);
+    // Chỉ Leader/Admin dời hạn task của NGƯỜI KHÁC mới có hiệu lực ngay; task của chính mình luôn phải xin
+    const decidesDirectly = isManager && !isOwner;
     const reason = dto.reason?.trim() ?? '';
-    if (!isManager && !reason) {
+    if (!decidesDirectly && !reason) {
       throw new BadRequestException(ErrorCode.ValidationFailed, 'Vui lòng nhập lý do dời deadline.');
     }
     if (task.dueDate && task.dueDate.getTime() === dto.dueDate.getTime()) {
@@ -565,14 +571,14 @@ export class TasksService {
       throw new ConflictException(ErrorCode.InvalidTaskTransition);
     }
     // Người thực hiện chỉ xin dời khi đã nhận việc (hoặc nhận kèm xin dời)
-    if (!isManager && !acceptNow && acceptance !== AcceptanceStatus.Accepted) {
+    if (!decidesDirectly && !acceptNow && acceptance !== AcceptanceStatus.Accepted) {
       throw new ConflictException(ErrorCode.InvalidTaskTransition);
     }
 
     const declined = acceptance === AcceptanceStatus.Declined;
     // Leader dời hạn task quá hạn (chưa báo bận) ở dự án có giám sát → chờ giám sát xác nhận
-    const awaitSupervisor = isManager && !declined && this.needsSupervisor(actor, project, task, now);
-    const applyNow = isManager && !awaitSupervisor;
+    const awaitSupervisor = decidesDirectly && !declined && this.needsSupervisor(actor, project, task, now);
+    const applyNow = decidesDirectly && !awaitSupervisor;
     const reassigned = applyNow && !isOwner && declined;
 
     const set: Record<string, unknown> = {};
@@ -639,12 +645,16 @@ export class TasksService {
       throw new ConflictException(ErrorCode.InvalidTaskTransition);
     }
     const now = new Date();
-    const isSupervisor = this.isSupervisor(actor, project);
-    // Đã qua bước Leader: chỉ người giám sát mới ra kết quả cuối
-    if (request.status === DueDateChangeStatus.LeaderApproved && !isSupervisor) {
+    // Không ai duyệt yêu cầu của chính mình, hay yêu cầu trên task mình phụ trách
+    if (request.requestedBy.toString() === actor.userId || task.ownerId.toString() === actor.userId) {
+      throw new ForbiddenException(ErrorCode.RescheduleSelfReview);
+    }
+    const canConfirm = this.canConfirmFinal(actor, project, task);
+    // Đã qua bước Leader: chỉ người xác nhận cuối (giám sát, hoặc Admin khác khi giám sát chính là người phụ trách)
+    if (request.status === DueDateChangeStatus.LeaderApproved && !canConfirm) {
       throw new ForbiddenException(ErrorCode.TaskRescheduleNeedsSupervisor);
     }
-    const toSupervisor = dto.approved && !isSupervisor && this.needsSupervisor(actor, project, task, now);
+    const toSupervisor = dto.approved && this.needsSupervisor(actor, project, task, now);
     if (dto.approved && !toSupervisor) {
       await this.projectCycles.assertTaskDatesWithinCycle(
         actor.workspaceId,
@@ -743,9 +753,28 @@ export class TasksService {
     return (project.supervisorIds ?? []).some((id) => id.toString() === actor.userId);
   }
 
-  /** Cần người giám sát xác nhận: dự án có giám sát, người thao tác không phải giám sát, deadline hiện tại đã qua */
+  /**
+   * Ai xác nhận cuối khi task quá hạn: người giám sát (trừ chính người phụ trách task);
+   * nếu người giám sát duy nhất lại là người phụ trách → Admin khác; dự án không có giám sát → không cần.
+   */
+  private finalConfirmer(project: ProjectDocument, task: TaskDocument): 'none' | 'supervisor' | 'admin' {
+    const supervisors = project.supervisorIds ?? [];
+    if (!supervisors.length) return 'none';
+    return supervisors.some((id) => !id.equals(task.ownerId)) ? 'supervisor' : 'admin';
+  }
+
+  /** Người thao tác có được xác nhận cuối không (không bao giờ là người phụ trách task) */
+  private canConfirmFinal(actor: Actor, project: ProjectDocument, task: TaskDocument) {
+    if (task.ownerId.toString() === actor.userId) return false;
+    const mode = this.finalConfirmer(project, task);
+    if (mode === 'supervisor') return this.isSupervisor(actor, project);
+    if (mode === 'admin') return actor.role === WorkspaceRole.Admin;
+    return true;
+  }
+
+  /** Cần thêm bước xác nhận cuối: task đã quá hạn, dự án có giám sát, người thao tác không phải người xác nhận cuối */
   private needsSupervisor(actor: Actor, project: ProjectDocument, task: TaskDocument, now: Date) {
-    return (project.supervisorIds ?? []).length > 0 && !this.isSupervisor(actor, project) && isPastDue(task.dueDate, now);
+    return this.finalConfirmer(project, task) !== 'none' && !this.canConfirmFinal(actor, project, task) && isPastDue(task.dueDate, now);
   }
 
   /** Admin hoặc Leader của dự án */
@@ -963,6 +992,17 @@ export class TasksService {
       const current = await project();
       return [...current.leaderIds, ...(current.supervisorIds ?? []), ...(task.createdBy ? [task.createdBy] : [])];
     };
+    /** Người duyệt được: bỏ người phụ trách task + người thao tác; không còn ai → mọi Admin khác */
+    const approversOrAdmins = async (ids: Types.ObjectId[]) => {
+      const others = ids.filter((id) => !id.equals(task.ownerId) && id.toString() !== actor.userId);
+      if (others.length) return others;
+      const admins = await this.members
+        .find({ workspaceId: task.workspaceId, role: WorkspaceRole.Admin, active: true })
+        .select('userId')
+        .lean()
+        .exec();
+      return admins.map((member) => member.userId as Types.ObjectId).filter((id) => !id.equals(task.ownerId));
+    };
     const dueRange = () =>
       `${data.previousDueDate ? this.formatDate(new Date(data.previousDueDate as string)) : 'chưa có'} → ${this.formatDate(new Date(data.newDueDate as string))}`;
 
@@ -1011,7 +1051,7 @@ export class TasksService {
         const from = data.previousDueDate ? this.formatDate(new Date(data.previousDueDate as string)) : 'chưa có';
         const to = this.formatDate(new Date(data.newDueDate as string));
         return send(
-          await deadlineManagers(),
+          await approversOrAdmins(await deadlineManagers()),
           type,
           data.accepted ? 'Nhận task & xin dời deadline – cần duyệt' : 'Xin dời deadline – cần duyệt',
           `${name}: ${from} → ${to} – lý do: ${String(data.reason ?? '')}. Duyệt thì không tính trễ hạn.`,
@@ -1022,7 +1062,7 @@ export class TasksService {
         const leaderNote = typeof data.note === 'string' && data.note ? ` Ghi chú Leader: ${data.note}` : '';
         const requesterId = new Types.ObjectId(data.requestedBy as string);
         await send(
-          await supervisors(),
+          await approversOrAdmins(await supervisors()),
           type,
           'Cần người giám sát xác nhận dời deadline',
           `${name} đã quá hạn: ${dueRange()}${why}. Leader đã duyệt; chưa xác nhận thì vẫn tính trễ.${leaderNote}`,

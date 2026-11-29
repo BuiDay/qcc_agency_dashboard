@@ -8,6 +8,10 @@ export enum ErrorCode {
   InvalidTaskTransition = 'INVALID_TASK_TRANSITION',
   TaskReschedulePending = 'TASK_RESCHEDULE_PENDING',
   TaskRescheduleNeedsSupervisor = 'TASK_RESCHEDULE_NEEDS_SUPERVISOR',
+  /** Không duyệt yêu cầu dời hạn của chính mình / trên task của chính mình */
+  RescheduleSelfReview = 'RESCHEDULE_SELF_REVIEW',
+  /** Task của chính mình đã nhận: không tự sửa deadline, phải xin dời */
+  OwnTaskDueDateLocked = 'OWN_TASK_DUE_DATE_LOCKED',
   TaskContentTypeRequired = 'TASK_CONTENT_TYPE_REQUIRED',
   TaskNotAirable = 'TASK_NOT_AIRABLE',
   ReviewNoteRequired = 'REVIEW_NOTE_REQUIRED',

@@ -143,6 +143,12 @@ export const RULE_SECTIONS: RuleSection[] = [
       { text: 'Người phụ trách không tự đổi deadline. Muốn dời thì bấm “Xin dời deadline” (task đã quá hạn thì nút có màu đỏ: “Trễ deadline – xin dời hạn”).', audience: ['staff'], important: true },
       { text: 'Xin dời bắt buộc ghi lý do. Trong lúc chờ duyệt, deadline cũ vẫn áp dụng.', audience: ['staff'] },
       { text: 'Mỗi task chỉ có 1 yêu cầu dời hạn đang chờ xử lý. Phải xử lý xong yêu cầu đó mới gửi được yêu cầu mới.' },
+      {
+        text: 'Task của chính mình thì ai cũng chỉ được XIN dời, kể cả Admin, Leader hay người giám sát. Không ai được tự duyệt yêu cầu dời hạn trên task mình phụ trách, và không tự sửa deadline trong phần Chỉnh sửa sau khi đã nhận việc.',
+        audience: ['leader', 'admin', 'supervisor'],
+        important: true,
+        note: 'Yêu cầu được chuyển cho Leader/người giám sát khác của dự án; không còn ai thì chuyển cho Admin khác.',
+      },
       { text: 'Leader/Admin duyệt thì deadline đổi và không tính trễ theo hạn cũ. Từ chối thì giữ hạn cũ.', audience: ['leader', 'admin'] },
       {
         text: 'Task đã quá hạn ở dự án có người giám sát: Leader duyệt xong vẫn phải chờ người giám sát xác nhận. Chưa được xác nhận thì vẫn tính trễ.',

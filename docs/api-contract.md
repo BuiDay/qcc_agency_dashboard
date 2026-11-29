@@ -204,3 +204,8 @@ Web: link `/projects/:id?task=` hoặc `/projects/:id?cycle=` (mở thẳng đú
 - Người phụ trách / người duyệt / người phối hợp của task: bất kỳ ai trong dự án (leaderIds, memberIds, supervisorIds), tài khoản active, không phải khách hàng (Admin được phép).
 - `GET /projects/:id/attachments` (ai xem được dự án), `POST /projects/:id/attachments` `{ url, name? }` và `DELETE /projects/:id/attachments/:attachmentId` (Leader dự án, Admin – `ProjectsAttachmentsManage`). Lưu chung collection `attachments` với `taskId` trống; tối đa 50 link; ghi activity `project.attachment_added/removed` (activity cấp dự án, `taskId` trống).
 
+### Không tự duyệt deadline task của mình (2026-11-29)
+- `POST /tasks/:id/reschedule`: người gọi là người phụ trách task → luôn tạo yêu cầu `pending` (bắt buộc `reason`), kể cả Admin/Leader. Chỉ Leader/Admin dời task của người khác mới có hiệu lực ngay.
+- `POST /tasks/:id/reschedule-requests/:requestId/review`: người xin hoặc người phụ trách task → `RESCHEDULE_SELF_REVIEW` (403). Bước xác nhận cuối (task quá hạn): người giám sát khác người phụ trách; nếu giám sát duy nhất là người phụ trách → Admin khác.
+- `PATCH /tasks/:id` đổi `dueDate` khi người gọi là người phụ trách và đã tiếp nhận → `OWN_TASK_DUE_DATE_LOCKED` (403).
+
