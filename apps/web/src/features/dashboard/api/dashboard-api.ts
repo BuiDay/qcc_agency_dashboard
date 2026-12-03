@@ -1,4 +1,5 @@
 import type { ContentType, DueDateChangeStatus, TaskStatusType, WorkspaceRole } from '@qcc/shared';
+import { apiPath } from '@/lib/api-path';
 
 export interface DashboardPerson {
   userId: string;
@@ -69,7 +70,7 @@ export interface DashboardOverview {
 }
 
 export async function getDashboardOverview(): Promise<DashboardOverview> {
-  const response = await fetch('/api/dashboard/overview', { credentials: 'include' });
+  const response = await fetch(apiPath('/dashboard/overview'), { credentials: 'include' });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
     throw new Error(body?.code ?? body?.message ?? 'REQUEST_FAILED');

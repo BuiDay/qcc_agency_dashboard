@@ -25,12 +25,28 @@ pnpm build                          # build shared → api → web (theo thứ t
 | `WEB_ORIGIN` | Địa chỉ web, VD `https://app.ten-mien.vn` (CORS) |
 | `COOKIE_DOMAIN` | Tên miền cookie, chỉ hostname (không kèm `https://` hay cổng) |
 | `NODE_ENV` | `production` |
+| `WEB_BASE_PATH` | Đường dẫn gốc của web, mặc định `/dashboard` – PHẢI khớp `NEXT_PUBLIC_BASE_PATH` (đường dẫn cookie đăng nhập) |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_NAME`, `SEED_ADMIN_PASSWORD`, `SEED_WORKSPACE_NAME` | Chỉ dùng khi chạy `pnpm --filter @qcc/api seed` lần đầu |
 
 `apps/web/.env`
 | Biến | Ý nghĩa |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | Địa chỉ API mà Next chuyển tiếp `/api/*` tới, VD `http://127.0.0.1:3001` – đặt TRƯỚC khi `pnpm build:web` |
+| `NEXT_PUBLIC_API_URL` | Địa chỉ API (kèm `/api`) mà Next chuyển tiếp tới, VD `http://127.0.0.1:3001/api` – đặt TRƯỚC khi `pnpm build:web` |
+| `NEXT_PUBLIC_BASE_PATH` | Đường dẫn gốc của web, mặc định `/dashboard` → web ở `ten-mien.vn/dashboard`. Đặt `""` để chạy ở gốc tên miền. Đổi thì build lại web và đổi `WEB_BASE_PATH` của API theo |
+
+## Web chạy dưới /dashboard
+- Mọi trang nằm dưới `/dashboard`: `/dashboard/login`, `/dashboard/my-tasks`, `/dashboard/overview` (Tổng quan, Admin)…
+- Trình duyệt gọi API qua `/dashboard/api/*`, Next chuyển tiếp tới backend – không cần mở cổng API ra ngoài.
+- Vào gốc web (`/`) của chính app Next sẽ tự chuyển tới `/dashboard`.
+- Nginx (giữ nguyên đường dẫn, KHÔNG thêm `/` cuối proxy_pass):
+```nginx
+location /dashboard {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+- Sau khi đổi đường dẫn gốc, người dùng cần đăng nhập lại 1 lần (cookie đăng nhập đổi đường dẫn).
 
 ## Chạy (VD pm2)
 ```bash

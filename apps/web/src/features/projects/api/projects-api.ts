@@ -9,6 +9,7 @@ import {
   WorkspaceRole,
 } from '@qcc/shared';
 import type { ApiAttachment } from '@/features/tasks/api/tasks-api';
+import { apiPath } from '@/lib/api-path';
 
 export interface ApiProject extends ProjectSupervisorAssignment {
   _id: string;
@@ -102,7 +103,7 @@ interface ApiErrorBody {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(apiPath(path), {
     credentials: 'include',
     headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
     ...init,

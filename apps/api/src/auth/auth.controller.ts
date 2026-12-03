@@ -112,7 +112,7 @@ export class AuthController {
     );
     response.clearCookie('qcc_access', { path: '/', ...cookieOptions });
     response.clearCookie('qcc_refresh', {
-      path: '/api/auth',
+      path: this.refreshCookiePath(),
       ...cookieOptions,
     });
     this.clearLegacyRefreshCookies(response);
@@ -123,6 +123,8 @@ export class AuthController {
       this.config.get<string>('COOKIE_DOMAIN'),
     );
     response.clearCookie('qcc_refresh', { path: '/', ...cookieOptions });
+    // Cookie refresh cũ trước khi web chạy dưới WEB_BASE_PATH
+    response.clearCookie('qcc_refresh', { path: '/api/auth', ...cookieOptions });
     response.clearCookie('refresh_token', { path: '/', ...cookieOptions });
   }
 
@@ -132,6 +134,16 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   current(@CurrentActor() actor: Actor) {
     return this.auth.current(actor);
+  }
+
+  /**
+   * Cookie refresh chỉ gửi kèm khi gọi /auth/*. Trình duyệt gọi API qua web (`${WEB_BASE_PATH}/api`),
+   * nên đường dẫn cookie phải khớp đường dẫn gốc của web (mặc định /dashboard).
+   */
+  private refreshCookiePath(): string {
+    const raw = this.config.get<string>('WEB_BASE_PATH') ?? '/dashboard';
+    const base = raw ? `/${raw.replace(/^\/+|\/+$/g, '')}` : '';
+    return `${base}/api/auth`;
   }
 
   private setCookies(
@@ -153,7 +165,7 @@ export class AuthController {
     });
     response.cookie('qcc_refresh', refreshToken, {
       ...common,
-      path: '/api/auth',
+      path: this.refreshCookiePath(),
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
   }
