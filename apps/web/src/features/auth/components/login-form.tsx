@@ -22,7 +22,7 @@ function isValidEmail(email: string): boolean {
 
 /** Trang đầu sau đăng nhập: Admin → Tổng quan, còn lại → Việc của tôi */
 function homePath(role?: WorkspaceRole | null) {
-  return role === WorkspaceRole.Admin ? '/dashboard' : '/my-tasks';
+  return role === WorkspaceRole.Admin ? '/overview' : '/my-tasks';
 }
 
 export function LoginForm() {

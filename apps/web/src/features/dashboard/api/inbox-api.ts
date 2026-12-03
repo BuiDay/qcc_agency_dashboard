@@ -1,4 +1,5 @@
 import type { InboxItemKind } from '@qcc/shared';
+import { apiPath } from '@/lib/api-path';
 
 /** 1 việc chờ người dùng xử lý – GET /dashboard/inbox */
 export interface InboxItem {
@@ -17,7 +18,7 @@ export interface InboxItem {
 }
 
 export async function listInbox(): Promise<InboxItem[]> {
-  const response = await fetch('/api/dashboard/inbox', { credentials: 'include' });
+  const response = await fetch(apiPath('/dashboard/inbox'), { credentials: 'include' });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
     throw new Error(body?.code ?? body?.message ?? 'REQUEST_FAILED');

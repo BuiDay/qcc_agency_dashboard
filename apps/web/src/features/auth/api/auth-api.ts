@@ -1,4 +1,5 @@
 import { WorkspaceRole } from '@qcc/shared';
+import { BASE_PATH } from '@/lib/api-path';
 
 export interface AuthUser {
   id: string;
@@ -154,7 +155,7 @@ export class AuthApiError extends Error {
   }
 }
 
-const apiBaseUrl = '/api';
+const apiBaseUrl = `${BASE_PATH}/api`;
 
 export async function login(
   email: string,

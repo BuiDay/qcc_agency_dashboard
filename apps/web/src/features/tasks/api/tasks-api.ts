@@ -11,6 +11,7 @@ import {
   TaskStatusType,
   TaskType,
 } from '@qcc/shared';
+import { apiPath } from '@/lib/api-path';
 
 export interface ApiTask {
   _id: string;
@@ -112,7 +113,7 @@ interface TaskFields {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+  const response = await fetch(apiPath(path), {
     credentials: 'include',
     headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
     ...init,

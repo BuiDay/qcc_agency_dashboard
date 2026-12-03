@@ -1,4 +1,5 @@
 import type { TaskStatusType } from '@qcc/shared';
+import { apiPath } from '@/lib/api-path';
 
 export interface ApiNotification {
   _id: string;
@@ -20,7 +21,7 @@ export interface ApiNotification {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/notifications${path}`, {
+  const response = await fetch(apiPath(`/notifications${path}`), {
     credentials: 'include',
     ...init,
   });

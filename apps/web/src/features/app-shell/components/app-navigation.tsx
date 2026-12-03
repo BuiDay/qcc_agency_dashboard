@@ -47,7 +47,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: '/dashboard', label: 'Tổng quan', icon: LayoutDashboard, adminOnly: true },
+  { href: '/overview', label: 'Tổng quan', icon: LayoutDashboard, adminOnly: true },
   { href: '/my-tasks', label: 'Việc của tôi', icon: Home, mobile: true },
   { href: '/projects', label: 'Dự án', icon: FolderKanban, mobile: true },
   { href: '/calendar', label: 'Lịch tổng', icon: CalendarDays, adminOnly: true },

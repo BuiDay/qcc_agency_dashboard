@@ -52,7 +52,7 @@ describe('AuthController refresh cookies', () => {
 
     expect(auth.refresh).toHaveBeenCalledWith('stale-token');
     expect(response.clearCookie).toHaveBeenCalledWith('qcc_refresh', {
-      path: '/api/auth',
+      path: '/dashboard/api/auth',
     });
     expect(response.clearCookie).toHaveBeenCalledWith('qcc_refresh', {
       path: '/',

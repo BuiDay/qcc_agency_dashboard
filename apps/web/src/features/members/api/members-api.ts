@@ -1,4 +1,5 @@
 import { WorkspaceRole } from '@qcc/shared';
+import { apiPath } from '@/lib/api-path';
 
 export interface WorkspaceMember {
   id: string;
@@ -81,7 +82,7 @@ async function request(
 ): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(apiPath(path), {
       credentials: 'include',
       ...init,
     });

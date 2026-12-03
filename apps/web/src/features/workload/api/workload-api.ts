@@ -1,4 +1,5 @@
 import type { WorkspaceRole } from '@qcc/shared';
+import { apiPath } from '@/lib/api-path';
 
 export interface WorkloadItem {
   userId: string;
@@ -14,7 +15,7 @@ export interface WorkloadItem {
 }
 
 export async function listWorkload(): Promise<WorkloadItem[]> {
-  const response = await fetch('/api/tasks/workload', { credentials: 'include' });
+  const response = await fetch(apiPath('/tasks/workload'), { credentials: 'include' });
   if (!response.ok) throw new Error('FORBIDDEN');
   return response.json();
 }
@@ -41,7 +42,7 @@ export interface KpiRow {
 }
 
 export async function listWorkloadKpi(month: string): Promise<{ month: string; rows: KpiRow[] }> {
-  const response = await fetch(`/api/tasks/workload/kpi?month=${encodeURIComponent(month)}`, { credentials: 'include' });
+  const response = await fetch(apiPath(`/tasks/workload/kpi?month=${encodeURIComponent(month)}`), { credentials: 'include' });
   if (!response.ok) throw new Error('FORBIDDEN');
   return response.json();
 }

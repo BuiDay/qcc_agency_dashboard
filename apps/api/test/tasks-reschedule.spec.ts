@@ -23,6 +23,9 @@ describe('TasksService.reschedule (dời deadline)', () => {
   const taskId = new Types.ObjectId();
   const oldDue = new Date('2026-12-01T05:00:00Z');
   const newDue = new Date('2026-12-05T05:00:00Z');
+  // Cố định "hôm nay" trước deadline cũ (01/12) để test không phụ thuộc ngày chạy; nhóm "quá hạn" tự đặt ngày riêng
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2026-11-25T03:00:00Z')));
+  afterEach(() => jest.useRealTimers());
   const actorOf = (userId: Types.ObjectId, role = WorkspaceRole.Designer): Actor => ({
     userId: userId.toString(),
     memberId: new Types.ObjectId().toString(),
