@@ -4,6 +4,9 @@
   "packageManager": "pnpm@10.18.3",
   "scripts": {
     "build": "pnpm --recursive build",
+    "build:shared": "pnpm --filter @qcc/shared build",
+    "build:api": "pnpm --filter @qcc/api build",
+    "build:web": "pnpm --filter @qcc/web build",
     "test": "pnpm --recursive test"
   }
 }
