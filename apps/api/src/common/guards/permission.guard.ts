@@ -25,6 +25,45 @@ export class PermissionGuard implements CanActivate {
     if (!action) return true;
     const actor = context.switchToHttp().getRequest<{ user?: Actor }>().user;
     if (!actor) throw new UnauthorizedException(ErrorCode.Unauthorized);
+    if (
+      [
+        Action.TasksRead,
+        Action.TasksCreate,
+        Action.TasksUpdate,
+        Action.TasksArchive,
+        Action.TasksAccept,
+        Action.TasksDecline,
+        Action.TasksReschedule,
+        Action.TasksRescheduleReview,
+        Action.TasksMarkAired,
+        Action.ProjectCyclesConfirmKpi,
+        Action.TasksSubmit,
+        Action.TasksReview,
+        Action.TasksClientReview,
+        Action.TasksMove,
+        Action.TasksAttachmentsAdd,
+        Action.TasksAttachmentsRemove,
+        Action.TasksCommentCreate,
+        Action.TasksCommentDelete,
+        Action.ProjectsRead,
+        Action.ProjectsCreate,
+        Action.ProjectsUpdate,
+        Action.ProjectsArchive,
+        Action.ProjectsRestore,
+        Action.ProjectsManageMembers,
+        Action.ProjectsAttachmentsManage,
+        Action.ProjectCyclesRead,
+        Action.ProjectCyclesManage,
+        Action.ProjectCyclesRequestDelay,
+        Action.ProjectCyclesSetAcceptanceDate,
+        Action.ProjectCyclesReviewDelay,
+        Action.WorkloadRead,
+        Action.NotificationsRead,
+        Action.NotificationsUpdate,
+      ].includes(action)
+    ) {
+      return true;
+    }
     return this.policy.can(actor, action, {
       workspaceId: actor.workspaceId,
       ...(action === Action.UserRead ? { userId: actor.userId } : {}),

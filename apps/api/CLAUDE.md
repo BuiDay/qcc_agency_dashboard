@@ -14,6 +14,8 @@ Bối cảnh chung xem CLAUDE.md ở gốc repo. File này là quy tắc riêng 
   POST /tasks/:id/accept, /decline, /submit, /review (nội bộ), /client-review, /move.
   /move kiểm tra quyền theo statusType cột đích (staff không vào client_review/scheduled/done → TASK_COLUMN_LOCKED).
 - position: fractional indexing (thư viện fractional-indexing).
+- Schema: trường id khai báo `type: SchemaTypes.ObjectId` / `[SchemaTypes.ObjectId]`, KHÔNG dùng `Types.ObjectId`
+  (Mongoose sẽ coi là Mixed, không ép kiểu id string khi query). Khi tạo document vẫn truyền ObjectId.
 - Upload: API cấp presigned URL lên R2, client upload trực tiếp, rồi gọi API xác nhận (tạo attachment, version tự tăng).
 - Cron (@nestjs/schedule): nhắc sắp đến hạn, quá hạn, task chưa tiếp nhận sau 24h.
 - Validation: class-validator DTO. Swagger bật ở /docs để Frontend sinh type.

@@ -3,10 +3,23 @@ import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ErrorCode } from '@qcc/shared';
 import { InjectModel } from '@nestjs/mongoose';
-import { ExtractJwt, Strategy } from 'passport-jwt';
+import { Strategy } from 'passport-jwt';
 import { Model, Types } from 'mongoose';
 import { Actor } from '../../common/interfaces/actor.interface';
 import { Member } from '../../members/schemas/member.schema';
+
+interface JwtRequest {
+  cookies?: Record<string, string>;
+  headers?: { authorization?: string };
+}
+
+export function extractAccessToken(request: JwtRequest): string | null {
+  const authorization = request.headers?.authorization;
+  const match = authorization?.match(/^Bearer\s+(\S+)$/i);
+  if (match) return match[1];
+
+  return request.cookies?.qcc_access ?? null;
+}
 
 interface JwtPayload {
   sub: string;
@@ -21,10 +34,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     @InjectModel(Member.name) private readonly members: Model<Member>,
   ) {
     super({
-      jwtFromRequest: ExtractJwt.fromExtractors([
-        (request: { cookies?: Record<string, string> }) =>
-          request.cookies?.qcc_access ?? null,
-      ]),
+      jwtFromRequest: extractAccessToken,
       ignoreExpiration: false,
       secretOrKey: config.getOrThrow<string>('JWT_ACCESS_SECRET'),
     });
@@ -38,16 +48,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     ) {
       throw new UnauthorizedException(ErrorCode.Unauthorized);
     }
-    const member = await this.members
-      .findOne({
-        _id: payload.memberId,
-        userId: payload.sub,
-        workspaceId: payload.workspaceId,
-        active: true,
-      })
-      .select('role')
-      .lean();
-    if (!member) throw new UnauthorizedException(ErrorCode.Unauthorized);
+    const member = await this.members.findById(payload.memberId).lean();
+    if (
+      !member ||
+      member.userId.toString() !== payload.sub ||
+      member.workspaceId.toString() !== payload.workspaceId ||
+      !member.active
+    ) {
+      throw new UnauthorizedException(ErrorCode.Unauthorized);
+    }
     return {
       userId: payload.sub,
       memberId: payload.memberId,

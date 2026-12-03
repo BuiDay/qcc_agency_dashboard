@@ -29,19 +29,25 @@ Hai khu vực, dùng chung 1 backend + 1 database:
 - File lưu Cloudflare R2 (S3-compatible). Dev làm một mình → ưu tiên đơn giản, chạy được.
 
 ## Vai trò
-- Cấp workspace: admin | staff | client (client dùng cho giai đoạn sau).
+- Cấp workspace: admin | leader | designer | editor | content_writer | client (client dùng cho giai đoạn sau).
+  Không còn role `staff`. leader/designer/editor/content_writer là "nhân sự dự án" (isWorkspaceStaffRole).
 - Cấp dự án: leader | member. Leader gắn theo TỪNG dự án (1 người có thể là leader dự án A, member dự án B).
-- Chuyên môn (không phải role): design, video_edit, content, execution... Admin thêm được.
 
 ## Luồng phân công
-1. Admin tạo khách hàng → tạo dự án (chọn template) → gán Leader cho dự án.
+1. Admin tạo khách hàng → tạo dự án (chọn template) → gán Leader và tùy chọn người giám sát là Admin.
 2. Leader phụ trách dự án + khách hàng của dự án đó, thêm nhân viên vào dự án.
 3. Leader (hoặc Admin) tạo task, giao việc. Nhân viên KHÔNG tạo task.
 
 ## Vòng đời task
-Brief → Lên ý tưởng → Sản xuất → Duyệt nội bộ → Khách duyệt → Chỉnh sửa → Lên lịch đăng → Hoàn thành
-statusType cố định: brief, ideation, production, internal_review, client_review, revision, scheduled, done
+Tiếp nhận công việc → Đang thực hiện → Duyệt nội bộ → Khách duyệt ⇄ Chỉnh sửa → Hoàn thành
+statusType cố định: todo, in_progress, internal_review, client_review, revision, done
+- Feedback nhiều vòng KHÔNG thêm trạng thái: lặp review ⇄ revision, đếm bằng revisionCount + reviewHistory.
+- Tiếp nhận ở todo → tự sang in_progress. Khách duyệt đạt → done.
+- Chuỗi công việc (VD Brief → Design): mỗi người/hạn/lần duyệt riêng = 1 task; task sau có `previousTaskId` trỏ task trước (cùng dự án).
 (tên cột đổi được, logic luôn dựa vào statusType).
+- Task có `taskType`: `normal` (công việc) hoặc `publication` (lịch lên bài). Hai loại dùng chung workflow/status; task publication có `airAt` riêng, không dùng `dueDate` thay cho giờ air,
+  bắt buộc `contentType` (post|video) và được bấm "Xác nhận đã air" (airedAt) – chỉ bài đã air mới tính KPI đợt (kpiTargets).
+- Task mới bắt buộc thuộc đợt active; không có đợt active thì không được tạo task.
 - Giao task → acceptance = pending. Nhân viên "Tiếp nhận" hoặc "Báo bận + lý do" → Leader được báo, giao lại.
 - Nhân viên nộp duyệt kèm file (version v1, v2...) → Leader duyệt nội bộ: đạt → client_review; trả về → revision (revisionCount +1).
 - Khách duyệt: MVP do Leader ghi nhận thủ công; sau này khách tự bấm trên portal (cùng API, cùng dữ liệu).
@@ -51,7 +57,7 @@ statusType cố định: brief, ideation, production, internal_review, client_re
 - Admin: toàn quyền, quản lý nhân sự/cài đặt/module, tạo khách hàng & dự án, gán leader, xoá vĩnh viễn.
 - Leader (dự án mình): thêm thành viên, sửa cột, tạo/sửa/giao task, duyệt nội bộ, ghi nhận khách duyệt, kéo thả mọi task, lưu trữ task.
 - Nhân viên: XEM mọi dự án nội bộ (chỉ xem); với task của mình: tiếp nhận/báo bận, tick checklist, upload file, nộp duyệt, kéo thả; bình luận mọi nơi.
-  KHÔNG được thả task vào cột client_review, scheduled, done (backend chặn, frontend trả thẻ về chỗ cũ).
+  KHÔNG được thả task vào cột client_review, done (STAFF_LOCKED_STATUSES; backend chặn, frontend trả thẻ về chỗ cũ).
 - Client (sau): chỉ thấy task clientVisible=true của khách mình và bình luận visibility=client.
 
 ## Dữ liệu (MongoDB)
@@ -59,17 +65,25 @@ statusType cố định: brief, ideation, production, internal_review, client_re
 workspaces{name, modules{clientPortal,timeTracking,...}} · users{email,name,avatar,passwordHash}
 members{workspaceId,userId,role,skills[],clientIds[]} · skills{workspaceId,name}
 clients{workspaceId,name,logo,contactInfo,archived}
-projects{workspaceId,clientId,name,serviceType,leaderIds[],memberIds[],archived}
+projects{workspaceId,clientId,name,serviceType,leaderIds[],supervisorIds[],memberIds[],archived}
+projectCycles{workspaceId,projectId,name,sequence,createdBy,startDate,acceptanceDueDate,
+  status:active|accepted,delayRequests[{reason,requestedBy,requestedAt,status,
+    reviewedBy,reviewedAt,reviewNote,previousAcceptanceDueDate,newAcceptanceDueDate,dateSetBy,dateSetAt}],
+  acceptedAt,acceptedBy,acceptanceNote,
+  reportSnapshot{taskCount,completedCount,overdueCount,statusCounts[],assigneeCounts[]},
+  kpiTargets[{contentType,target}], kpiResult{items[{contentType,target,planned,aired}],achieved,status,confirmedBy,confirmedAt}}
 lists{workspaceId,projectId,name,statusType,position}
-tasks{workspaceId,clientId,projectId,listId,position,title,description,statusType,ownerId,collaboratorIds[],
+tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,taskType:normal|publication,airAt?,
+  contentType?:post|video,airedAt?,airedBy?,airedUrl,listId,position,
+  title,description,statusType,ownerId,collaboratorIds[],
   labelIds[],startDate,dueDate,completedAt,checklist[{text,done,assigneeId,dueDate}],
-  acceptance{status:pending|accepted|declined,at,reason},approvalStatus,reviewHistory[],
+  acceptance{status:pending|accepted|declined,at,reason},approvalStatus,reviewHistory[],submissionHistory[{by,note,at}],
   clientVisible,revisionCount,statusChangedAt,archived}
 comments{workspaceId,clientId,taskId,authorId,body,mentions[],visibility:internal|client}
-attachments{workspaceId,clientId,taskId,url,name,size,version,uploadedBy}
+attachments{workspaceId,clientId,projectId,taskId?(trống = tài liệu dự án),url,name,size,version,uploadedBy}
 labels{workspaceId,name,color,kind} · templates{workspaceId,name,serviceType,lists[],labels[],defaultChecklists[]}
 activities{workspaceId,clientId,projectId,taskId,actorId,type,data,createdAt}
-notifications{workspaceId,userId,type,taskId,activityId,readAt}
+notifications{workspaceId,userId,type,taskId,projectId,projectCycleId,activityId,readAt}
 ```
 
 ## Nguyên tắc bắt buộc
@@ -84,9 +98,11 @@ notifications{workspaceId,userId,type,taskId,activityId,readAt}
 - Code: hoàn chỉnh, chạy được, chú thích ngắn bằng tiếng Việt.
 
 ## Phạm vi
-- MVP 1a: auth, workspace, nhân sự, khách hàng, dự án, Kanban kéo thả, chi tiết task, checklist,
+- MVP 1a: auth, workspace, nhân sự, khách hàng, dự án và các đợt dự án (bắt đầu, nghiệm thu, snapshot báo cáo),
+  task thường/lịch lên bài, Kanban kéo thả, chi tiết task, checklist,
   tiếp nhận/báo bận, nộp duyệt/duyệt, bình luận, activity log, "Việc của tôi", trang workload.
-- MVP 1b: Lịch, Danh sách, file đính kèm, @mention, thông báo, template.
+- MVP 1b: Calendar air + hạn công việc (trong dự án, sau này tổng hợp toàn workspace), Danh sách,
+  file đính kèm, @mention, thông báo, template.
 - Sau: portal khách, duyệt nhiều cấp, chấm công, báo cáo, hợp đồng/gói dịch vụ, task lặp, automation, tích hợp, AI.
 
 ## Phối hợp giữa các phần

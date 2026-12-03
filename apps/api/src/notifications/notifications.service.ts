@@ -1,0 +1,118 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { ErrorCode } from '@qcc/shared';
+import { Model, Types } from 'mongoose';
+import { Actor } from '../common/interfaces/actor.interface';
+import { Notification } from '../tasks/schemas/notification.schema';
+
+@Injectable()
+export class NotificationsService {
+  constructor(
+    @InjectModel(Notification.name)
+    private readonly notifications: Model<Notification>,
+  ) {}
+
+  /** 100 thông báo mới nhất, kèm tên dự án / task / đợt / người thực hiện để người đọc hiểu ngữ cảnh */
+  async list(actor: Actor) {
+    const rows = await this.notifications
+      .find({
+        workspaceId: new Types.ObjectId(actor.workspaceId),
+        userId: new Types.ObjectId(actor.userId),
+      })
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .populate('projectId', 'name')
+      .populate('taskId', 'title statusType')
+      .populate('projectCycleId', 'name')
+      .populate('actorId', 'name')
+      .lean()
+      .exec();
+    type Ref = { _id: Types.ObjectId; name?: string; title?: string; statusType?: string } | Types.ObjectId | null | undefined;
+    // populate được → object; không (đã xoá) → ObjectId hoặc null
+    const ref = (value: Ref) => (value && !(value instanceof Types.ObjectId) ? value : null);
+    const idOf = (value: Ref) => (value ? (value instanceof Types.ObjectId ? value : value._id).toString() : undefined);
+    return rows.map((row) => {
+      const project = ref(row.projectId as Ref);
+      const task = ref(row.taskId as Ref);
+      const cycle = ref(row.projectCycleId as Ref);
+      const author = ref(row.actorId as Ref);
+      return {
+        _id: row._id.toString(),
+        type: row.type,
+        title: row.title,
+        body: row.body,
+        readAt: row.readAt,
+        createdAt: (row as unknown as { createdAt: Date }).createdAt,
+        projectId: idOf(row.projectId as Ref),
+        projectName: project?.name,
+        taskId: idOf(row.taskId as Ref),
+        taskTitle: task?.title,
+        taskStatusType: task?.statusType,
+        projectCycleId: idOf(row.projectCycleId as Ref),
+        cycleName: cycle?.name,
+        actorId: idOf(row.actorId as Ref),
+        actorName: author?.name,
+      };
+    });
+  }
+
+  async markRead(actor: Actor, id: string) {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException(ErrorCode.NotFound);
+    const updated = await this.notifications.findOneAndUpdate(
+      {
+        _id: new Types.ObjectId(id),
+        workspaceId: new Types.ObjectId(actor.workspaceId),
+        userId: new Types.ObjectId(actor.userId),
+      },
+      { $set: { readAt: new Date() } },
+      { new: true },
+    ).lean().exec();
+    if (!updated) throw new NotFoundException(ErrorCode.NotFound);
+    return updated;
+  }
+
+  async markAllRead(actor: Actor) {
+    const result = await this.notifications.updateMany(
+      {
+        workspaceId: new Types.ObjectId(actor.workspaceId),
+        userId: new Types.ObjectId(actor.userId),
+        readAt: { $exists: false },
+      },
+      { $set: { readAt: new Date() } },
+    );
+    return { modifiedCount: result.modifiedCount };
+  }
+
+  async createForUsers(
+    actor: Actor,
+    userIds: Types.ObjectId[],
+    resource: {
+      taskId?: Types.ObjectId;
+      projectId?: Types.ObjectId;
+      projectCycleId?: Types.ObjectId;
+    },
+    type: string,
+    title: string,
+    body: string,
+  ) {
+    const recipients = [
+      ...new Set(
+        userIds
+          .map((userId) => userId.toString())
+          .filter((userId) => userId !== actor.userId),
+      ),
+    ];
+    if (!recipients.length) return [];
+    return this.notifications.insertMany(
+      recipients.map((userId) => ({
+        workspaceId: new Types.ObjectId(actor.workspaceId),
+        userId: new Types.ObjectId(userId),
+        ...resource,
+        actorId: new Types.ObjectId(actor.userId),
+        type,
+        title,
+        body,
+      })),
+    );
+  }
+}
