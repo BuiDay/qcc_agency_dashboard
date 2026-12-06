@@ -209,3 +209,8 @@ Web: link `/projects/:id?task=` hoặc `/projects/:id?cycle=` (mở thẳng đú
 - `POST /tasks/:id/reschedule-requests/:requestId/review`: người xin hoặc người phụ trách task → `RESCHEDULE_SELF_REVIEW` (403). Bước xác nhận cuối (task quá hạn): người giám sát khác người phụ trách; nếu giám sát duy nhất là người phụ trách → Admin khác.
 - `PATCH /tasks/:id` đổi `dueDate` khi người gọi là người phụ trách và đã tiếp nhận → `OWN_TASK_DUE_DATE_LOCKED` (403).
 
+### Khách hàng tiềm năng / brief landing page (2026-12-06)
+- `POST /public/briefs` – công khai (`@Public`), body = `BriefValues` của form landing (+ `website` ô ẩn chống bot, `pageUrl`, `utm`). `201 { success: true }`; `429` quá 5 lần/10 phút/IP; trùng email+SĐT trong 10 phút không tạo mới. Lưu collection `leads`, thông báo `lead.created` (có `leadId`) cho mọi Admin. Chi tiết tích hợp: docs/landing-brief-api.md
+- Admin (`Action.LeadsManage`): `GET /leads?status&q&page&limit` → `{ items, total, page, limit, counts{status:n} }` · `GET /leads/:id` (kèm `notes[]` có `byName`, `assigneeName`) · `PATCH /leads/:id { status?, assigneeId?|null }` (đổi trạng thái tự ghi note `kind=status`, đặt `contactedAt`/`closedAt`) · `POST /leads/:id/notes { body }` (lead đang `new` → tự chuyển `contacted`).
+- `LeadStatus`: new | contacted | proposal | won | lost.
+

@@ -83,6 +83,7 @@ comments{workspaceId,clientId,taskId,authorId,body,mentions[],visibility:interna
 attachments{workspaceId,clientId,projectId,taskId?(trống = tài liệu dự án),url,name,size,version,uploadedBy}
 labels{workspaceId,name,color,kind} · templates{workspaceId,name,serviceType,lists[],labels[],defaultChecklists[]}
 activities{workspaceId,clientId,projectId,taskId,actorId,type,data,createdAt}
+leads{workspaceId,source,status:new|contacted|proposal|won|lost,brand,industry,…(BriefValues landing),assigneeId,notes[{by,kind,body,at}],utm,contactedAt,closedAt}
 notifications{workspaceId,userId,type,taskId,projectId,projectCycleId,activityId,readAt}
 ```
 

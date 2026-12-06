@@ -16,6 +16,8 @@ export interface ApiNotification {
   cycleName?: string;
   actorId?: string;
   actorName?: string;
+  /** Brief mới từ landing page → mở trang Khách hàng tiềm năng */
+  leadId?: string;
   readAt?: string;
   createdAt: string;
 }

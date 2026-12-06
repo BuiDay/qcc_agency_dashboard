@@ -52,6 +52,7 @@ export class NotificationsService {
         cycleName: cycle?.name,
         actorId: idOf(row.actorId as Ref),
         actorName: author?.name,
+        leadId: row.leadId?.toString(),
       };
     });
   }
@@ -81,6 +82,22 @@ export class NotificationsService {
       { $set: { readAt: new Date() } },
     );
     return { modifiedCount: result.modifiedCount };
+  }
+
+  /** Thông báo do hệ thống tạo (không có người thao tác), VD brief mới từ landing page */
+  async createSystem(
+    workspaceId: Types.ObjectId,
+    userIds: Types.ObjectId[],
+    resource: { leadId?: Types.ObjectId },
+    type: string,
+    title: string,
+    body: string,
+  ) {
+    const recipients = [...new Set(userIds.map((userId) => userId.toString()))];
+    if (!recipients.length) return [];
+    return this.notifications.insertMany(
+      recipients.map((userId) => ({ workspaceId, userId: new Types.ObjectId(userId), ...resource, type, title, body })),
+    );
   }
 
   async createForUsers(

@@ -47,6 +47,8 @@ export enum Action {
   ProjectCyclesConfirmKpi = 'project-cycles:confirm-kpi',
   /** Lịch tổng mọi dự án (chỉ Admin) */
   CalendarRead = 'calendar:read',
+  /** Khách hàng tiềm năng từ landing page (chỉ Admin) */
+  LeadsManage = 'leads:manage',
   /** Trang Tổng quan (chỉ Admin) */
   DashboardRead = 'dashboard:read',
 }

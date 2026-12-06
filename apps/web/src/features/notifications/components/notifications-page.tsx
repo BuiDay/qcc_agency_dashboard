@@ -113,7 +113,8 @@ export function NotificationsPage() {
       setItems((current) => current.map((n) => (n._id === item._id ? { ...n, readAt: new Date().toISOString() } : n)));
       void markNotificationRead(item._id).then(refreshUnread).catch(() => undefined);
     }
-    if (item.projectId) router.push(`/projects/${item.projectId}${item.taskId ? `?task=${item.taskId}` : ''}`);
+    if (item.leadId) router.push(`/leads?lead=${item.leadId}`);
+    else if (item.projectId) router.push(`/projects/${item.projectId}${item.taskId ? `?task=${item.taskId}` : ''}`);
   }
 
   const groups = [

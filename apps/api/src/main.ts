@@ -8,10 +8,12 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix('api');
   app.use(cookieParser());
-  app.enableCors({
-    origin: process.env.WEB_ORIGIN?.split(',') ?? ['http://localhost:3000'],
-    credentials: true,
-  });
+  // Web nội bộ + landing page (gửi brief công khai) – danh sách cách nhau bởi dấu phẩy
+  const origins = [
+    ...(process.env.WEB_ORIGIN?.split(',') ?? ['http://localhost:3000']),
+    ...(process.env.LANDING_ORIGINS?.split(',') ?? []),
+  ].map((origin) => origin.trim()).filter(Boolean);
+  app.enableCors({ origin: origins, credentials: true });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
