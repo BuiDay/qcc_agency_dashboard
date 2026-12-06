@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import { DashboardAttention } from './dashboard-attention';
 import { ClientWaits, PeopleLoad, StatusBreakdown } from './dashboard-panels';
 import { DashboardProjects } from './dashboard-projects';
+import { DashboardLeads } from './dashboard-leads';
 import { useDashboard } from './use-dashboard';
 
 const today = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -79,7 +80,8 @@ export function DashboardPage() {
             <StatusBreakdown items={data.statusBreakdown} />
           </div>
           <DashboardProjects projects={data.projects} />
-          <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+          <div className={cn('grid gap-6 [&>*]:min-w-0', data.leads ? 'lg:grid-cols-3' : 'lg:grid-cols-2')}>
+            {data.leads ? <DashboardLeads leads={data.leads} /> : null}
             <ClientWaits items={data.clientWaits} />
             <PeopleLoad items={data.people} />
           </div>

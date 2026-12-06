@@ -1,4 +1,4 @@
-import type { ContentType, DueDateChangeStatus, TaskStatusType, WorkspaceRole } from '@qcc/shared';
+import type { ContentType, DueDateChangeStatus, LeadStatus, TaskStatusType, WorkspaceRole } from '@qcc/shared';
 import { apiPath } from '@/lib/api-path';
 
 export interface DashboardPerson {
@@ -67,6 +67,12 @@ export interface DashboardOverview {
   }[];
   clientWaits: (DashboardTaskRef & { waitingDays: number })[];
   people: (DashboardPerson & { open: number; overdue: number; pending: number })[];
+  /** Khách hàng tiềm năng từ landing page (có thể thiếu nếu API cũ) */
+  leads?: {
+    newCount: number;
+    thisMonth: number;
+    recent: { leadId: string; brand: string; industry: string; name: string; phone: string; budget: string; package: string; status: LeadStatus; createdAt: string }[];
+  };
 }
 
 export async function getDashboardOverview(): Promise<DashboardOverview> {
