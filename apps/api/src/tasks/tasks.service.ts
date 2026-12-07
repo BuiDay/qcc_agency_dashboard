@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Optional,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -52,6 +53,7 @@ import {
 import { TaskWorkflowService } from './task-workflow.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProjectCyclesService } from '../projects/project-cycles.service';
+import { ZaloService } from '../zalo/zalo.service';
 
 @Injectable()
 export class TasksService {
@@ -64,6 +66,8 @@ export class TasksService {
     private readonly projectsService: ProjectsService,
     private readonly notifications: NotificationsService,
     private readonly projectCycles: ProjectCyclesService,
+    /** Tin nhóm Zalo của dự án (tuỳ chọn) */
+    @Optional() private readonly zalo?: ZaloService,
   ) {}
 
   async create(actor: Actor, dto: CreateTaskDto) {
@@ -1006,6 +1010,8 @@ export class TasksService {
     const dueRange = () =>
       `${data.previousDueDate ? this.formatDate(new Date(data.previousDueDate as string)) : 'chưa có'} → ${this.formatDate(new Date(data.newDueDate as string))}`;
 
+    this.notifyProjectGroup(task, type, data);
+
     // Task vào cột Duyệt nội bộ (nộp duyệt hoặc kéo vào) → báo người duyệt
     if (
       type === 'task.submitted' ||
@@ -1138,6 +1144,24 @@ export class TasksService {
       default:
         return;
     }
+  }
+
+  /**
+   * Nhóm Zalo của dự án: chỉ tin không nhạy cảm (việc mới, bài đã air, khách duyệt).
+   * Báo bận / dời deadline / KPI cá nhân KHÔNG gửi vào nhóm.
+   */
+  private notifyProjectGroup(task: TaskDocument, type: string, data: Record<string, unknown>) {
+    if (!this.zalo) return;
+    const name = `"${task.title}"`;
+    const text =
+      type === 'task.created'
+        ? `🆕 Việc mới: ${name}${task.dueDate ? ` – hạn ${this.formatDate(task.dueDate)}` : ''}`
+        : type === 'task.aired'
+          ? `📢 Đã air: ${name}${typeof data.url === 'string' ? `\n${data.url}` : ''}`
+          : type === 'task.client_reviewed' && data.result === TaskReviewResult.Approved
+            ? `✅ Khách đã duyệt: ${name}`
+            : '';
+    if (text) this.zalo.notifyProjectGroup(task.workspaceId, task.projectId, text, { taskId: task._id });
   }
 
   private formatDate(date: Date) {

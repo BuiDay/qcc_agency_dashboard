@@ -7,3 +7,4 @@ export * from './project';
 export * from './actions';
 export * from './error-codes';
 export * from './lead';
+export * from './zalo';

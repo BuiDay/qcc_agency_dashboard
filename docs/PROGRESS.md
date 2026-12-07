@@ -75,6 +75,7 @@
 - Web chạy dưới `/dashboard` (2026-12-03): basePath cấu hình qua env, gọi API qua `apiPath`, cookie refresh theo `WEB_BASE_PATH`, Tổng quan ở `/dashboard/overview`, hướng dẫn Nginx trong docs/deploy.md.
 - Khách hàng tiềm năng (2026-12-06): API công khai nhận brief landing page, trang Admin `/leads` (lọc trạng thái, tìm kiếm, chi tiết brief, gọi/Zalo/email nhanh, người phụ trách, ghi chú), thông báo Admin khi có brief mới. Hướng dẫn tích hợp docs/landing-brief-api.md. API 107 test đạt.
 - Trang Tổng quan có khung "Khách hàng tiềm năng": số brief mới chưa liên hệ, brief trong tháng, 5 brief gần nhất (2026-12-06).
+- Thông báo qua Zalo Bot (2026-12-07): kết nối tài khoản/nhóm dự án bằng mã 6 số, gửi việc cần làm qua Zalo cá nhân, tin việc mới/đã air/khách duyệt/nghiệm thu vào nhóm, Admin kiểm tra bot + đăng ký webhook. Chưa đối chiếu được tài liệu Zalo – cần chạy thử với bot thật (docs/zalo-bot.md). API 112 test đạt.
 ## Đang làm
 - ✅ Người duyệt task (`reviewerId`, mặc định Leader) + thông báo "Có bài cần duyệt" khi task vào Duyệt nội bộ; nhóm "Chờ bạn duyệt" ở Việc của tôi. Bình luận task (collection `comments`, thông báo người liên quan, xoá = ẩn). Còn thiếu: @nhắc tên, bình luận cho khách (portal).
 - ✅ Đính kèm link cho task (Google Drive/Docs/Sheets/Slides/Forms, Figma, Canva…): collection `attachments`, API `GET/POST/DELETE /tasks/:id/attachments`, dán nhiều link một lần, link khi tạo task, số 📎 trên thẻ. Upload file thật (R2) để sau.

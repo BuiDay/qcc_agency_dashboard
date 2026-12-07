@@ -27,6 +27,7 @@ pnpm build                          # build shared → api → web (theo thứ t
 | `NODE_ENV` | `production` |
 | `LANDING_ORIGINS` | Tên miền landing page được gửi brief (cách nhau dấu phẩy), chỉ cần khi landing KHÁC tên miền web |
 | `LEADS_WORKSPACE_ID` | (Tuỳ chọn) workspace nhận brief; bỏ trống = workspace đầu tiên |
+| `ZALO_BOT_TOKEN`, `ZALO_BOT_WEBHOOK_SECRET`, `ZALO_BOT_CHAT_URL`, `API_PUBLIC_URL`, `WEB_PUBLIC_URL` | Thông báo qua Zalo Bot – xem docs/zalo-bot.md (bỏ trống token = tắt Zalo) |
 | `WEB_BASE_PATH` | Đường dẫn gốc của web, mặc định `/dashboard` – PHẢI khớp `NEXT_PUBLIC_BASE_PATH` (đường dẫn cookie đăng nhập) |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_NAME`, `SEED_ADMIN_PASSWORD`, `SEED_WORKSPACE_NAME` | Chỉ dùng khi chạy `pnpm --filter @qcc/api seed` lần đầu |
 

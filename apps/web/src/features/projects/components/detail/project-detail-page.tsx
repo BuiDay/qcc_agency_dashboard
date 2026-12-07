@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/app/empty-state';
 import { PageBody } from '@/components/app/page-header';
 import { CyclePanel } from './cycle-panel';
 import { ProjectDocuments } from './project-documents';
+import { ProjectZaloGroup } from '@/features/zalo/components/project-zalo-group';
 import { ProjectHeader } from './project-header';
 import { ProjectStats } from './project-stats';
 import { TaskBoard } from './task-board';
@@ -98,6 +99,7 @@ export function ProjectDetailPage() {
       />
       <CyclePanel detail={detail} projectId={projectId} onSelectCycle={selectCycle} />
       <ProjectDocuments projectId={projectId} detail={detail} />
+      <ProjectZaloGroup projectId={projectId} canManage={detail.isAdmin || detail.isProjectLeader} />
       {selectedCycle ? <ProjectStats tasks={visibleTasks} mineOnly={!canManageTasks} /> : null}
 
       <TaskToolbar

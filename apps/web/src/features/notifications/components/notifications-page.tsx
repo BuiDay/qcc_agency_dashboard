@@ -20,6 +20,7 @@ import { projectColor, UserAvatar } from '@/components/app/user-avatar';
 import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { getErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
+import { ZaloConnectCard } from '@/features/zalo/components/zalo-connect-card';
 
 /** Biểu tượng + màu theo loại thông báo */
 function iconFor(type: string) {
@@ -130,6 +131,7 @@ export function NotificationsPage() {
           description={unread ? `Bạn có ${unread} thông báo chưa đọc.` : 'Bạn đã đọc hết thông báo.'}
           actions={unread ? <Button variant="outline" onClick={() => void markAll()}><CheckCheck />Đánh dấu tất cả đã đọc</Button> : null}
         />
+        <ZaloConnectCard />
         {loading ? (
           <div className="space-y-2">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-16 w-full" />)}</div>
         ) : error ? (

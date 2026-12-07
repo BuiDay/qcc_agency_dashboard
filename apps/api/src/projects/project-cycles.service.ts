@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Optional,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -41,6 +42,7 @@ import {
 import { ProjectCycle, ProjectCycleDocument } from './schemas/project-cycle.schema';
 import { ProjectDocument } from './schemas/project.schema';
 import { ProjectsService } from './projects.service';
+import { ZaloService } from '../zalo/zalo.service';
 
 @Injectable()
 export class ProjectCyclesService {
@@ -56,6 +58,8 @@ export class ProjectCyclesService {
     private readonly projectsService: ProjectsService,
     private readonly policy: PolicyService,
     private readonly notifications: NotificationsService,
+    /** Tin nhóm Zalo của dự án (tuỳ chọn) */
+    @Optional() private readonly zalo?: ZaloService,
   ) {}
 
   async activeCycleId(
@@ -614,6 +618,12 @@ export class ProjectCyclesService {
       )
       .exec();
     if (!updated) throw new ConflictException(ErrorCode.ProjectCycleActiveExists);
+    this.zalo?.notifyProjectGroup(
+      project.workspaceId,
+      project._id,
+      `🏁 Đã nghiệm thu đợt "${cycle.name}"${kpiResult ? ` – KPI: ${this.kpiSummary(kpiResult.items)}` : ''}`,
+      { projectCycleId: cycle._id },
+    );
     if (kpiResult?.status === CycleKpiStatus.AwaitingConfirm) {
       await this.notifications.createForUsers(
         actor,

@@ -1,15 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Optional, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ErrorCode } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
 import { Notification } from '../tasks/schemas/notification.schema';
+import { ZaloService } from '../zalo/zalo.service';
 
 @Injectable()
 export class NotificationsService {
   constructor(
     @InjectModel(Notification.name)
     private readonly notifications: Model<Notification>,
+    /** Gửi thêm qua Zalo cá nhân (chỉ loại "việc cần làm"); không có/không cấu hình → bỏ qua */
+    @Optional() private readonly zalo?: ZaloService,
   ) {}
 
   /** 100 thông báo mới nhất, kèm tên dự án / task / đợt / người thực hiện để người đọc hiểu ngữ cảnh */
@@ -95,9 +98,11 @@ export class NotificationsService {
   ) {
     const recipients = [...new Set(userIds.map((userId) => userId.toString()))];
     if (!recipients.length) return [];
-    return this.notifications.insertMany(
+    const rows = await this.notifications.insertMany(
       recipients.map((userId) => ({ workspaceId, userId: new Types.ObjectId(userId), ...resource, type, title, body })),
     );
+    this.zalo?.notifyUsers(workspaceId, recipients.map((id) => new Types.ObjectId(id)), type, title, body, resource);
+    return rows;
   }
 
   async createForUsers(
@@ -120,9 +125,11 @@ export class NotificationsService {
       ),
     ];
     if (!recipients.length) return [];
+    const workspaceId = new Types.ObjectId(actor.workspaceId);
+    this.zalo?.notifyUsers(workspaceId, recipients.map((id) => new Types.ObjectId(id)), type, title, body, resource);
     return this.notifications.insertMany(
       recipients.map((userId) => ({
-        workspaceId: new Types.ObjectId(actor.workspaceId),
+        workspaceId,
         userId: new Types.ObjectId(userId),
         ...resource,
         actorId: new Types.ObjectId(actor.userId),

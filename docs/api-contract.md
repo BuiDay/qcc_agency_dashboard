@@ -214,3 +214,11 @@ Web: link `/projects/:id?task=` hoặc `/projects/:id?cycle=` (mở thẳng đú
 - Admin (`Action.LeadsManage`): `GET /leads?status&q&page&limit` → `{ items, total, page, limit, counts{status:n} }` · `GET /leads/:id` (kèm `notes[]` có `byName`, `assigneeName`) · `PATCH /leads/:id { status?, assigneeId?|null }` (đổi trạng thái tự ghi note `kind=status`, đặt `contactedAt`/`closedAt`) · `POST /leads/:id/notes { body }` (lead đang `new` → tự chuyển `contacted`).
 - `LeadStatus`: new | contacted | proposal | won | lost.
 - `GET /dashboard/overview` trả thêm `leads: { newCount, thisMonth, recent[5]{ leadId, brand, industry, name, phone, budget, package, status, createdAt } }` (khung Khách hàng tiềm năng ở Tổng quan).
+
+### Zalo Bot (2026-12-07) – chi tiết docs/zalo-bot.md
+- Cá nhân (mọi nhân sự): `GET /zalo/me` → `{ enabled, botUrl, linked, displayName, linkedAt }` · `POST /zalo/me/link-code` → `{ code, expiresAt, botUrl }` (mã 6 số, 15 phút) · `DELETE /zalo/me`.
+- Nhóm dự án: `GET /zalo/projects/:projectId` (ai xem được dự án) · `POST /zalo/projects/:projectId/link-code`, `DELETE /zalo/projects/:projectId` (Leader dự án, Admin).
+- Admin (`IntegrationsManage`): `GET /zalo/admin/status` (getMe + số liên kết) · `POST /zalo/admin/webhook` (setWebhook `{API_PUBLIC_URL}/api/zalo/webhook`).
+- `POST /zalo/webhook` – công khai, header `X-Bot-Api-Secret-Token` = `ZALO_BOT_WEBHOOK_SECRET`; tin chứa mã 6 số → kết nối (chat riêng ↔ tài khoản, nhóm ↔ dự án), bot trả lời.
+- Gửi: thông báo loại `ZALO_PERSONAL_NOTIFICATION_TYPES` → Zalo cá nhân; việc mới / đã air / khách duyệt / nghiệm thu → nhóm dự án.
+
