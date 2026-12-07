@@ -5,6 +5,7 @@ import {
   Action,
   CycleDelayStatus,
   DueDateChangeStatus,
+  LeadStatus,
   OPEN_DUE_DATE_STATUSES,
   ProjectCycleStatus,
   TaskStatusType,
@@ -22,6 +23,7 @@ import { Project } from '../projects/schemas/project.schema';
 import { TaskKpiService } from '../tasks/task-kpi.service';
 import { Task } from '../tasks/schemas/task.schema';
 import { User } from '../users/schemas/user.schema';
+import { Lead } from '../leads/schemas/lead.schema';
 
 const DAY = 86_400_000;
 /** Số ngày từ ngày a đến ngày b (theo giờ VN), âm nếu b trước a */
@@ -42,6 +44,7 @@ export class DashboardService {
     @InjectModel(User.name) private readonly users: Model<User>,
     private readonly policy: PolicyService,
     private readonly kpi: TaskKpiService,
+    @InjectModel(Lead.name) private readonly leads: Model<Lead>,
   ) {}
 
   async overview(actor: Actor) {
@@ -53,7 +56,7 @@ export class DashboardService {
 
     const projects = await this.projects.find({ workspaceId, archived: false }).lean().exec();
     const projectIds = projects.map((project) => project._id);
-    const [cycles, tasks, doneThisMonth, kpi] = await Promise.all([
+    const [cycles, tasks, doneThisMonth, kpi, leadSummary] = await Promise.all([
       this.cycles.find({ workspaceId, projectId: { $in: projectIds }, status: ProjectCycleStatus.Active }).lean().exec(),
       this.tasks
         .find({ workspaceId, projectId: { $in: projectIds }, archived: { $ne: true } })
@@ -62,6 +65,7 @@ export class DashboardService {
         .exec(),
       this.tasks.countDocuments({ workspaceId, archived: { $ne: true }, completedAt: { $gte: monthStart } }).exec(),
       this.kpi.monthly(actor),
+      this.leadSummary(workspaceId, monthStart),
     ]);
     // Chỉ task thuộc đợt đang thực hiện (đợt đã nghiệm thu là lịch sử)
     const activeCycleIds = new Set(cycles.map((cycle) => cycle._id.toString()));
@@ -222,6 +226,37 @@ export class DashboardService {
       projects: projectRows,
       clientWaits,
       people,
+      leads: leadSummary,
+    };
+  }
+
+  /** Khách hàng tiềm năng từ landing page: số brief mới chưa liên hệ, brief trong tháng, 5 brief gần nhất */
+  private async leadSummary(workspaceId: Types.ObjectId, monthStart: Date) {
+    const [newCount, thisMonth, recent] = await Promise.all([
+      this.leads.countDocuments({ workspaceId, status: LeadStatus.New }).exec(),
+      this.leads.countDocuments({ workspaceId, createdAt: { $gte: monthStart } }).exec(),
+      this.leads
+        .find({ workspaceId })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .select('brand industry name phone budget package status createdAt')
+        .lean()
+        .exec(),
+    ]);
+    return {
+      newCount,
+      thisMonth,
+      recent: recent.map((lead) => ({
+        leadId: lead._id.toString(),
+        brand: lead.brand,
+        industry: lead.industry,
+        name: lead.name,
+        phone: lead.phone,
+        budget: lead.budget,
+        package: lead.package,
+        status: lead.status,
+        createdAt: (lead as unknown as { createdAt: Date }).createdAt,
+      })),
     };
   }
 }

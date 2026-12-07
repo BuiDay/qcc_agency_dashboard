@@ -47,6 +47,10 @@ export enum Action {
   ProjectCyclesConfirmKpi = 'project-cycles:confirm-kpi',
   /** Lịch tổng mọi dự án (chỉ Admin) */
   CalendarRead = 'calendar:read',
+  /** Cấu hình tích hợp (Zalo Bot…) – chỉ Admin */
+  IntegrationsManage = 'integrations:manage',
+  /** Khách hàng tiềm năng từ landing page (chỉ Admin) */
+  LeadsManage = 'leads:manage',
   /** Trang Tổng quan (chỉ Admin) */
   DashboardRead = 'dashboard:read',
 }

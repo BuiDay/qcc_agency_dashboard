@@ -7,6 +7,7 @@ import { Task, TaskSchema } from '../tasks/schemas/task.schema';
 import { TasksModule } from '../tasks/tasks.module';
 import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
+import { Lead, LeadSchema } from '../leads/schemas/lead.schema';
 import { InboxService } from './inbox.service';
 
 @Module({
@@ -17,6 +18,7 @@ import { InboxService } from './inbox.service';
       { name: Task.name, schema: TaskSchema },
       { name: Project.name, schema: ProjectSchema },
       { name: ProjectCycle.name, schema: ProjectCycleSchema },
+      { name: Lead.name, schema: LeadSchema },
     ]),
   ],
   controllers: [DashboardController],

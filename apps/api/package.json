@@ -10,6 +10,8 @@
     "test": "jest --runInBand"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "@nestjs/common": "^11.1.6",
     "@nestjs/config": "^4.0.2",
     "@nestjs/core": "^11.1.6",
@@ -17,6 +19,7 @@
     "@nestjs/mongoose": "^11.0.3",
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.1.6",
+    "@nestjs/schedule": "^6.1.3",
     "@nestjs/swagger": "^11.2.0",
     "@qcc/shared": "workspace:*",
     "bcryptjs": "^3.0.2",
@@ -29,7 +32,8 @@
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "sanitize-html": "2.17.1"
   },
   "devDependencies": {
     "@nestjs/cli": "^11.0.10",
@@ -40,6 +44,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^24.5.2",
     "@types/passport-jwt": "^4.0.1",
+    "@types/sanitize-html": "^2.16.2",
     "jest": "^30.1.3",
     "ts-jest": "^29.4.4",
     "ts-node": "^10.9.2",

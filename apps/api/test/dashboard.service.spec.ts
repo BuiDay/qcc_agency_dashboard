@@ -16,6 +16,7 @@ import { Project } from '../src/projects/schemas/project.schema';
 import { TaskKpiService } from '../src/tasks/task-kpi.service';
 import { Task } from '../src/tasks/schemas/task.schema';
 import { User } from '../src/users/schemas/user.schema';
+import { Lead } from '../src/leads/schemas/lead.schema';
 
 const query = (value: unknown) => {
   const chain = { select: () => chain, lean: () => chain, exec: () => Promise.resolve(value) };
@@ -64,6 +65,12 @@ describe('DashboardService.overview', () => {
       { find: jest.fn().mockReturnValue(query([{ _id: staffId, name: 'Hà' }, { _id: leaderId, name: 'Minh Anh' }])) } as unknown as Model<User>,
       new PolicyService(),
       { monthly: jest.fn().mockResolvedValue({ month: '2026-11', rows: [{ onTime: 3, late: 1, lateOpen: 0 }] }) } as unknown as TaskKpiService,
+      {
+        countDocuments: jest.fn((filter: { status?: string }) => ({ exec: () => Promise.resolve(filter.status ? 2 : 5) })),
+        find: jest.fn().mockReturnValue({ sort: () => ({ limit: () => ({ select: () => ({ lean: () => ({ exec: () => Promise.resolve([
+          { _id: new Types.ObjectId(), brand: 'Spa Hoa Sen', industry: 'Spa', name: 'Lan', phone: '09', budget: 'Dưới $1,000', package: 'A-Z', status: 'new', createdAt: vn('2026-11-19T09:00:00') },
+        ]) }) }) }) }) }),
+      } as unknown as Model<Lead>,
     );
   }
 
@@ -78,6 +85,7 @@ describe('DashboardService.overview', () => {
     expect(result.attention.declinedTasks.map((task) => task.title)).toEqual(['Báo bận']);
     expect(result.clientWaits).toEqual([expect.objectContaining({ title: 'Chờ khách', waitingDays: 5 })]);
     expect(result.projects[0]).toEqual(expect.objectContaining({ name: 'Cà phê Mộc', total: 5, done: 1, overdue: 1, progress: 20 }));
+    expect(result.leads).toEqual(expect.objectContaining({ newCount: 2, thisMonth: 5, recent: [expect.objectContaining({ brand: 'Spa Hoa Sen' })] }));
     expect(result.people[0]).toEqual(expect.objectContaining({ name: 'Hà', role: WorkspaceRole.Designer, open: 4, overdue: 1 }));
   });
 

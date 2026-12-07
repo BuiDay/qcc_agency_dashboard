@@ -250,6 +250,8 @@ describe('ProjectCyclesService', () => {
   });
 
   it('bổ sung báo cáo thứ Hai và dời hạn báo cáo tổng khi gia hạn đợt', async () => {
+    // Cố định "hôm nay" trước hạn mới (07/12) để test không hỏng theo ngày chạy
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-25T03:00:00Z'));
     const requestId = new Types.ObjectId();
     const cycle = {
       _id: cycleId,
@@ -363,6 +365,7 @@ describe('ProjectCyclesService', () => {
     expect(activities.create).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'task.updated' }),
     );
+    jest.useRealTimers();
   });
 
   it('bổ sung task báo cáo còn thiếu khi đọc danh sách đợt active', async () => {

@@ -23,6 +23,10 @@ const MESSAGES: Record<string, string> = {
   PROJECT_CYCLE_DELAY_NOT_DUE: 'Chỉ gửi yêu cầu gia hạn từ ngày đến hạn nghiệm thu.',
   PROJECT_CYCLE_DELAY_PENDING: 'Yêu cầu gia hạn đang chờ xử lý.',
   PROJECT_CYCLE_DELAY_NOT_APPROVED: 'Chỉ chọn hạn mới sau khi Admin duyệt.',
+  STORAGE_NOT_CONFIGURED: 'Chưa cấu hình nơi lưu tệp (S3). Báo Admin kiểm tra.',
+  FILE_TOO_LARGE: 'Tệp quá lớn (tối đa 20 MB). Video/tệp nặng hãy gửi link Google Drive.',
+  FILE_TYPE_NOT_ALLOWED: 'Loại tệp này không được tải lên. Chỉ nhận ảnh, PDF, Word, Excel, PowerPoint, ZIP.',
+  UPLOAD_INCOMPLETE: 'Tải tệp chưa xong, vui lòng thử lại.',
 };
 
 export function getErrorMessage(error: unknown): string {

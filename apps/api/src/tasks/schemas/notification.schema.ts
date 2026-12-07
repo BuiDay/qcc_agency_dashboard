@@ -23,6 +23,10 @@ export class Notification {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'Activity', index: true })
   activityId?: Types.ObjectId;
 
+  /** Khách hàng tiềm năng (thông báo brief mới) */
+  @Prop({ type: SchemaTypes.ObjectId, ref: 'Lead' })
+  leadId?: Types.ObjectId;
+
   /** Người gây ra thông báo (giao việc, duyệt, bình luận…) */
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
   actorId?: Types.ObjectId;

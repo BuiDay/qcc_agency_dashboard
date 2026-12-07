@@ -188,6 +188,14 @@ Tên dự án / task / đợt / người thực hiện lấy theo dữ liệu hi
 `task.reschedule_requested` Leader + người giám sát + người giao việc (cần duyệt) · `task.reschedule_needs_supervisor` người giám sát (cần xác nhận) + người xin · `task.reschedule_reviewed` người xin + người thực hiện, kèm Leader + người giám sát · `task.rescheduled` Leader/Admin dời trực tiếp → người phụ trách + người giám sát ·
 `task.review_requested` người duyệt/Leader · `task.reviewed`, `task.client_reviewed` người phụ trách + phối hợp (kèm góp ý) ·
 `task.moved` người phụ trách (ghi trạng thái cũ → mới, bỏ qua khi chỉ đổi thứ tự trong cột) · `task.commented` xem mục bình luận.
+Tệp S3 (2026-12-07): `POST /tasks/:id/uploads` `{ name, mimeType, size, inline? }` → `{ attachment, uploadUrl }` (inline = ảnh trong mô tả/bình luận: ai bình luận được; đính kèm: như thêm link) ·
+`POST /projects/:id/uploads` (ảnh trong mô tả lúc tạo task: người tạo task) · trình duyệt `PUT uploadUrl` (header `Content-Type` = mimeType) ·
+`POST /uploads/:attachmentId/complete` (chính người tải) → attachment (`kind: file, mimeType, size, uploadedAt`) · `GET /files/:id[?download=1]` → 302 tới link S3 tạm.
+Lỗi: `STORAGE_NOT_CONFIGURED`, `FILE_TOO_LARGE` (>20 MB), `FILE_TYPE_NOT_ALLOWED`, `UPLOAD_INCOMPLETE`. `GET /tasks/:id/attachments` trả cả link và tệp (bỏ ảnh inline, tệp tải dở).
+`description` (task) và `body` (bình luận) nhận HTML, được làm sạch; văn bản thường tự đổi sang `<p>`.
+Zalo – theo dõi tin: `GET /zalo/tasks/:taskId/deliveries` (nhân sự nội bộ) → `[{ userId, name, type, status: sent|failed|not_linked, error, sentAt, openedAt, total }]` (tin gần nhất mỗi người) ·
+`POST /zalo/deliveries/:id/opened` (chính người nhận; web tự gọi khi URL có `?z=`) → `{ success }` · `GET /zalo/admin/status` trả thêm `unlinkedMembers: [{ userId, name, role }]`.
+Thông báo hệ thống do nhắc việc tự động (không có `actorId`): `task.due_soon` người phụ trách (16:00, hạn ngày mai chưa nộp) · `task.overdue_escalated` Leader (quá hạn 1 ngày) / người giám sát hoặc Admin (3 ngày) · `task.acceptance_reminder` người phụ trách (giao 4 giờ chưa tiếp nhận) · `task.acceptance_overdue` Leader (24 giờ). Bản tin 8:00 chỉ gửi Zalo, không tạo thông báo web.
 
 ### Các vòng duyệt & góp ý (2026-11-26)
 - Task trả thêm `submissionHistory[{ by, note, at }]`: mỗi lần `POST /tasks/:id/submit` thêm 1 phần tử (1 vòng mới); `submissionNote` vẫn là ghi chú lần nộp gần nhất.
@@ -208,4 +216,17 @@ Web: link `/projects/:id?task=` hoặc `/projects/:id?cycle=` (mở thẳng đú
 - `POST /tasks/:id/reschedule`: người gọi là người phụ trách task → luôn tạo yêu cầu `pending` (bắt buộc `reason`), kể cả Admin/Leader. Chỉ Leader/Admin dời task của người khác mới có hiệu lực ngay.
 - `POST /tasks/:id/reschedule-requests/:requestId/review`: người xin hoặc người phụ trách task → `RESCHEDULE_SELF_REVIEW` (403). Bước xác nhận cuối (task quá hạn): người giám sát khác người phụ trách; nếu giám sát duy nhất là người phụ trách → Admin khác.
 - `PATCH /tasks/:id` đổi `dueDate` khi người gọi là người phụ trách và đã tiếp nhận → `OWN_TASK_DUE_DATE_LOCKED` (403).
+
+### Khách hàng tiềm năng / brief landing page (2026-12-06)
+- `POST /public/briefs` – công khai (`@Public`), body = `BriefValues` của form landing (+ `website` ô ẩn chống bot, `pageUrl`, `utm`). `201 { success: true }`; `429` quá 5 lần/10 phút/IP; trùng email+SĐT trong 10 phút không tạo mới. Lưu collection `leads`, thông báo `lead.created` (có `leadId`) cho mọi Admin. Chi tiết tích hợp: docs/landing-brief-api.md
+- Admin (`Action.LeadsManage`): `GET /leads?status&q&page&limit` → `{ items, total, page, limit, counts{status:n} }` · `GET /leads/:id` (kèm `notes[]` có `byName`, `assigneeName`) · `PATCH /leads/:id { status?, assigneeId?|null }` (đổi trạng thái tự ghi note `kind=status`, đặt `contactedAt`/`closedAt`) · `POST /leads/:id/notes { body }` (lead đang `new` → tự chuyển `contacted`).
+- `LeadStatus`: new | contacted | proposal | won | lost.
+- `GET /dashboard/overview` trả thêm `leads: { newCount, thisMonth, recent[5]{ leadId, brand, industry, name, phone, budget, package, status, createdAt } }` (khung Khách hàng tiềm năng ở Tổng quan).
+
+### Zalo Bot (2026-12-07) – chi tiết docs/zalo-bot.md
+- Cá nhân (mọi nhân sự): `GET /zalo/me` → `{ enabled, botUrl, linked, displayName, linkedAt }` · `POST /zalo/me/link-code` → `{ code, expiresAt, botUrl }` (mã 6 số, 15 phút) · `DELETE /zalo/me`.
+- Nhóm dự án: `GET /zalo/projects/:projectId` (ai xem được dự án) · `POST /zalo/projects/:projectId/link-code`, `DELETE /zalo/projects/:projectId` (Leader dự án, Admin).
+- Admin (`IntegrationsManage`): `GET /zalo/admin/status` (getMe + số liên kết) · `POST /zalo/admin/webhook` (setWebhook `{API_PUBLIC_URL}/api/zalo/webhook`).
+- `POST /zalo/webhook` – công khai, header `X-Bot-Api-Secret-Token` = `ZALO_BOT_WEBHOOK_SECRET`; tin chứa mã 6 số → kết nối (chat riêng ↔ tài khoản, nhóm ↔ dự án), bot trả lời.
+- Gửi: thông báo loại `ZALO_PERSONAL_NOTIFICATION_TYPES` → Zalo cá nhân; việc mới / đã air / khách duyệt / nghiệm thu → nhóm dự án.
 

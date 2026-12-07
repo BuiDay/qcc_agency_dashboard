@@ -174,6 +174,9 @@ export interface ApiAttachment {
   name: string;
   createdBy: string;
   createdAt: string;
+  /** Tệp tải lên (kind=file) */
+  mimeType?: string;
+  size?: number;
 }
 
 export function listAttachments(taskId: string) {

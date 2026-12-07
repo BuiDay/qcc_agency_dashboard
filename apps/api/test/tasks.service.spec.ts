@@ -300,6 +300,8 @@ describe('TasksService cycle requirement', () => {
       'task.created',
       'Bạn được giao task mới',
       '"Viết nội dung". Mở task để tiếp nhận hoặc báo bận.',
+      // Tin Zalo dạng thẻ chi tiết: người giao = người tạo task
+      expect.objectContaining({ title: 'Viết nội dung', ownerId: assigneeId, actorId: actor.userId, hint: expect.stringContaining('Tiếp nhận') }),
     );
   });
 

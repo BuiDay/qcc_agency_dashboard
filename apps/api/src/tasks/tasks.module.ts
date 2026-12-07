@@ -13,6 +13,8 @@ import { TaskKpiService } from './task-kpi.service';
 import { TaskCalendarService } from './task-calendar.service';
 import { TaskWorkflowService } from './task-workflow.service';
 import { TasksController } from './tasks.controller';
+import { FilesController } from './files.controller';
+import { FilesService } from './files.service';
 import { TasksService } from './tasks.service';
 
 @Module({
@@ -27,8 +29,8 @@ import { TasksService } from './tasks.service';
       { name: Comment.name, schema: CommentSchema },
     ]),
   ],
-  controllers: [TasksController],
-  providers: [TasksService, TaskWorkflowService, TaskAttachmentsService, TaskCommentsService, TaskKpiService, TaskCalendarService],
+  controllers: [TasksController, FilesController],
+  providers: [TasksService, TaskWorkflowService, TaskAttachmentsService, TaskCommentsService, TaskKpiService, TaskCalendarService, FilesService],
   exports: [TaskKpiService],
 })
 export class TasksModule {}

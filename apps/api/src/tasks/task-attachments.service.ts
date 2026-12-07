@@ -19,6 +19,12 @@ import { Activity } from './schemas/activity.schema';
 import { Attachment } from './schemas/attachment.schema';
 import { Task, TaskDocument } from './schemas/task.schema';
 
+/** Đính kèm hiện trong danh sách: link, hoặc tệp đã tải xong và không phải ảnh chèn trong nội dung */
+export const VISIBLE_ATTACHMENT = {
+  inline: { $ne: true },
+  $or: [{ kind: { $ne: AttachmentKind.File } }, { uploadedAt: { $exists: true } }],
+};
+
 /** Tên mặc định theo nguồn link */
 export const PROVIDER_NAMES: Record<AttachmentProvider, string> = {
   [AttachmentProvider.GoogleDrive]: 'Google Drive',
@@ -47,7 +53,7 @@ export class TaskAttachmentsService {
     const { task, project } = await this.load(actor, taskId);
     this.policy.assertCan(actor, Action.TasksRead, this.projectsService.resource(project));
     return this.attachments
-      .find({ workspaceId: task.workspaceId, taskId: task._id })
+      .find({ workspaceId: task.workspaceId, taskId: task._id, ...VISIBLE_ATTACHMENT })
       .sort({ createdAt: 1 })
       .lean()
       .exec();
@@ -57,7 +63,7 @@ export class TaskAttachmentsService {
     const { task, project } = await this.load(actor, taskId);
     this.policy.assertCan(actor, Action.TasksAttachmentsAdd, this.resource(task, project));
     await this.projectCycles.assertTaskCycleActive(actor.workspaceId, task.projectId, task.cycleId);
-    const count = await this.attachments.countDocuments({ workspaceId: task.workspaceId, taskId: task._id });
+    const count = await this.attachments.countDocuments({ workspaceId: task.workspaceId, taskId: task._id, ...VISIBLE_ATTACHMENT });
     if (count >= MAX_TASK_ATTACHMENTS) {
       throw new BadRequestException(ErrorCode.ValidationFailed, `Mỗi task tối đa ${MAX_TASK_ATTACHMENTS} link.`);
     }

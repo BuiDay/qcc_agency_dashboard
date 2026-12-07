@@ -20,6 +20,8 @@ import {
 import { RoleBadge } from '@/components/app/role';
 import { TaskAttachments } from '@/features/tasks/components/task-attachments';
 import { TaskComments } from '@/features/tasks/components/task-comments';
+import { RichTextView } from '@/components/app/rich-text/rich-text-view';
+import { TaskZaloDeliveries } from '@/features/zalo/components/task-zalo-deliveries';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -206,9 +208,12 @@ export function TaskDetail(props: TaskDetailProps) {
           {task.submissionNote ? <Meta label="Ghi chú nộp duyệt">{task.submissionNote}</Meta> : null}
         </dl>
 
+        {/* Đã gửi Zalo cho ai, đã mở chưa (đổi người phụ trách / trạng thái → tải lại) */}
+        <TaskZaloDeliveries taskId={task._id} refreshKey={`${task.ownerId}:${task.statusType}:${task.acceptance.status}`} />
+
         <section className="space-y-1.5">
           <h4 className="text-xs font-medium text-muted-foreground">Mô tả</h4>
-          <p className="text-sm whitespace-pre-line">{task.description || 'Chưa có mô tả.'}</p>
+          <RichTextView value={task.description} empty="Chưa có mô tả." />
         </section>
 
         <ReviewRounds task={task} nameOf={detail.memberName} />

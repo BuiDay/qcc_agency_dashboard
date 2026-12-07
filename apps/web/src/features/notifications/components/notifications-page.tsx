@@ -20,6 +20,7 @@ import { projectColor, UserAvatar } from '@/components/app/user-avatar';
 import { TASK_STATUS_LABELS } from '@/lib/labels';
 import { getErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
+import { ZaloConnectCard } from '@/features/zalo/components/zalo-connect-card';
 
 /** Biểu tượng + màu theo loại thông báo */
 function iconFor(type: string) {
@@ -113,7 +114,8 @@ export function NotificationsPage() {
       setItems((current) => current.map((n) => (n._id === item._id ? { ...n, readAt: new Date().toISOString() } : n)));
       void markNotificationRead(item._id).then(refreshUnread).catch(() => undefined);
     }
-    if (item.projectId) router.push(`/projects/${item.projectId}${item.taskId ? `?task=${item.taskId}` : ''}`);
+    if (item.leadId) router.push(`/leads?lead=${item.leadId}`);
+    else if (item.projectId) router.push(`/projects/${item.projectId}${item.taskId ? `?task=${item.taskId}` : ''}`);
   }
 
   const groups = [
@@ -129,6 +131,7 @@ export function NotificationsPage() {
           description={unread ? `Bạn có ${unread} thông báo chưa đọc.` : 'Bạn đã đọc hết thông báo.'}
           actions={unread ? <Button variant="outline" onClick={() => void markAll()}><CheckCheck />Đánh dấu tất cả đã đọc</Button> : null}
         />
+        <ZaloConnectCard />
         {loading ? (
           <div className="space-y-2">{[0, 1, 2].map((item) => <Skeleton key={item} className="h-16 w-full" />)}</div>
         ) : error ? (

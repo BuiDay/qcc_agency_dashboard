@@ -16,6 +16,7 @@ import {
   MoreHorizontal,
   ScrollText,
   Sparkles,
+  UserRoundSearch,
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -53,6 +54,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/calendar', label: 'Lịch tổng', icon: CalendarDays, adminOnly: true },
   { href: '/notifications', label: 'Thông báo', icon: Bell, mobile: true },
   { href: '/workload', label: 'Workload', icon: ChartNoAxesColumn },
+  { href: '/leads', label: 'Khách hàng', icon: UserRoundSearch, adminOnly: true },
   { href: '/team', label: 'Nhân sự', icon: UsersRound, adminOnly: true },
   { href: '/rules', label: 'Quy định', icon: ScrollText },
 ];

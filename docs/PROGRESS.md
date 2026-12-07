@@ -73,6 +73,12 @@
 - Form task: người phụ trách/duyệt/phối hợp chọn từ mọi người trong dự án (Leader, thành viên, người giám sát), nhóm theo vai trò. Trang dự án có "Tài liệu dự án" (link Drive/Docs…, xem nhanh, Leader/Admin quản lý). API 98 test đạt (2026-11-26).
 - Chặn tự xoá trễ hạn (2026-11-29): task của chính mình ai cũng phải xin dời, không tự duyệt, không tự sửa deadline; tự chuyển cho Leader/giám sát/Admin khác. API 103 test đạt.
 - Web chạy dưới `/dashboard` (2026-12-03): basePath cấu hình qua env, gọi API qua `apiPath`, cookie refresh theo `WEB_BASE_PATH`, Tổng quan ở `/dashboard/overview`, hướng dẫn Nginx trong docs/deploy.md.
+- Khách hàng tiềm năng (2026-12-06): API công khai nhận brief landing page, trang Admin `/leads` (lọc trạng thái, tìm kiếm, chi tiết brief, gọi/Zalo/email nhanh, người phụ trách, ghi chú), thông báo Admin khi có brief mới. Hướng dẫn tích hợp docs/landing-brief-api.md. API 107 test đạt.
+- Trang Tổng quan có khung "Khách hàng tiềm năng": số brief mới chưa liên hệ, brief trong tháng, 5 brief gần nhất (2026-12-06).
+- Thông báo qua Zalo Bot (2026-12-07): kết nối tài khoản/nhóm dự án bằng mã 6 số, gửi việc cần làm qua Zalo cá nhân, tin việc mới/đã air/khách duyệt/nghiệm thu vào nhóm, Admin kiểm tra bot + đăng ký webhook. Chưa đối chiếu được tài liệu Zalo – cần chạy thử với bot thật (docs/zalo-bot.md). API 112 test đạt.
+- Nhắc việc tự động (2026-12-07): bản tin sáng 8h qua Zalo, nhắc sắp đến hạn 16h, leo thang quá hạn 1/3 ngày, nhắc chưa tiếp nhận 4h/24h; chống gửi lặp bằng `reminderLogs`. API 116 test đạt. Cần chạy thử với bot thật qua 1 ngày làm việc.
+- Tin Zalo task mới dạng thẻ chi tiết; theo dõi gửi/lỗi/chưa kết nối/đã mở (mục "Tin Zalo" trong chi tiết task), Admin xem ai chưa kết nối Zalo (2026-12-07). API 118 test đạt.
+- Editor định dạng cho mô tả task + bình luận (đậm/nghiêng/tiêu đề/danh sách/link/ảnh, dán–kéo thả ảnh); tải ảnh/tệp lên AWS S3 (mục Đính kèm có xem ảnh phóng to, tải về). Hướng dẫn docs/storage-s3.md. API 126 test đạt. Chưa chạy thử với bucket thật (2026-12-07).
 ## Đang làm
 - ✅ Người duyệt task (`reviewerId`, mặc định Leader) + thông báo "Có bài cần duyệt" khi task vào Duyệt nội bộ; nhóm "Chờ bạn duyệt" ở Việc của tôi. Bình luận task (collection `comments`, thông báo người liên quan, xoá = ẩn). Còn thiếu: @nhắc tên, bình luận cho khách (portal).
 - ✅ Đính kèm link cho task (Google Drive/Docs/Sheets/Slides/Forms, Figma, Canva…): collection `attachments`, API `GET/POST/DELETE /tasks/:id/attachments`, dán nhiều link một lần, link khi tạo task, số 📎 trên thẻ. Upload file thật (R2) để sau.

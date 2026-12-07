@@ -26,7 +26,7 @@ Hai khu vực, dùng chung 1 backend + 1 database:
 ## Công nghệ (đã chốt)
 - Monorepo pnpm workspaces: apps/api (NestJS), apps/web (Next.js App Router), packages/shared.
 - Backend: NestJS + MongoDB (Mongoose), TypeScript. Frontend: Next.js + TypeScript + Tailwind + shadcn/ui.
-- File lưu Cloudflare R2 (S3-compatible). Dev làm một mình → ưu tiên đơn giản, chạy được.
+- File lưu AWS S3 (bucket private, code dùng AWS SDK S3 nên đổi sang R2 chỉ cần S3_ENDPOINT – docs/storage-s3.md). Dev làm một mình → ưu tiên đơn giản, chạy được.
 
 ## Vai trò
 - Cấp workspace: admin | leader | designer | editor | content_writer | client (client dùng cho giai đoạn sau).
@@ -73,17 +73,21 @@ projectCycles{workspaceId,projectId,name,sequence,createdBy,startDate,acceptance
   reportSnapshot{taskCount,completedCount,overdueCount,statusCounts[],assigneeCounts[]},
   kpiTargets[{contentType,target}], kpiResult{items[{contentType,target,planned,aired}],achieved,status,confirmedBy,confirmedAt}}
 lists{workspaceId,projectId,name,statusType,position}
-tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,taskType:normal|publication,airAt?,
+tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,assignedAt?,taskType:normal|publication,airAt?,
   contentType?:post|video,airedAt?,airedBy?,airedUrl,listId,position,
   title,description,statusType,ownerId,collaboratorIds[],
   labelIds[],startDate,dueDate,completedAt,checklist[{text,done,assigneeId,dueDate}],
   acceptance{status:pending|accepted|declined,at,reason},approvalStatus,reviewHistory[],submissionHistory[{by,note,at}],
   clientVisible,revisionCount,statusChangedAt,archived}
 comments{workspaceId,clientId,taskId,authorId,body,mentions[],visibility:internal|client}
-attachments{workspaceId,clientId,projectId,taskId?(trống = tài liệu dự án),url,name,size,version,uploadedBy}
+attachments{workspaceId,clientId,projectId,taskId?(trống = tài liệu dự án),kind:link|file,url,name,createdBy,
+  storageKey?,mimeType?,size?,inline?(ảnh trong mô tả/bình luận),uploadedAt?(tệp S3: chưa có = đang tải)}
 labels{workspaceId,name,color,kind} · templates{workspaceId,name,serviceType,lists[],labels[],defaultChecklists[]}
 activities{workspaceId,clientId,projectId,taskId,actorId,type,data,createdAt}
+leads{workspaceId,source,status:new|contacted|proposal|won|lost,brand,industry,…(BriefValues landing),assigneeId,notes[{by,kind,body,at}],utm,contactedAt,closedAt}
 notifications{workspaceId,userId,type,taskId,projectId,projectCycleId,activityId,readAt}
+reminderLogs{key unique, TTL 60 ngày} (chống gửi nhắc việc lặp)
+zaloLinks{workspaceId,kind:user|project,userId?,projectId?,chatId} · zaloDeliveries{workspaceId,userId,taskId?,notificationId?,type,status:sent|failed|not_linked,error,openedAt} (TTL 120 ngày)
 ```
 
 ## Nguyên tắc bắt buộc

@@ -5,6 +5,11 @@ import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { DatabaseModule } from './database/database.module';
+import { LeadsModule } from './leads/leads.module';
+import { ZaloModule } from './zalo/zalo.module';
+import { RemindersModule } from './reminders/reminders.module';
+import { StorageModule } from './storage/storage.module';
+import { ScheduleModule } from '@nestjs/schedule';
 import { MembersModule } from './members/members.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { ProjectsModule } from './projects/projects.module';
@@ -24,6 +29,12 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     DatabaseModule,
     CommonModule,
     DashboardModule,
+    LeadsModule,
+    ZaloModule,
+    // Lịch chạy nhắc việc (cron)
+    ScheduleModule.forRoot(),
+    StorageModule,
+    RemindersModule,
     AuthModule,
     UsersModule,
     WorkspacesModule,

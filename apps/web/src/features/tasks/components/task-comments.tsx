@@ -1,13 +1,15 @@
 'use client';
 
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { MAX_COMMENT_LENGTH, WorkspaceRole } from '@qcc/shared';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { WorkspaceRole } from '@qcc/shared';
 import { Loader2, MessageCircle, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { addComment, ApiComment, listComments, removeComment } from '@/features/tasks/api/tasks-api';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { RichTextEditor } from '@/components/app/rich-text/rich-text-editor';
+import { RichTextView } from '@/components/app/rich-text/rich-text-view';
+import { fileUrl, uploadFile } from '@/features/files/api/files-api';
 import { getErrorMessage } from '@/lib/errors';
 
 interface TaskCommentsProps {
@@ -67,10 +69,6 @@ export function TaskComments({ taskId, currentUserId, currentUserName, isAdmin, 
   }
 
   /** Ctrl/⌘ + Enter để gửi */
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void send();
-  }
-
   async function remove(comment: ApiComment) {
     setRemovingId(comment._id);
     try {
@@ -134,9 +132,7 @@ export function TaskComments({ taskId, currentUserId, currentUserName, isAdmin, 
                   {item.deleted ? (
                     <p className="mt-1 text-sm text-muted-foreground italic">Bình luận đã bị xoá</p>
                   ) : (
-                    <p className="mt-1 w-fit max-w-full rounded-2xl rounded-tl-sm bg-muted px-3 py-2 text-sm break-words whitespace-pre-line">
-                      {item.body}
-                    </p>
+                    <RichTextView value={item.body} className="mt-1 w-fit max-w-full rounded-2xl rounded-tl-sm bg-muted px-3 py-2" />
                   )}
                 </div>
               </li>
@@ -149,14 +145,14 @@ export function TaskComments({ taskId, currentUserId, currentUserName, isAdmin, 
       <form onSubmit={send} className="flex items-end gap-2">
         <UserAvatar name={currentUserName ?? '?'} role={currentUserId ? roleOf(currentUserId) : null} size="md" />
         <div className="min-w-0 flex-1 space-y-1">
-          <Textarea
-            rows={2}
+          <RichTextEditor
+            compact
             value={body}
-            maxLength={MAX_COMMENT_LENGTH}
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={onKeyDown}
-            placeholder="Viết bình luận… (Ctrl/⌘ + Enter để gửi)"
-            className="min-h-11 bg-card"
+            onChange={setBody}
+            onSubmit={() => void send()}
+            placeholder="Viết bình luận, dán ảnh… (Ctrl/⌘ + Enter để gửi)"
+            className="bg-card"
+            onUploadImage={async (file) => fileUrl((await uploadFile(file, { taskId, inline: true }))._id)}
           />
         </div>
         <Button type="submit" size="icon" className="size-10" disabled={sending || !body.trim()} aria-label="Gửi bình luận">

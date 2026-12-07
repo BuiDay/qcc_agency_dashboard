@@ -31,6 +31,7 @@ Bối cảnh chung xem CLAUDE.md ở gốc repo. File này là quy tắc riêng 
 - Mở thẳng 1 task: `/projects/<id>?task=<taskId>` (dùng ở Việc của tôi, Thông báo, Tổng quan).
 - Khung chi tiết task bên phải dùng chung: `features/projects/components/detail/task-panel.tsx` (`useTaskPanel` + `TaskPanel`) – trang dự án và Lịch tổng (`CalendarTaskPanel`) đều dùng, không viết lại.
 - Lưới lịch tháng + sự kiện task dùng chung `features/tasks/lib/calendar-grid.ts` (lịch dự án và `/calendar`).
+- Nội dung định dạng (mô tả task, bình luận): soạn bằng `RichTextEditor`, hiển thị bằng `RichTextView` (`src/components/app/rich-text/`); tải ảnh/tệp qua `uploadFile` + link `fileUrl(id)` (`features/files/api/files-api.ts`), không tự gọi S3.
 - Nội dung trang Quy định: `features/rules/rules-content.ts` – đổi quyền/quy trình/KPI thì cập nhật luôn file này.
 - Web chạy dưới basePath (`NEXT_PUBLIC_BASE_PATH`, mặc định `/dashboard`): gọi API bằng `apiPath('/...')` (`src/lib/api-path.ts`), KHÔNG viết cứng `'/api'`; link nội bộ dùng `<Link>`/router (tự thêm basePath). Trang Tổng quan Admin: `/overview`.
 - Không viết CSS riêng: chỉ Tailwind + token trong globals.css.
