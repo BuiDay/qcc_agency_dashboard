@@ -91,7 +91,7 @@ export class NotificationsService {
   async createSystem(
     workspaceId: Types.ObjectId,
     userIds: Types.ObjectId[],
-    resource: { leadId?: Types.ObjectId },
+    resource: { leadId?: Types.ObjectId; taskId?: Types.ObjectId; projectId?: Types.ObjectId; projectCycleId?: Types.ObjectId },
     type: string,
     title: string,
     body: string,

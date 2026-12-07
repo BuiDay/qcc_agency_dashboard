@@ -150,6 +150,7 @@ export class TasksService {
       acceptance: { status: AcceptanceStatus.Pending },
       approvalStatus: TaskApprovalStatus.Pending,
       statusChangedAt: new Date(),
+      assignedAt: new Date(),
     });
     await this.log(actor, task, 'task.created', {
       title: task.title,
@@ -399,6 +400,7 @@ export class TasksService {
       if (!nextOwnerId.equals(task.ownerId)) {
         changes.ownerId = nextOwnerId;
         changes.acceptance = { status: AcceptanceStatus.Pending };
+        changes.assignedAt = new Date();
       }
     }
     if (dto.collaboratorIds) {

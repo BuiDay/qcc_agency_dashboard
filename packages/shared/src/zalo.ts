@@ -21,6 +21,11 @@ export const ZALO_PERSONAL_NOTIFICATION_TYPES: string[] = [
   'project_cycle.delay_requested',
   'project_cycle.kpi_confirm_requested',
   'lead.created',
+  // Nhắc việc tự động theo lịch
+  'task.due_soon',
+  'task.overdue_escalated',
+  'task.acceptance_reminder',
+  'task.acceptance_overdue',
 ];
 
 /** Mã kết nối hết hạn sau (phút) */

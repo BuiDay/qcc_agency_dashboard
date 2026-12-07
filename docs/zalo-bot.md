@@ -36,4 +36,12 @@ Tích hợp viết theo Zalo Bot HTTP API dạng `POST {BASE}/bot{TOKEN}/{method
 
 ## Giới hạn hiện tại
 - Gửi ngay khi có thông báo, không có hàng đợi/gửi lại khi Zalo lỗi (chỉ ghi log). Khi số lượng lớn: thêm hàng đợi (BullMQ/Redis).
-- Chưa có nhắc tự động theo lịch (sắp đến hạn, quá hạn, chưa tiếp nhận) – làm cùng phần cron nhắc việc.
+
+## Nhắc việc tự động (`apps/api/src/reminders/`)
+Chạy bằng `@nestjs/schedule` theo giờ VN, mỗi mốc chỉ gửi 1 lần (collection `reminderLogs`, tự xoá sau 60 ngày):
+- **8:00** bản tin sáng qua Zalo cá nhân (chỉ người đã kết nối): việc đến hạn hôm nay, quá hạn, chờ tiếp nhận, bài chờ mình duyệt. Không có việc thì không gửi.
+- **16:00** `task.due_soon`: task đến hạn ngày mai mà chưa nộp duyệt → người phụ trách.
+- **9:00** `task.overdue_escalated`: quá hạn 1 ngày → Leader; quá hạn 3 ngày → người giám sát (không có giám sát thì Admin). Task báo bận bỏ qua.
+- **Mỗi 30 phút (8h–20h)**: giao 4 giờ chưa tiếp nhận → nhắc người phụ trách (`task.acceptance_reminder`); 24 giờ → báo Leader (`task.acceptance_overdue`). Mốc tính từ `task.assignedAt`.
+Chỉ xét task chưa xong thuộc đợt đang chạy. Các thông báo này vừa hiện trên web vừa gửi Zalo.
+Thử nhanh trên máy dev: tạm đổi biểu thức `@Cron` trong `reminders.service.ts` thành `*/1 * * * *` (đừng commit), hoặc chờ đến mốc giờ.

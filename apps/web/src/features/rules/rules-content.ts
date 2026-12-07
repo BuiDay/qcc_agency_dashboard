@@ -228,6 +228,8 @@ export const RULE_SECTIONS: RuleSection[] = [
       { text: 'Người duyệt (hoặc Leader) được báo khi có bài nộp chờ duyệt.', audience: ['leader', 'staff'] },
       { text: 'Leader được báo khi task được tiếp nhận, bị báo bận, có yêu cầu dời deadline, hoặc có bài vừa xác nhận air.', audience: ['leader'] },
       { text: 'Mở thông báo sẽ đi thẳng tới task liên quan. Kiểm tra mục Thông báo ít nhất mỗi đầu giờ làm việc.' },
+      { text: 'Hệ thống tự nhắc: 8:00 gửi bản tin việc trong ngày qua Zalo; 16:00 nhắc task đến hạn ngày mai chưa nộp; task giao 4 giờ chưa tiếp nhận sẽ được nhắc, quá 24 giờ thì Leader được báo.', audience: ['staff', 'leader'], important: true },
+      { text: 'Task quá hạn 1 ngày sẽ được báo cho Leader, quá hạn 3 ngày báo người giám sát (hoặc Admin). Task đã báo bận không bị báo quá hạn.', audience: ['leader', 'supervisor', 'admin', 'staff'] },
       { text: 'Nên kết nối Zalo (trang Thông báo → “Kết nối Zalo”) để nhận ngay các việc cần làm: được giao task, bài cần duyệt, bị trả về, xin dời deadline… Nhóm Zalo của dự án chỉ nhận tin chung (việc mới, bài đã air, khách duyệt), không có thông tin KPI cá nhân.' },
       { text: 'Mục “Cần bạn xử lý” ở đầu trang Việc của tôi gom mọi việc đang chờ chính bạn: bài cần duyệt, yêu cầu dời deadline, task bị báo bận, xác nhận dời hạn và chốt KPI (người giám sát), xin gia hạn đợt (Admin). Số việc này được cộng vào con số cạnh “Việc của tôi” trên menu.', audience: ['leader', 'supervisor', 'admin', 'staff'] },
     ],

@@ -238,6 +238,10 @@ export class Task {
   @Prop({ type: SchemaTypes.ObjectId, ref: 'User' })
   createdBy?: Types.ObjectId;
 
+  /** Thời điểm giao cho người phụ trách hiện tại (tạo task / đổi người) – nhắc tiếp nhận sau 4h, báo Leader sau 24h */
+  @Prop({ type: Date })
+  assignedAt?: Date;
+
   /** Lần đầu nộp duyệt (bàn giao) – dùng tính đúng/trễ hạn cho KPI */
   @Prop({ type: Date })
   deliveredAt?: Date;

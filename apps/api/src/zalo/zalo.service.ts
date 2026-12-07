@@ -196,6 +196,19 @@ export class ZaloService {
     })().catch((error) => this.logger.warn(`Gửi Zalo nhóm lỗi: ${(error as Error).message}`));
   }
 
+  /** Người đã kết nối Zalo cá nhân trong workspace (dùng cho bản tin sáng) */
+  async linkedUserIds(workspaceId: Types.ObjectId): Promise<Types.ObjectId[]> {
+    if (!this.enabled) return [];
+    const links = await this.links.find({ workspaceId, kind: ZaloLinkKind.User }).select('userId').lean().exec();
+    return links.map((link) => link.userId).filter((id): id is Types.ObjectId => Boolean(id));
+  }
+
+  /** Gửi thẳng 1 tin cho 1 người (bản tin sáng – không qua thông báo web) */
+  async sendToUser(workspaceId: Types.ObjectId, userId: Types.ObjectId, text: string, target: ZaloNotifyTarget = {}) {
+    if (!this.enabled) return;
+    await this.sendToUsers(workspaceId, [userId], `${text}${this.linkLine(target)}`);
+  }
+
   private async sendToUsers(workspaceId: Types.ObjectId, userIds: Types.ObjectId[], text: string) {
     const links = await this.links.find({ workspaceId, kind: ZaloLinkKind.User, userId: { $in: userIds } }).select('chatId').lean().exec();
     for (const link of links) await this.bot.sendMessage(link.chatId, text);

@@ -188,6 +188,7 @@ Tên dự án / task / đợt / người thực hiện lấy theo dữ liệu hi
 `task.reschedule_requested` Leader + người giám sát + người giao việc (cần duyệt) · `task.reschedule_needs_supervisor` người giám sát (cần xác nhận) + người xin · `task.reschedule_reviewed` người xin + người thực hiện, kèm Leader + người giám sát · `task.rescheduled` Leader/Admin dời trực tiếp → người phụ trách + người giám sát ·
 `task.review_requested` người duyệt/Leader · `task.reviewed`, `task.client_reviewed` người phụ trách + phối hợp (kèm góp ý) ·
 `task.moved` người phụ trách (ghi trạng thái cũ → mới, bỏ qua khi chỉ đổi thứ tự trong cột) · `task.commented` xem mục bình luận.
+Thông báo hệ thống do nhắc việc tự động (không có `actorId`): `task.due_soon` người phụ trách (16:00, hạn ngày mai chưa nộp) · `task.overdue_escalated` Leader (quá hạn 1 ngày) / người giám sát hoặc Admin (3 ngày) · `task.acceptance_reminder` người phụ trách (giao 4 giờ chưa tiếp nhận) · `task.acceptance_overdue` Leader (24 giờ). Bản tin 8:00 chỉ gửi Zalo, không tạo thông báo web.
 
 ### Các vòng duyệt & góp ý (2026-11-26)
 - Task trả thêm `submissionHistory[{ by, note, at }]`: mỗi lần `POST /tasks/:id/submit` thêm 1 phần tử (1 vòng mới); `submissionNote` vẫn là ghi chú lần nộp gần nhất.

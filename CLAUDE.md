@@ -73,7 +73,7 @@ projectCycles{workspaceId,projectId,name,sequence,createdBy,startDate,acceptance
   reportSnapshot{taskCount,completedCount,overdueCount,statusCounts[],assigneeCounts[]},
   kpiTargets[{contentType,target}], kpiResult{items[{contentType,target,planned,aired}],achieved,status,confirmedBy,confirmedAt}}
 lists{workspaceId,projectId,name,statusType,position}
-tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,taskType:normal|publication,airAt?,
+tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,assignedAt?,taskType:normal|publication,airAt?,
   contentType?:post|video,airedAt?,airedBy?,airedUrl,listId,position,
   title,description,statusType,ownerId,collaboratorIds[],
   labelIds[],startDate,dueDate,completedAt,checklist[{text,done,assigneeId,dueDate}],
@@ -85,6 +85,7 @@ labels{workspaceId,name,color,kind} · templates{workspaceId,name,serviceType,li
 activities{workspaceId,clientId,projectId,taskId,actorId,type,data,createdAt}
 leads{workspaceId,source,status:new|contacted|proposal|won|lost,brand,industry,…(BriefValues landing),assigneeId,notes[{by,kind,body,at}],utm,contactedAt,closedAt}
 notifications{workspaceId,userId,type,taskId,projectId,projectCycleId,activityId,readAt}
+reminderLogs{key unique, TTL 60 ngày} (chống gửi nhắc việc lặp)
 ```
 
 ## Nguyên tắc bắt buộc
