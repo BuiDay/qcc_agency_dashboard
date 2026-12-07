@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Project, ProjectSchema } from '../projects/schemas/project.schema';
+import { User, UserSchema } from '../users/schemas/user.schema';
 import { ZaloLink, ZaloLinkCode, ZaloLinkCodeSchema, ZaloLinkSchema } from './schemas/zalo-link.schema';
 import { ZaloBotClient } from './zalo-bot.client';
 import { ZaloController } from './zalo.controller';
@@ -14,6 +15,7 @@ import { ZaloPollerService } from './zalo-poller.service';
       { name: ZaloLink.name, schema: ZaloLinkSchema },
       { name: ZaloLinkCode.name, schema: ZaloLinkCodeSchema },
       { name: Project.name, schema: ProjectSchema },
+      { name: User.name, schema: UserSchema },
     ]),
   ],
   controllers: [ZaloController],

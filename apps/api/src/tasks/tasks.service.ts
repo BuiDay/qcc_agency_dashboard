@@ -53,7 +53,7 @@ import {
 import { TaskWorkflowService } from './task-workflow.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ProjectCyclesService } from '../projects/project-cycles.service';
-import { ZaloService } from '../zalo/zalo.service';
+import { ZaloService, ZaloTaskInfo } from '../zalo/zalo.service';
 
 @Injectable()
 export class TasksService {
@@ -985,8 +985,13 @@ export class TasksService {
     const note = typeof data.note === 'string' && data.note.trim() ? data.note.trim() : '';
     const approved = data.result === TaskReviewResult.Approved;
     const label = (status: unknown) => TASK_STATUS_LABELS[status as TaskStatusType] ?? String(status ?? '');
-    const send = (recipients: Types.ObjectId[], kind: string, title: string, body: string) =>
-      this.notifications.createForUsers(actor, recipients, { taskId: task._id, projectId: task.projectId }, kind, title, body);
+    const send = (recipients: Types.ObjectId[], kind: string, title: string, body: string, zaloTask?: ZaloTaskInfo) => {
+      const resource = { taskId: task._id, projectId: task.projectId };
+      return zaloTask
+        ? this.notifications.createForUsers(actor, recipients, resource, kind, title, body, zaloTask)
+        : this.notifications.createForUsers(actor, recipients, resource, kind, title, body);
+    };
+    const assignHint = 'Mở task để Tiếp nhận hoặc Báo bận (kèm lý do).';
     // Đọc dự án 1 lần cho mỗi thông báo
     let projectPromise: ReturnType<ProjectsService['findActive']> | undefined;
     const project = () => (projectPromise ??= this.projectsService.findActive(actor, task.projectId.toString()));
@@ -1012,7 +1017,7 @@ export class TasksService {
     const dueRange = () =>
       `${data.previousDueDate ? this.formatDate(new Date(data.previousDueDate as string)) : 'chưa có'} → ${this.formatDate(new Date(data.newDueDate as string))}`;
 
-    this.notifyProjectGroup(task, type, data);
+    this.notifyProjectGroup(task, type, data, actor.userId);
 
     // Task vào cột Duyệt nội bộ (nộp duyệt hoặc kéo vào) → báo người duyệt
     if (
@@ -1029,12 +1034,24 @@ export class TasksService {
 
     switch (type) {
       case 'task.created':
-        return send([task.ownerId], type, 'Bạn được giao task mới', `${name}${task.dueDate ? ` – hạn ${this.formatDate(task.dueDate)}` : ''}. Mở task để tiếp nhận hoặc báo bận.`);
+        return send(
+          [task.ownerId],
+          type,
+          'Bạn được giao task mới',
+          `${name}${task.dueDate ? ` – hạn ${this.formatDate(task.dueDate)}` : ''}. Mở task để tiếp nhận hoặc báo bận.`,
+          this.zaloTaskInfo(task, actor.userId, assignHint),
+        );
       case 'task.updated':
         // Đổi người phụ trách → báo người mới
         // `acceptance` chỉ có trong danh sách khi người phụ trách thực sự đổi
         if (Array.isArray(data.fields) && data.fields.includes('acceptance')) {
-          return send([task.ownerId], 'task.created', 'Bạn được giao task mới', `${name} vừa được chuyển cho bạn. Mở task để tiếp nhận hoặc báo bận.`);
+          return send(
+            [task.ownerId],
+            'task.created',
+            'Bạn được giao task mới',
+            `${name} vừa được chuyển cho bạn. Mở task để tiếp nhận hoặc báo bận.`,
+            this.zaloTaskInfo(task, actor.userId, assignHint),
+          );
         }
         return;
       case 'task.aired':
@@ -1152,18 +1169,37 @@ export class TasksService {
    * Nhóm Zalo của dự án: chỉ tin không nhạy cảm (việc mới, bài đã air, khách duyệt).
    * Báo bận / dời deadline / KPI cá nhân KHÔNG gửi vào nhóm.
    */
-  private notifyProjectGroup(task: TaskDocument, type: string, data: Record<string, unknown>) {
+  private notifyProjectGroup(task: TaskDocument, type: string, data: Record<string, unknown>, actorId?: string) {
     if (!this.zalo) return;
     const name = `"${task.title}"`;
     const text =
       type === 'task.created'
-        ? `🆕 Việc mới: ${name}${task.dueDate ? ` – hạn ${this.formatDate(task.dueDate)}` : ''}`
+        ? `🆕 Việc mới: ${name}`
         : type === 'task.aired'
           ? `📢 Đã air: ${name}${typeof data.url === 'string' ? `\n${data.url}` : ''}`
           : type === 'task.client_reviewed' && data.result === TaskReviewResult.Approved
             ? `✅ Khách đã duyệt: ${name}`
             : '';
-    if (text) this.zalo.notifyProjectGroup(task.workspaceId, task.projectId, text, { taskId: task._id });
+    if (!text) return;
+    // Việc mới: kèm người phụ trách, hạn/giờ air, loại nội dung
+    const detail = type === 'task.created' ? this.zaloTaskInfo(task, actorId) : undefined;
+    this.zalo.notifyProjectGroup(task.workspaceId, task.projectId, text, { taskId: task._id }, detail);
+  }
+
+  /** Thông tin task cho tin Zalo dạng thẻ chi tiết */
+  private zaloTaskInfo(task: TaskDocument, actorId?: string, hint?: string): ZaloTaskInfo {
+    return {
+      title: task.title,
+      projectId: task.projectId,
+      ownerId: task.ownerId,
+      taskType: task.taskType,
+      contentType: task.contentType,
+      dueDate: task.dueDate,
+      airAt: task.airAt,
+      description: task.description,
+      actorId,
+      hint,
+    };
   }
 
   private formatDate(date: Date) {

@@ -4,7 +4,7 @@ import { ErrorCode } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
 import { Notification } from '../tasks/schemas/notification.schema';
-import { ZaloService } from '../zalo/zalo.service';
+import { ZaloService, ZaloTaskInfo } from '../zalo/zalo.service';
 
 @Injectable()
 export class NotificationsService {
@@ -116,6 +116,8 @@ export class NotificationsService {
     type: string,
     title: string,
     body: string,
+    /** Tin Zalo dạng thẻ chi tiết task (tuỳ chọn) */
+    zaloTask?: ZaloTaskInfo,
   ) {
     const recipients = [
       ...new Set(
@@ -126,7 +128,7 @@ export class NotificationsService {
     ];
     if (!recipients.length) return [];
     const workspaceId = new Types.ObjectId(actor.workspaceId);
-    this.zalo?.notifyUsers(workspaceId, recipients.map((id) => new Types.ObjectId(id)), type, title, body, resource);
+    this.zalo?.notifyUsers(workspaceId, recipients.map((id) => new Types.ObjectId(id)), type, title, body, resource, zaloTask);
     return this.notifications.insertMany(
       recipients.map((userId) => ({
         workspaceId,

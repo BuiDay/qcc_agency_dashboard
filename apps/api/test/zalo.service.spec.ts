@@ -1,8 +1,9 @@
 import { ConfigService } from '@nestjs/config';
-import { ZaloLinkKind } from '@qcc/shared';
+import { ContentType, TaskType, ZaloLinkKind } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { PolicyService } from '../src/common/policy/policy.service';
 import { Project } from '../src/projects/schemas/project.schema';
+import { User } from '../src/users/schemas/user.schema';
 import { ZaloLink, ZaloLinkCode } from '../src/zalo/schemas/zalo-link.schema';
 import { ZaloBotClient } from '../src/zalo/zalo-bot.client';
 import { parseZaloUpdate } from '../src/zalo/zalo-webhook.parser';
@@ -17,6 +18,7 @@ describe('Zalo Bot', () => {
   const workspaceId = new Types.ObjectId();
   const userId = new Types.ObjectId();
   const projectId = new Types.ObjectId();
+  const leaderId = new Types.ObjectId();
   const env: Record<string, string> = {
     ZALO_BOT_TOKEN: 'test-token',
     ZALO_BOT_WEBHOOK_SECRET: 'sec',
@@ -30,11 +32,13 @@ describe('Zalo Bot', () => {
       find: jest.fn().mockReturnValue(lean([{ chatId: 'chat-1' }])),
       findOne: jest.fn().mockReturnValue(lean({ chatId: 'group-1' })),
     };
+    const users = { find: jest.fn().mockReturnValue(lean([{ _id: userId, name: 'Phạm Thu Hà' }, { _id: leaderId, name: 'Trần Minh Anh' }])) };
     const codes = { findOne: jest.fn().mockReturnValue({ exec: () => Promise.resolve(pendingCode) }) };
     const service = new ZaloService(
       links as unknown as Model<ZaloLink>,
       codes as unknown as Model<ZaloLinkCode>,
       { findById: jest.fn().mockReturnValue(lean({ name: 'Cà phê Mộc' })) } as unknown as Model<Project>,
+      users as unknown as Model<User>,
       bot,
       new PolicyService(),
       { get: (key: string) => env[key] } as unknown as ConfigService,
@@ -81,6 +85,42 @@ describe('Zalo Bot', () => {
     service.notifyUsers(workspaceId, [userId], 'task.created', 'Bạn được giao task mới', '"Banner"', { projectId, taskId });
     await flush();
     expect(bot.sendMessage).toHaveBeenCalledWith('chat-1', expect.stringContaining(`https://qcc.vn/dashboard/projects/${projectId}?task=${taskId}`));
+  });
+
+  it('task mới: tin Zalo dạng thẻ chi tiết (dự án, phụ trách, loại, giờ air, hạn, người giao, gợi ý)', async () => {
+    const { service, bot } = build();
+    const task = {
+      title: 'Video review sản phẩm',
+      projectId,
+      ownerId: userId,
+      taskType: TaskType.Publication,
+      contentType: ContentType.Video,
+      airAt: new Date('2026-12-10T19:30:00+07:00'),
+      dueDate: new Date('2026-12-09T12:00:00+07:00'),
+      description: '<p>Quay 60s,   có phụ đề</p>',
+      actorId: leaderId,
+      hint: 'Mở task để Tiếp nhận hoặc Báo bận (kèm lý do).',
+    };
+    service.notifyUsers(workspaceId, [userId], 'task.created', 'Bạn được giao task mới', 'x', { projectId }, task);
+    await flush();
+    const text = (bot.sendMessage as jest.Mock).mock.calls[0][1] as string;
+    expect(text).toContain('📌 Video review sản phẩm');
+    expect(text).toContain('📁 Dự án: Cà phê Mộc');
+    expect(text).toContain('👤 Phụ trách: Phạm Thu Hà');
+    expect(text).toContain('🎬 Lịch lên bài · Video');
+    expect(text).toContain('🕒 Giờ air: 19:30 10/12/2026');
+    expect(text).toContain('📅 Hạn: 09/12/2026');
+    expect(text).toContain('✍️ Giao bởi: Trần Minh Anh');
+    expect(text).toContain('📝 Quay 60s, có phụ đề');
+    expect(text).toContain('Tiếp nhận hoặc Báo bận');
+
+    // Tin nhóm: không lặp tên dự án
+    service.notifyProjectGroup(workspaceId, projectId, '🆕 Việc mới: "Video review sản phẩm"', {}, task);
+    await flush();
+    const group = (bot.sendMessage as jest.Mock).mock.calls[1];
+    expect(group[0]).toBe('group-1');
+    expect(group[1]).toContain('👤 Phụ trách: Phạm Thu Hà');
+    expect(group[1]).not.toContain('📁 Dự án');
   });
 
   it('webhook chỉ nhận khi đúng header bí mật', () => {

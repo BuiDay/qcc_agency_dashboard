@@ -4,7 +4,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { randomInt } from 'crypto';
 import {
   Action,
+  CONTENT_TYPE_LABELS,
+  ContentType,
   ErrorCode,
+  TaskType,
   ZALO_LINK_CODE_TTL_MINUTES,
   ZALO_PERSONAL_NOTIFICATION_TYPES,
   ZaloLinkKind,
@@ -13,6 +16,7 @@ import { Model, Types } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
 import { PolicyService } from '../common/policy/policy.service';
 import { Project } from '../projects/schemas/project.schema';
+import { User } from '../users/schemas/user.schema';
 import { ZaloBotClient } from './zalo-bot.client';
 import { ZaloLink, ZaloLinkCode } from './schemas/zalo-link.schema';
 
@@ -33,6 +37,22 @@ export interface ZaloNotifyTarget {
   leadId?: Types.ObjectId;
 }
 
+/** Thông tin task để tin Zalo có đủ chi tiết (dự án, người phụ trách, hạn/giờ air…) */
+export interface ZaloTaskInfo {
+  title: string;
+  projectId: Types.ObjectId;
+  ownerId: Types.ObjectId;
+  taskType?: TaskType | string;
+  contentType?: ContentType | string;
+  dueDate?: Date;
+  airAt?: Date;
+  description?: string;
+  /** Người giao việc */
+  actorId?: Types.ObjectId | string;
+  /** Dòng cuối gợi ý việc cần làm, VD "Mở task để tiếp nhận hoặc báo bận." */
+  hint?: string;
+}
+
 @Injectable()
 export class ZaloService {
   private readonly logger = new Logger(ZaloService.name);
@@ -41,6 +61,7 @@ export class ZaloService {
     @InjectModel(ZaloLink.name) private readonly links: Model<ZaloLink>,
     @InjectModel(ZaloLinkCode.name) private readonly codes: Model<ZaloLinkCode>,
     @InjectModel(Project.name) private readonly projects: Model<Project>,
+    @InjectModel(User.name) private readonly users: Model<User>,
     private readonly bot: ZaloBotClient,
     private readonly policy: PolicyService,
     private readonly config: ConfigService,
@@ -180,19 +201,34 @@ export class ZaloService {
   // ---------- Gửi thông báo ----------
 
   /** Gửi thông báo cá nhân (chỉ loại "việc cần làm") tới người đã kết nối Zalo. Không chặn luồng chính. */
-  notifyUsers(workspaceId: Types.ObjectId, userIds: Types.ObjectId[], type: string, title: string, body: string, target: ZaloNotifyTarget) {
+  notifyUsers(
+    workspaceId: Types.ObjectId,
+    userIds: Types.ObjectId[],
+    type: string,
+    title: string,
+    body: string,
+    target: ZaloNotifyTarget,
+    task?: ZaloTaskInfo,
+  ) {
     if (!this.enabled || !userIds.length || !ZALO_PERSONAL_NOTIFICATION_TYPES.includes(type)) return;
-    void this.sendToUsers(workspaceId, userIds, `🔔 ${title}\n${body}${this.linkLine(target)}`).catch((error) =>
-      this.logger.warn(`Gửi Zalo cá nhân lỗi: ${(error as Error).message}`),
-    );
+    void (async () => {
+      // Có thông tin task → tin dạng thẻ chi tiết thay cho câu ngắn của web
+      const text = task
+        ? `🔔 ${title}\n📌 ${task.title}\n${await this.taskDetail(task, true)}${task.hint ? `\n\n${task.hint}` : ''}`
+        : `🔔 ${title}\n${body}`;
+      await this.sendToUsers(workspaceId, userIds, `${text}${this.linkLine(target)}`);
+    })().catch((error) => this.logger.warn(`Gửi Zalo cá nhân lỗi: ${(error as Error).message}`));
   }
 
   /** Gửi tin vào nhóm Zalo của dự án (nếu đã kết nối). Không chặn luồng chính. */
-  notifyProjectGroup(workspaceId: Types.ObjectId, projectId: Types.ObjectId, text: string, target: ZaloNotifyTarget = {}) {
+  notifyProjectGroup(workspaceId: Types.ObjectId, projectId: Types.ObjectId, text: string, target: ZaloNotifyTarget = {}, task?: ZaloTaskInfo) {
     if (!this.enabled) return;
     void (async () => {
       const link = await this.links.findOne({ workspaceId, kind: ZaloLinkKind.Project, projectId }).lean().exec();
-      if (link) await this.bot.sendMessage(link.chatId, `${text}${this.linkLine({ projectId, ...target })}`);
+      if (!link) return;
+      // Nhóm đã là của dự án → không lặp tên dự án
+      const detail = task ? `\n${await this.taskDetail(task, false)}` : '';
+      await this.bot.sendMessage(link.chatId, `${text}${detail}${this.linkLine({ projectId, ...target })}`);
     })().catch((error) => this.logger.warn(`Gửi Zalo nhóm lỗi: ${(error as Error).message}`));
   }
 
@@ -227,6 +263,39 @@ export class ZaloService {
   }
 
   // ---------- Hỗ trợ ----------
+
+  /** Các dòng chi tiết task: dự án, phụ trách, loại, hạn/giờ air, người giao, mô tả ngắn */
+  private async taskDetail(task: ZaloTaskInfo, withProject: boolean): Promise<string> {
+    const ids = [task.ownerId, ...(task.actorId ? [task.actorId] : [])].map((id) => new Types.ObjectId(String(id)));
+    const [project, people] = await Promise.all([
+      withProject ? this.projects.findById(task.projectId).select('name').lean().exec() : null,
+      this.users.find({ _id: { $in: ids } }).select('name').lean().exec(),
+    ]);
+    const nameOf = (id?: Types.ObjectId | string) => (id ? people.find((user) => String(user._id) === String(id))?.name : undefined);
+    const isPublication = task.taskType === TaskType.Publication;
+    const contentLabel = task.contentType ? CONTENT_TYPE_LABELS[task.contentType as ContentType] : undefined;
+    const description = (task.description ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const giver = String(task.actorId ?? '') !== String(task.ownerId) ? nameOf(task.actorId) : undefined;
+    const lines = [
+      project?.name ? `📁 Dự án: ${project.name}` : '',
+      `👤 Phụ trách: ${nameOf(task.ownerId) ?? '—'}`,
+      isPublication ? `🎬 Lịch lên bài${contentLabel ? ` · ${contentLabel}` : ''}` : '',
+      isPublication && task.airAt ? `🕒 Giờ air: ${this.formatDateTime(task.airAt)}` : '',
+      task.dueDate ? `📅 Hạn: ${this.formatDate(task.dueDate)}` : isPublication ? '' : '📅 Hạn: chưa đặt',
+      giver ? `✍️ Giao bởi: ${giver}` : '',
+      description ? `📝 ${description.length > 160 ? `${description.slice(0, 157)}…` : description}` : '',
+    ];
+    return lines.filter(Boolean).join('\n');
+  }
+
+  private formatDate(date: Date) {
+    return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(date));
+  }
+
+  private formatDateTime(date: Date) {
+    const time = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(date));
+    return `${time} ${this.formatDate(date)}`;
+  }
 
   private async createCode(actor: Actor, kind: ZaloLinkKind, owner: { userId?: Types.ObjectId; projectId?: Types.ObjectId }) {
     const expiresAt = new Date(Date.now() + ZALO_LINK_CODE_TTL_MINUTES * 60_000);

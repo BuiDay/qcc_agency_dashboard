@@ -37,6 +37,11 @@ Tích hợp viết theo Zalo Bot HTTP API dạng `POST {BASE}/bot{TOKEN}/{method
 ## Giới hạn hiện tại
 - Gửi ngay khi có thông báo, không có hàng đợi/gửi lại khi Zalo lỗi (chỉ ghi log). Khi số lượng lớn: thêm hàng đợi (BullMQ/Redis).
 
+## Tin task mới (dạng thẻ chi tiết)
+Khi được giao task (tạo mới hoặc đổi người phụ trách), tin Zalo cá nhân có: 📌 tên task, 📁 dự án, 👤 phụ trách,
+🎬 lịch lên bài · post/video, 🕒 giờ air, 📅 hạn, ✍️ người giao, 📝 mô tả ngắn (≤160 ký tự), gợi ý Tiếp nhận/Báo bận và link mở task.
+Tin nhóm dự án "🆕 Việc mới" kèm các dòng tương tự (bỏ tên dự án). Thông báo trên web giữ câu ngắn như cũ. Mã: `ZaloService.taskDetail`.
+
 ## Nhắc việc tự động (`apps/api/src/reminders/`)
 Chạy bằng `@nestjs/schedule` theo giờ VN, mỗi mốc chỉ gửi 1 lần (collection `reminderLogs`, tự xoá sau 60 ngày):
 - **8:00** bản tin sáng qua Zalo cá nhân (chỉ người đã kết nối): việc đến hạn hôm nay, quá hạn, chờ tiếp nhận, bài chờ mình duyệt. Không có việc thì không gửi.
