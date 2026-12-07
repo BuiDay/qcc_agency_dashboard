@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { RichTextEditor } from '@/components/app/rich-text/rich-text-editor';
+import { fileUrl, uploadFile } from '@/features/files/api/files-api';
 import { toDateKey } from '@/lib/dates';
 import { TASK_TYPE_LABELS } from '@/features/tasks/components/task-status';
 import { extractUrls } from '@/features/tasks/components/task-attachments';
@@ -29,6 +31,8 @@ interface TaskFormProps {
   /** Lý do khoá ô deadline (task quá hạn cần giám sát / đang có yêu cầu dời); null = sửa được */
   dueDateLock?: string | null;
   linkedTaskTitle: (taskId: string) => string;
+  /** Ảnh chèn trong mô tả: sửa task → gắn vào task; tạo mới → gắn vào dự án */
+  uploadTarget: { taskId?: string; projectId?: string };
   onSubmit: (draft: TaskDraft) => void;
   onCancel: () => void;
 }
@@ -36,7 +40,7 @@ interface TaskFormProps {
 /** Giá trị đại diện "Leader duyệt" trong Select (Select không nhận chuỗi rỗng) */
 const LEADER_REVIEW = '__leader__';
 
-export function TaskForm({ mode, initial, members, cycle, saving, dueDateLock, linkedTaskTitle, onSubmit, onCancel }: TaskFormProps) {
+export function TaskForm({ mode, initial, members, cycle, saving, dueDateLock, linkedTaskTitle, uploadTarget, onSubmit, onCancel }: TaskFormProps) {
   const [draft, setDraft] = useState(initial);
   const set = (patch: Partial<TaskDraft>) => setDraft((current) => ({ ...current, ...patch }));
   const minDate = cycle ? toDateKey(cycle.startDate) : undefined;
@@ -76,13 +80,12 @@ export function TaskForm({ mode, initial, members, cycle, saving, dueDateLock, l
         </Field>
 
         <Field label="Mô tả / brief" htmlFor="task-description">
-          <Textarea
+          <RichTextEditor
             id="task-description"
-            rows={6}
-            maxLength={20000}
             value={draft.description}
-            onChange={(e) => set({ description: e.target.value })}
-            placeholder="Mục tiêu, yêu cầu, tài liệu tham khảo…"
+            onChange={(description) => set({ description })}
+            placeholder="Mục tiêu, yêu cầu, tài liệu tham khảo… Dán hoặc kéo thả ảnh vào đây."
+            onUploadImage={async (file) => fileUrl((await uploadFile(file, { ...uploadTarget, inline: true }))._id)}
           />
         </Field>
 

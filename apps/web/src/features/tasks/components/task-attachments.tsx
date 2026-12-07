@@ -1,7 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { AttachmentProvider, detectAttachmentProvider, MAX_TASK_ATTACHMENTS } from '@qcc/shared';
+import { ALLOWED_UPLOAD_MIME_TYPES, AttachmentKind, AttachmentProvider, detectAttachmentProvider, MAX_TASK_ATTACHMENTS } from '@qcc/shared';
 import {
   ClipboardList,
   ExternalLink,
@@ -17,6 +17,7 @@ import {
   Plus,
   Presentation,
   Trash2,
+  Upload,
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -27,6 +28,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { toEmbedUrl } from '@/lib/embed-url';
 import { getErrorMessage } from '@/lib/errors';
 import { LinkPreviewDialog } from './link-preview-dialog';
+import { AttachmentFileItem } from './attachment-file-item';
+import { ImageLightbox } from '@/components/app/image-lightbox';
+import { uploadFile } from '@/features/files/api/files-api';
 import { cn } from '@/lib/utils';
 
 /** Biểu tượng + màu theo nguồn link (class viết đủ để Tailwind quét được) */
@@ -54,6 +58,8 @@ export interface AttachmentSource {
   list: () => Promise<ApiAttachment[]>;
   add: (input: { url: string; name?: string }) => Promise<ApiAttachment>;
   remove: (attachmentId: string) => Promise<unknown>;
+  /** Tải tệp lên S3 (chưa hỗ trợ ở nơi khác task thì bỏ trống) */
+  upload?: (file: File) => Promise<ApiAttachment>;
 }
 
 export const taskAttachmentSource = (taskId: string): AttachmentSource => ({
@@ -61,6 +67,7 @@ export const taskAttachmentSource = (taskId: string): AttachmentSource => ({
   list: () => listAttachments(taskId),
   add: (input) => addAttachment(taskId, input),
   remove: (attachmentId) => removeAttachment(taskId, attachmentId),
+  upload: (file) => uploadFile(file, { taskId }),
 });
 
 interface TaskAttachmentsProps {
@@ -91,6 +98,9 @@ export function TaskAttachments({ taskId, source: sourceProp, title = 'Tài li�
   const [saving, setSaving] = useState(false);
   const [removingId, setRemovingId] = useState('');
   const [preview, setPreview] = useState<(ApiAttachment & { embedUrl: string }) | null>(null);
+  const [image, setImage] = useState<{ src: string; name: string; downloadUrl: string } | null>(null);
+  const [uploading, setUploading] = useState(0);
+  const fileInput = useRef<HTMLInputElement>(null);
   const previewStyle = preview ? PROVIDER_STYLES[preview.provider] ?? PROVIDER_STYLES[AttachmentProvider.Other] : null;
 
   const load = useCallback(() => {
@@ -138,6 +148,29 @@ export function TaskAttachments({ taskId, source: sourceProp, title = 'Tài li�
     }
   }
 
+  /** Tải nhiều tệp lần lượt; thêm vào danh sách khi xong từng tệp */
+  async function uploadFiles(files: File[]) {
+    if (!source.upload || !files.length) return;
+    setUploading(files.length);
+    let done = 0;
+    for (const file of files) {
+      try {
+        const created = await source.upload(file);
+        done += 1;
+        setItems((current) => {
+          const next = [...(current ?? []), created];
+          onCountChange?.(next.length);
+          return next;
+        });
+      } catch (uploadError) {
+        toast.error(`${file.name}: ${getErrorMessage(uploadError)}`);
+      } finally {
+        setUploading((count) => count - 1);
+      }
+    }
+    if (done) toast.success(done === 1 ? 'Đã tải lên 1 tệp' : `Đã tải lên ${done} tệp`);
+  }
+
   async function remove(attachment: ApiAttachment) {
     setRemovingId(attachment._id);
     try {
@@ -145,7 +178,7 @@ export function TaskAttachments({ taskId, source: sourceProp, title = 'Tài li�
       const next = (items ?? []).filter((item) => item._id !== attachment._id);
       setItems(next);
       onCountChange?.(next.length);
-      toast.success('Đã gỡ link');
+      toast.success('Đã gỡ');
     } catch (removeError) {
       toast.error(getErrorMessage(removeError));
     } finally {
@@ -162,10 +195,33 @@ export function TaskAttachments({ taskId, source: sourceProp, title = 'Tài li�
           <Paperclip className="size-3.5" />
           {title} {items?.length ? <span className="tabular-nums">({items.length})</span> : null}
         </h4>
-        {canAdd && !adding && !full ? (
-          <Button variant="ghost" size="sm" className="h-7 text-primary" onClick={() => setAdding(true)}>
-            <Plus />Thêm link
-          </Button>
+        {canAdd && !full ? (
+          <div className="flex items-center gap-1">
+            {source.upload ? (
+              <>
+                <Button variant="ghost" size="sm" className="h-7 text-primary" disabled={uploading > 0} onClick={() => fileInput.current?.click()}>
+                  {uploading ? <Loader2 className="animate-spin" /> : <Upload />}
+                  {uploading ? `Đang tải ${uploading} tệp…` : 'Tải tệp'}
+                </Button>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  multiple
+                  accept={ALLOWED_UPLOAD_MIME_TYPES.join(',')}
+                  className="hidden"
+                  onChange={(event) => {
+                    void uploadFiles(Array.from(event.target.files ?? []));
+                    event.target.value = '';
+                  }}
+                />
+              </>
+            ) : null}
+            {!adding ? (
+              <Button variant="ghost" size="sm" className="h-7 text-primary" onClick={() => setAdding(true)}>
+                <Plus />Thêm link
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
@@ -179,6 +235,18 @@ export function TaskAttachments({ taskId, source: sourceProp, title = 'Tài li�
       ) : items.length ? (
         <ul className="space-y-1.5">
           {items.map((item) => {
+            if (item.kind === AttachmentKind.File) {
+              return (
+                <AttachmentFileItem
+                  key={item._id}
+                  item={item}
+                  canRemove={canRemove(item)}
+                  removing={removingId === item._id}
+                  onRemove={() => void remove(item)}
+                  onPreviewImage={setImage}
+                />
+              );
+            }
             const style = PROVIDER_STYLES[item.provider] ?? PROVIDER_STYLES[AttachmentProvider.Other];
             const embedUrl = toEmbedUrl(item.url);
             return (
@@ -235,7 +303,7 @@ export function TaskAttachments({ taskId, source: sourceProp, title = 'Tài li�
         </ul>
       ) : !adding ? (
         <p className="rounded-xl border border-dashed px-3 py-3 text-center text-xs text-muted-foreground">
-          Chưa có link nào.{canAdd ? ' Dán link Google Drive, Docs, Sheets… để cả team mở nhanh.' : ''}
+          Chưa có tài liệu nào.{canAdd ? (source.upload ? ' Tải ảnh/tệp (tối đa 20 MB) hoặc dán link Google Drive, Docs, Sheets…' : ' Dán link Google Drive, Docs, Sheets… để cả team mở nhanh.') : ''}
         </p>
       ) : null}
 
@@ -290,6 +358,7 @@ export function TaskAttachments({ taskId, source: sourceProp, title = 'Tài li�
         }
         onClose={() => setPreview(null)}
       />
+      <ImageLightbox image={image} onClose={() => setImage(null)} />
     </section>
   );
 }

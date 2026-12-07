@@ -49,6 +49,6 @@ describe('ProjectAttachmentsService (link tài liệu dự án)', () => {
     const { service, attachments } = build();
     await expect(service.add(actor(staffId, WorkspaceRole.Designer), projectId.toString(), { url: 'https://x.com' })).rejects.toThrow();
     await service.list(actor(staffId, WorkspaceRole.Designer), projectId.toString());
-    expect(attachments.find).toHaveBeenCalledWith({ workspaceId, projectId, taskId: { $exists: false } });
+    expect(attachments.find).toHaveBeenCalledWith({ workspaceId, projectId, taskId: { $exists: false }, inline: { $ne: true } });
   });
 });

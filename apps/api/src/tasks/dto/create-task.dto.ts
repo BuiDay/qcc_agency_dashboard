@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { sanitizeRichText } from '../../common/utils/rich-text';
 import { ContentType, TaskType } from '@qcc/shared';
 import {
   ArrayUnique,
@@ -19,9 +20,11 @@ export class CreateTaskDto {
   @MaxLength(200)
   title!: string;
 
+  /** HTML định dạng (editor) – làm sạch trước khi lưu; văn bản thường tự đổi sang <p> */
   @IsOptional()
+  @Transform(({ value }) => (value === undefined || value === null ? value : sanitizeRichText(value)))
   @IsString()
-  @MaxLength(20000)
+  @MaxLength(50000)
   description?: string;
 
   @IsMongoId()

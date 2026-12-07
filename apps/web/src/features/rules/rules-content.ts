@@ -210,7 +210,8 @@ export const RULE_SECTIONS: RuleSection[] = [
     icon: MessagesSquare,
     summary: 'Mọi trao đổi và tài liệu của task để ngay trong task.',
     rules: [
-      { text: 'Đính kèm tài liệu bằng link (Google Drive, Docs, Sheets, Slides, Figma, Canva…). Tối đa 50 link mỗi task.' },
+      { text: 'Đính kèm tài liệu bằng link (Google Drive, Docs, Sheets, Slides, Figma, Canva…) hoặc bấm “Tải tệp” để tải ảnh, PDF, Word, Excel, PowerPoint, ZIP (tối đa 20 MB/tệp). Tối đa 50 đính kèm mỗi task. Video và tệp nặng hãy gửi link Drive.' },
+      { text: 'Mô tả task và bình luận soạn được chữ đậm, nghiêng, tiêu đề, danh sách, link; dán hoặc kéo thả ảnh thẳng vào ô soạn thảo để chèn ảnh. Bấm vào ảnh để xem phóng to.' },
       { text: 'Tài liệu chung của dự án (brand guideline, brief tổng, thư mục Drive…) để ở mục “Tài liệu dự án” trên trang dự án: mọi người xem được, Leader/Admin thêm và gỡ.' },
       { text: 'Người được thêm link: Leader, người phụ trách và người phối hợp. Người được gỡ link: Leader hoặc chính người đã thêm.' },
       { text: 'Link Google có thể xem nhanh ngay trong app. Muốn chỉnh sửa thì bấm “Mở trong Google”. File phải được chia sẻ quyền xem thì mới xem được.' },

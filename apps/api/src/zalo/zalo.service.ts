@@ -17,6 +17,7 @@ import {
 } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
+import { richTextToPlain } from '../common/utils/rich-text';
 import { PolicyService } from '../common/policy/policy.service';
 import { Project } from '../projects/schemas/project.schema';
 import { Member } from '../members/schemas/member.schema';
@@ -403,7 +404,7 @@ export class ZaloService {
     const nameOf = (id?: Types.ObjectId | string) => (id ? people.find((user) => String(user._id) === String(id))?.name : undefined);
     const isPublication = task.taskType === TaskType.Publication;
     const contentLabel = task.contentType ? CONTENT_TYPE_LABELS[task.contentType as ContentType] : undefined;
-    const description = (task.description ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const description = richTextToPlain(task.description).replace(/\s+/g, ' ');
     const giver = String(task.actorId ?? '') !== String(task.ownerId) ? nameOf(task.actorId) : undefined;
     const lines = [
       project?.name ? `📁 Dự án: ${project.name}` : '',

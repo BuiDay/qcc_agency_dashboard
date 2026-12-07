@@ -4,5 +4,5 @@ export enum CommentVisibility {
   Client = 'client',
 }
 
-/** Độ dài tối đa 1 bình luận */
-export const MAX_COMMENT_LENGTH = 5000;
+/** Độ dài tối đa 1 bình luận (HTML đã định dạng) */
+export const MAX_COMMENT_LENGTH = 20000;

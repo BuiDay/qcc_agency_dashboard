@@ -59,7 +59,8 @@ export class ProjectAttachmentsService {
 
   /** Chỉ link cấp dự án (không thuộc task) */
   private scope(project: ProjectDocument) {
-    return { workspaceId: project.workspaceId, projectId: project._id, taskId: { $exists: false } };
+    // Ảnh chèn trong mô tả task lúc tạo (inline) cũng nằm ở cấp dự án → loại ra
+    return { workspaceId: project.workspaceId, projectId: project._id, taskId: { $exists: false }, inline: { $ne: true } };
   }
 
   private log(actor: Actor, project: ProjectDocument, type: string, data: Record<string, unknown>) {

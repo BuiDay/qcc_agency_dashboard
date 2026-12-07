@@ -16,7 +16,7 @@ Bối cảnh chung xem CLAUDE.md ở gốc repo. File này là quy tắc riêng 
 - position: fractional indexing (thư viện fractional-indexing).
 - Schema: trường id khai báo `type: SchemaTypes.ObjectId` / `[SchemaTypes.ObjectId]`, KHÔNG dùng `Types.ObjectId`
   (Mongoose sẽ coi là Mixed, không ép kiểu id string khi query). Khi tạo document vẫn truyền ObjectId.
-- Upload: API cấp presigned URL lên R2, client upload trực tiếp, rồi gọi API xác nhận (tạo attachment, version tự tăng).
+- Upload: API cấp presigned URL lên S3 (StorageService), client PUT trực tiếp, rồi gọi API xác nhận (FilesService); xem qua GET /files/:id (302 tới link ký). Nội dung HTML (mô tả, bình luận) luôn qua sanitizeRichText (common/utils/rich-text.ts).
 - Cron (@nestjs/schedule): nhắc sắp đến hạn, quá hạn, task chưa tiếp nhận sau 24h.
 - Validation: class-validator DTO. Swagger bật ở /docs để Frontend sinh type.
 - Lỗi trả mã ERROR_CODE tiếng Anh (VD: TASK_COLUMN_LOCKED); mã lỗi khai báo trong packages/shared; Frontend tự dịch.

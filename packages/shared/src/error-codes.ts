@@ -23,4 +23,12 @@ export enum ErrorCode {
   ProjectCycleDelayNotDue = 'PROJECT_CYCLE_DELAY_NOT_DUE',
   ProjectCycleDelayPending = 'PROJECT_CYCLE_DELAY_PENDING',
   ProjectCycleDelayNotApproved = 'PROJECT_CYCLE_DELAY_NOT_APPROVED',
+  /** Chưa cấu hình lưu trữ S3 (S3_BUCKET…) */
+  StorageNotConfigured = 'STORAGE_NOT_CONFIGURED',
+  /** Tệp vượt dung lượng cho phép */
+  FileTooLarge = 'FILE_TOO_LARGE',
+  /** Loại tệp không được phép */
+  FileTypeNotAllowed = 'FILE_TYPE_NOT_ALLOWED',
+  /** Tệp chưa tải lên xong / không thấy trên kho */
+  UploadIncomplete = 'UPLOAD_INCOMPLETE',
 }

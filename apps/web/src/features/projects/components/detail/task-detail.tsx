@@ -20,6 +20,7 @@ import {
 import { RoleBadge } from '@/components/app/role';
 import { TaskAttachments } from '@/features/tasks/components/task-attachments';
 import { TaskComments } from '@/features/tasks/components/task-comments';
+import { RichTextView } from '@/components/app/rich-text/rich-text-view';
 import { TaskZaloDeliveries } from '@/features/zalo/components/task-zalo-deliveries';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
@@ -212,7 +213,7 @@ export function TaskDetail(props: TaskDetailProps) {
 
         <section className="space-y-1.5">
           <h4 className="text-xs font-medium text-muted-foreground">Mô tả</h4>
-          <p className="text-sm whitespace-pre-line">{task.description || 'Chưa có mô tả.'}</p>
+          <RichTextView value={task.description} empty="Chưa có mô tả." />
         </section>
 
         <ReviewRounds task={task} nameOf={detail.memberName} />

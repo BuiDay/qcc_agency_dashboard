@@ -188,6 +188,11 @@ Tên dự án / task / đợt / người thực hiện lấy theo dữ liệu hi
 `task.reschedule_requested` Leader + người giám sát + người giao việc (cần duyệt) · `task.reschedule_needs_supervisor` người giám sát (cần xác nhận) + người xin · `task.reschedule_reviewed` người xin + người thực hiện, kèm Leader + người giám sát · `task.rescheduled` Leader/Admin dời trực tiếp → người phụ trách + người giám sát ·
 `task.review_requested` người duyệt/Leader · `task.reviewed`, `task.client_reviewed` người phụ trách + phối hợp (kèm góp ý) ·
 `task.moved` người phụ trách (ghi trạng thái cũ → mới, bỏ qua khi chỉ đổi thứ tự trong cột) · `task.commented` xem mục bình luận.
+Tệp S3 (2026-12-07): `POST /tasks/:id/uploads` `{ name, mimeType, size, inline? }` → `{ attachment, uploadUrl }` (inline = ảnh trong mô tả/bình luận: ai bình luận được; đính kèm: như thêm link) ·
+`POST /projects/:id/uploads` (ảnh trong mô tả lúc tạo task: người tạo task) · trình duyệt `PUT uploadUrl` (header `Content-Type` = mimeType) ·
+`POST /uploads/:attachmentId/complete` (chính người tải) → attachment (`kind: file, mimeType, size, uploadedAt`) · `GET /files/:id[?download=1]` → 302 tới link S3 tạm.
+Lỗi: `STORAGE_NOT_CONFIGURED`, `FILE_TOO_LARGE` (>20 MB), `FILE_TYPE_NOT_ALLOWED`, `UPLOAD_INCOMPLETE`. `GET /tasks/:id/attachments` trả cả link và tệp (bỏ ảnh inline, tệp tải dở).
+`description` (task) và `body` (bình luận) nhận HTML, được làm sạch; văn bản thường tự đổi sang `<p>`.
 Zalo – theo dõi tin: `GET /zalo/tasks/:taskId/deliveries` (nhân sự nội bộ) → `[{ userId, name, type, status: sent|failed|not_linked, error, sentAt, openedAt, total }]` (tin gần nhất mỗi người) ·
 `POST /zalo/deliveries/:id/opened` (chính người nhận; web tự gọi khi URL có `?z=`) → `{ success }` · `GET /zalo/admin/status` trả thêm `unlinkedMembers: [{ userId, name, role }]`.
 Thông báo hệ thống do nhắc việc tự động (không có `actorId`): `task.due_soon` người phụ trách (16:00, hạn ngày mai chưa nộp) · `task.overdue_escalated` Leader (quá hạn 1 ngày) / người giám sát hoặc Admin (3 ngày) · `task.acceptance_reminder` người phụ trách (giao 4 giờ chưa tiếp nhận) · `task.acceptance_overdue` Leader (24 giờ). Bản tin 8:00 chỉ gửi Zalo, không tạo thông báo web.

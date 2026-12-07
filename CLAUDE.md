@@ -26,7 +26,7 @@ Hai khu vực, dùng chung 1 backend + 1 database:
 ## Công nghệ (đã chốt)
 - Monorepo pnpm workspaces: apps/api (NestJS), apps/web (Next.js App Router), packages/shared.
 - Backend: NestJS + MongoDB (Mongoose), TypeScript. Frontend: Next.js + TypeScript + Tailwind + shadcn/ui.
-- File lưu Cloudflare R2 (S3-compatible). Dev làm một mình → ưu tiên đơn giản, chạy được.
+- File lưu AWS S3 (bucket private, code dùng AWS SDK S3 nên đổi sang R2 chỉ cần S3_ENDPOINT – docs/storage-s3.md). Dev làm một mình → ưu tiên đơn giản, chạy được.
 
 ## Vai trò
 - Cấp workspace: admin | leader | designer | editor | content_writer | client (client dùng cho giai đoạn sau).
@@ -80,7 +80,8 @@ tasks{workspaceId,clientId,projectId,cycleId,previousTaskId?,assignedAt?,taskTyp
   acceptance{status:pending|accepted|declined,at,reason},approvalStatus,reviewHistory[],submissionHistory[{by,note,at}],
   clientVisible,revisionCount,statusChangedAt,archived}
 comments{workspaceId,clientId,taskId,authorId,body,mentions[],visibility:internal|client}
-attachments{workspaceId,clientId,projectId,taskId?(trống = tài liệu dự án),url,name,size,version,uploadedBy}
+attachments{workspaceId,clientId,projectId,taskId?(trống = tài liệu dự án),kind:link|file,url,name,createdBy,
+  storageKey?,mimeType?,size?,inline?(ảnh trong mô tả/bình luận),uploadedAt?(tệp S3: chưa có = đang tải)}
 labels{workspaceId,name,color,kind} · templates{workspaceId,name,serviceType,lists[],labels[],defaultChecklists[]}
 activities{workspaceId,clientId,projectId,taskId,actorId,type,data,createdAt}
 leads{workspaceId,source,status:new|contacted|proposal|won|lost,brand,industry,…(BriefValues landing),assigneeId,notes[{by,kind,body,at}],utm,contactedAt,closedAt}

@@ -8,6 +8,7 @@ import { DatabaseModule } from './database/database.module';
 import { LeadsModule } from './leads/leads.module';
 import { ZaloModule } from './zalo/zalo.module';
 import { RemindersModule } from './reminders/reminders.module';
+import { StorageModule } from './storage/storage.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { MembersModule } from './members/members.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -32,6 +33,7 @@ import { WorkspacesModule } from './workspaces/workspaces.module';
     ZaloModule,
     // Lịch chạy nhắc việc (cron)
     ScheduleModule.forRoot(),
+    StorageModule,
     RemindersModule,
     AuthModule,
     UsersModule,

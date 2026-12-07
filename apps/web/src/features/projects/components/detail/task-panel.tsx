@@ -108,6 +108,7 @@ export function TaskPanel({ detail, state, onClose }: { detail: ProjectDetail; s
           saving={saving}
           dueDateLock={panel === 'edit' && activeTask ? detail.dueDateLock(activeTask) : null}
           linkedTaskTitle={state.linkedTaskTitle}
+          uploadTarget={panel === 'edit' && activeTaskId ? { taskId: activeTaskId } : { projectId: detail.project?._id ?? '' }}
           onSubmit={(draft) => void state.submitForm(draft)}
           onCancel={() => (panel === 'edit' ? state.setPanel('detail') : close())}
         />

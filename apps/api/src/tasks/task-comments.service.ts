@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Action, CommentVisibility, ErrorCode } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
+import { richTextToPlain } from '../common/utils/rich-text';
 import { Actor } from '../common/interfaces/actor.interface';
 import { PolicyService } from '../common/policy/policy.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -83,7 +84,9 @@ export class TaskCommentsService {
       ...(task.reviewerId ? [task.reviewerId] : project.leaderIds),
       ...(previous as Types.ObjectId[]),
     ];
-    const preview = body.length > 120 ? `${body.slice(0, 117)}…` : body;
+    // Bình luận là HTML → thông báo dùng chữ thuần
+    const plain = richTextToPlain(body).replace(/\n+/g, ' ');
+    const preview = plain.length > 120 ? `${plain.slice(0, 117)}…` : plain;
     await this.notifications.createForUsers(
       actor,
       recipients,
