@@ -5,6 +5,7 @@ import { ZaloLink, ZaloLinkCode, ZaloLinkCodeSchema, ZaloLinkSchema } from './sc
 import { ZaloBotClient } from './zalo-bot.client';
 import { ZaloController } from './zalo.controller';
 import { ZaloService } from './zalo.service';
+import { ZaloPollerService } from './zalo-poller.service';
 
 /** Zalo Bot: không phụ thuộc module nghiệp vụ khác (tránh vòng lặp) – Notifications/Tasks gọi vào ZaloService */
 @Module({
@@ -16,7 +17,7 @@ import { ZaloService } from './zalo.service';
     ]),
   ],
   controllers: [ZaloController],
-  providers: [ZaloBotClient, ZaloService],
+  providers: [ZaloBotClient, ZaloService, ZaloPollerService],
   exports: [ZaloService],
 })
 export class ZaloModule {}

@@ -39,7 +39,8 @@ export class ZaloBotClient {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
+        // getUpdates chờ tin tới 30s → cho phép lâu hơn
+        signal: AbortSignal.timeout(method === 'getUpdates' ? 45_000 : 10_000),
       });
       const data = (await response.json().catch(() => ({ ok: false, description: `HTTP ${response.status}` }))) as ZaloBotResponse<T>;
       // Không log token (nằm trong URL)
