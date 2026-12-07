@@ -8,7 +8,10 @@ import {
   ContentType,
   ErrorCode,
   TaskType,
+  WorkspaceRole,
+  ZALO_DIGEST_TYPE,
   ZALO_LINK_CODE_TTL_MINUTES,
+  ZaloDeliveryStatus,
   ZALO_PERSONAL_NOTIFICATION_TYPES,
   ZaloLinkKind,
 } from '@qcc/shared';
@@ -16,7 +19,10 @@ import { Model, Types } from 'mongoose';
 import { Actor } from '../common/interfaces/actor.interface';
 import { PolicyService } from '../common/policy/policy.service';
 import { Project } from '../projects/schemas/project.schema';
+import { Member } from '../members/schemas/member.schema';
+import { Notification } from '../tasks/schemas/notification.schema';
 import { User } from '../users/schemas/user.schema';
+import { ZaloDelivery } from './schemas/zalo-delivery.schema';
 import { ZaloBotClient } from './zalo-bot.client';
 import { ZaloLink, ZaloLinkCode } from './schemas/zalo-link.schema';
 
@@ -62,6 +68,9 @@ export class ZaloService {
     @InjectModel(ZaloLinkCode.name) private readonly codes: Model<ZaloLinkCode>,
     @InjectModel(Project.name) private readonly projects: Model<Project>,
     @InjectModel(User.name) private readonly users: Model<User>,
+    @InjectModel(ZaloDelivery.name) private readonly deliveries: Model<ZaloDelivery>,
+    @InjectModel(Notification.name) private readonly notifications: Model<Notification>,
+    @InjectModel(Member.name) private readonly members: Model<Member>,
     private readonly bot: ZaloBotClient,
     private readonly policy: PolicyService,
     private readonly config: ConfigService,
@@ -129,7 +138,33 @@ export class ZaloService {
       this.links.countDocuments({ workspaceId, kind: ZaloLinkKind.User }).exec(),
       this.links.countDocuments({ workspaceId, kind: ZaloLinkKind.Project }).exec(),
     ]);
-    return { enabled: this.enabled, ok: me.ok, bot: me.result ?? null, error: me.ok ? '' : me.description ?? '', linkedUsers: users, linkedGroups: groups };
+    return {
+      enabled: this.enabled,
+      ok: me.ok,
+      bot: me.result ?? null,
+      error: me.ok ? '' : me.description ?? '',
+      linkedUsers: users,
+      linkedGroups: groups,
+      unlinkedMembers: await this.unlinkedMembers(workspaceId),
+    };
+  }
+
+  /** Nhân sự nội bộ đang hoạt động chưa kết nối Zalo cá nhân (để Admin nhắc) */
+  private async unlinkedMembers(workspaceId: Types.ObjectId) {
+    const [members, linked] = await Promise.all([
+      this.members.find({ workspaceId, active: true, role: { $ne: WorkspaceRole.Client } }).select('userId role').lean().exec(),
+      this.links.find({ workspaceId, kind: ZaloLinkKind.User }).select('userId').lean().exec(),
+    ]);
+    const linkedIds = new Set(linked.map((link) => String(link.userId)));
+    const pending = members.filter((member) => !linkedIds.has(String(member.userId)));
+    const people = await this.users.find({ _id: { $in: pending.map((member) => member.userId) } }).select('name').lean().exec();
+    return pending
+      .map((member) => ({
+        userId: String(member.userId),
+        role: member.role,
+        name: people.find((user) => String(user._id) === String(member.userId))?.name ?? '',
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   }
 
   /** Đăng ký webhook với Zalo: {API_PUBLIC_URL}/api/zalo/webhook */
@@ -209,6 +244,8 @@ export class ZaloService {
     body: string,
     target: ZaloNotifyTarget,
     task?: ZaloTaskInfo,
+    /** userId → id thông báo web (mở link Zalo thì đánh dấu đã đọc) */
+    notificationIds?: Map<string, Types.ObjectId>,
   ) {
     if (!this.enabled || !userIds.length || !ZALO_PERSONAL_NOTIFICATION_TYPES.includes(type)) return;
     void (async () => {
@@ -216,7 +253,7 @@ export class ZaloService {
       const text = task
         ? `🔔 ${title}\n📌 ${task.title}\n${await this.taskDetail(task, true)}${task.hint ? `\n\n${task.hint}` : ''}`
         : `🔔 ${title}\n${body}`;
-      await this.sendToUsers(workspaceId, userIds, `${text}${this.linkLine(target)}`);
+      await this.sendTracked(workspaceId, userIds, text, target, type, notificationIds);
     })().catch((error) => this.logger.warn(`Gửi Zalo cá nhân lỗi: ${(error as Error).message}`));
   }
 
@@ -242,16 +279,107 @@ export class ZaloService {
   /** Gửi thẳng 1 tin cho 1 người (bản tin sáng – không qua thông báo web) */
   async sendToUser(workspaceId: Types.ObjectId, userId: Types.ObjectId, text: string, target: ZaloNotifyTarget = {}) {
     if (!this.enabled) return;
-    await this.sendToUsers(workspaceId, [userId], `${text}${this.linkLine(target)}`);
+    await this.sendTracked(workspaceId, [userId], text, target, ZALO_DIGEST_TYPE);
   }
 
-  private async sendToUsers(workspaceId: Types.ObjectId, userIds: Types.ObjectId[], text: string) {
-    const links = await this.links.find({ workspaceId, kind: ZaloLinkKind.User, userId: { $in: userIds } }).select('chatId').lean().exec();
-    for (const link of links) await this.bot.sendMessage(link.chatId, text);
+  /**
+   * Gửi từng người + ghi nhật ký (đã gửi / lỗi / chưa kết nối).
+   * Link trong tin kèm ?z=<id nhật ký> để biết người nhận đã bấm mở.
+   */
+  private async sendTracked(
+    workspaceId: Types.ObjectId,
+    userIds: Types.ObjectId[],
+    text: string,
+    target: ZaloNotifyTarget,
+    type: string,
+    notificationIds?: Map<string, Types.ObjectId>,
+  ) {
+    const links = await this.links
+      .find({ workspaceId, kind: ZaloLinkKind.User, userId: { $in: userIds } })
+      .select('chatId userId')
+      .lean()
+      .exec();
+    for (const userId of userIds) {
+      const link = links.find((item) => item.userId && String(item.userId) === String(userId));
+      const base = {
+        workspaceId,
+        userId,
+        type,
+        ...(target.taskId ? { taskId: target.taskId } : {}),
+        ...(target.projectId ? { projectId: target.projectId } : {}),
+        ...(notificationIds?.get(String(userId)) ? { notificationId: notificationIds.get(String(userId)) } : {}),
+      };
+      if (!link) {
+        await this.deliveries.create({ ...base, status: ZaloDeliveryStatus.NotLinked });
+        continue;
+      }
+      const delivery = await this.deliveries.create({ ...base, status: ZaloDeliveryStatus.Sent });
+      const result = await this.bot.sendMessage(link.chatId, `${text}${this.linkLine(target, delivery._id)}`);
+      if (!result.ok) {
+        await this.deliveries
+          .updateOne({ _id: delivery._id }, { $set: { status: ZaloDeliveryStatus.Failed, error: result.description ?? `Lỗi ${result.error_code ?? ''}`.trim() } })
+          .exec();
+      }
+    }
   }
 
-  /** Dòng "👉 Mở: …" dẫn về đúng chỗ trên web (WEB_PUBLIC_URL, VD https://ten-mien.vn/dashboard) */
-  private linkLine(target: ZaloNotifyTarget): string {
+  // ---------- Theo dõi gửi / mở ----------
+
+  /** Người nhận bấm link trong tin Zalo → ghi "đã mở" + đánh dấu thông báo web đã đọc. Chỉ chính người nhận. */
+  async markOpened(actor: Actor, deliveryId: string) {
+    if (!Types.ObjectId.isValid(deliveryId)) return { success: false };
+    const userId = new Types.ObjectId(actor.userId);
+    const delivery = await this.deliveries
+      .findOneAndUpdate(
+        { _id: new Types.ObjectId(deliveryId), workspaceId: new Types.ObjectId(actor.workspaceId), userId, openedAt: { $exists: false } },
+        { $set: { openedAt: new Date() } },
+        { new: true },
+      )
+      .lean()
+      .exec();
+    if (delivery?.notificationId) {
+      await this.notifications.updateOne({ _id: delivery.notificationId, userId, readAt: { $exists: false } }, { $set: { readAt: new Date() } }).exec();
+    }
+    return { success: Boolean(delivery) };
+  }
+
+  /** Tin Zalo gần nhất của task cho từng người nhận (hiện trong chi tiết task) */
+  async taskDeliveries(actor: Actor, taskId: string) {
+    this.policy.assertCan(actor, Action.TasksRead, { workspaceId: actor.workspaceId });
+    if (!Types.ObjectId.isValid(taskId)) throw new NotFoundException(ErrorCode.NotFound);
+    const rows = await this.deliveries
+      .find({ workspaceId: new Types.ObjectId(actor.workspaceId), taskId: new Types.ObjectId(taskId) })
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean()
+      .exec();
+    // Mỗi người 1 dòng: tin mới nhất (+ đếm số tin đã gửi)
+    const latest = new Map<string, (typeof rows)[number] & { total: number }>();
+    for (const row of rows) {
+      const key = String(row.userId);
+      const current = latest.get(key);
+      if (current) current.total += 1;
+      else latest.set(key, { ...row, total: 1 });
+    }
+    const people = await this.users
+      .find({ _id: { $in: [...latest.values()].map((row) => row.userId) } })
+      .select('name')
+      .lean()
+      .exec();
+    return [...latest.values()].map((row) => ({
+      userId: String(row.userId),
+      name: people.find((user) => String(user._id) === String(row.userId))?.name ?? '',
+      type: row.type,
+      status: row.status,
+      error: row.error ?? '',
+      sentAt: row.createdAt ?? null,
+      openedAt: row.openedAt ?? null,
+      total: row.total,
+    }));
+  }
+
+  /** Dòng "👉 …" dẫn về đúng chỗ trên web (WEB_PUBLIC_URL, VD https://ten-mien.vn/dashboard); ?z= để ghi "đã mở" */
+  private linkLine(target: ZaloNotifyTarget, deliveryId?: Types.ObjectId): string {
     const web = (this.config.get<string>('WEB_PUBLIC_URL') ?? '').replace(/\/+$/, '');
     if (!web) return '';
     const path = target.leadId
@@ -259,7 +387,8 @@ export class ZaloService {
       : target.projectId
         ? `/projects/${target.projectId}${target.taskId ? `?task=${target.taskId}` : target.projectCycleId ? `?cycle=${target.projectCycleId}` : ''}`
         : '/my-tasks';
-    return `\n👉 ${web}${path}`;
+    const tracking = deliveryId ? `${path.includes('?') ? '&' : '?'}z=${deliveryId}` : '';
+    return `\n👉 ${web}${path}${tracking}`;
   }
 
   // ---------- Hỗ trợ ----------

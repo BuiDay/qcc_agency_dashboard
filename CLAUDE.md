@@ -86,6 +86,7 @@ activities{workspaceId,clientId,projectId,taskId,actorId,type,data,createdAt}
 leads{workspaceId,source,status:new|contacted|proposal|won|lost,brand,industry,…(BriefValues landing),assigneeId,notes[{by,kind,body,at}],utm,contactedAt,closedAt}
 notifications{workspaceId,userId,type,taskId,projectId,projectCycleId,activityId,readAt}
 reminderLogs{key unique, TTL 60 ngày} (chống gửi nhắc việc lặp)
+zaloLinks{workspaceId,kind:user|project,userId?,projectId?,chatId} · zaloDeliveries{workspaceId,userId,taskId?,notificationId?,type,status:sent|failed|not_linked,error,openedAt} (TTL 120 ngày)
 ```
 
 ## Nguyên tắc bắt buộc

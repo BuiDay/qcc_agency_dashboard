@@ -30,3 +30,16 @@ export const ZALO_PERSONAL_NOTIFICATION_TYPES: string[] = [
 
 /** Mã kết nối hết hạn sau (phút) */
 export const ZALO_LINK_CODE_TTL_MINUTES = 15;
+
+/** Kết quả gửi 1 tin Zalo cá nhân (lưu ở zaloDeliveries) */
+export enum ZaloDeliveryStatus {
+  /** Zalo nhận tin thành công */
+  Sent = 'sent',
+  /** Zalo trả lỗi (bị chặn, token sai, mạng…) */
+  Failed = 'failed',
+  /** Người nhận chưa kết nối Zalo → không gửi được */
+  NotLinked = 'not_linked',
+}
+
+/** Loại tin không gắn với thông báo web: bản tin sáng */
+export const ZALO_DIGEST_TYPE = 'zalo.digest';

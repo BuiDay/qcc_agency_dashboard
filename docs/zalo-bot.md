@@ -42,6 +42,12 @@ Khi được giao task (tạo mới hoặc đổi người phụ trách), tin Za
 🎬 lịch lên bài · post/video, 🕒 giờ air, 📅 hạn, ✍️ người giao, 📝 mô tả ngắn (≤160 ký tự), gợi ý Tiếp nhận/Báo bận và link mở task.
 Tin nhóm dự án "🆕 Việc mới" kèm các dòng tương tự (bỏ tên dự án). Thông báo trên web giữ câu ngắn như cũ. Mã: `ZaloService.taskDetail`.
 
+## Biết tin đã tới và đã mở chưa (`zaloDeliveries`)
+- Mỗi tin Zalo cá nhân ghi 1 dòng nhật ký: **Đã gửi** (Zalo nhận tin), **Gửi lỗi** (kèm lỗi Zalo trả về: bị chặn, token sai…), **Chưa kết nối Zalo**.
+- Zalo Bot không báo "đã xem" → "**Đã mở**" = người nhận bấm link trong tin (link có `?z=<id>`); mở link đồng thời đánh dấu thông báo web đã đọc.
+- Xem: chi tiết task → mục "Tin Zalo" (mỗi người 1 dòng, tin gần nhất). Admin: trang Thông báo → "Kiểm tra kết nối bot" → danh sách nhân sự chưa kết nối.
+- Nhật ký tự xoá sau 120 ngày.
+
 ## Nhắc việc tự động (`apps/api/src/reminders/`)
 Chạy bằng `@nestjs/schedule` theo giờ VN, mỗi mốc chỉ gửi 1 lần (collection `reminderLogs`, tự xoá sau 60 ngày):
 - **8:00** bản tin sáng qua Zalo cá nhân (chỉ người đã kết nối): việc đến hạn hôm nay, quá hạn, chờ tiếp nhận, bài chờ mình duyệt. Không có việc thì không gửi.

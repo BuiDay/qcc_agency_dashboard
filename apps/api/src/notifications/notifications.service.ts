@@ -101,7 +101,7 @@ export class NotificationsService {
     const rows = await this.notifications.insertMany(
       recipients.map((userId) => ({ workspaceId, userId: new Types.ObjectId(userId), ...resource, type, title, body })),
     );
-    this.zalo?.notifyUsers(workspaceId, recipients.map((id) => new Types.ObjectId(id)), type, title, body, resource);
+    this.zalo?.notifyUsers(workspaceId, recipients.map((id) => new Types.ObjectId(id)), type, title, body, resource, undefined, this.idsByUser(rows));
     return rows;
   }
 
@@ -128,8 +128,7 @@ export class NotificationsService {
     ];
     if (!recipients.length) return [];
     const workspaceId = new Types.ObjectId(actor.workspaceId);
-    this.zalo?.notifyUsers(workspaceId, recipients.map((id) => new Types.ObjectId(id)), type, title, body, resource, zaloTask);
-    return this.notifications.insertMany(
+    const rows = await this.notifications.insertMany(
       recipients.map((userId) => ({
         workspaceId,
         userId: new Types.ObjectId(userId),
@@ -140,5 +139,12 @@ export class NotificationsService {
         body,
       })),
     );
+    // Lưu thông báo trước → tin Zalo biết id thông báo để mở link là đánh dấu đã đọc
+    this.zalo?.notifyUsers(workspaceId, recipients.map((id) => new Types.ObjectId(id)), type, title, body, resource, zaloTask, this.idsByUser(rows));
+    return rows;
+  }
+
+  private idsByUser(rows: { _id: Types.ObjectId; userId: Types.ObjectId }[]) {
+    return new Map(rows.map((row) => [String(row.userId), row._id]));
   }
 }

@@ -1,9 +1,12 @@
 import { ConfigService } from '@nestjs/config';
-import { ContentType, TaskType, ZaloLinkKind } from '@qcc/shared';
+import { ContentType, TaskType, WorkspaceRole, ZaloDeliveryStatus, ZaloLinkKind } from '@qcc/shared';
 import { Model, Types } from 'mongoose';
 import { PolicyService } from '../src/common/policy/policy.service';
 import { Project } from '../src/projects/schemas/project.schema';
+import { Member } from '../src/members/schemas/member.schema';
+import { Notification } from '../src/tasks/schemas/notification.schema';
 import { User } from '../src/users/schemas/user.schema';
+import { ZaloDelivery } from '../src/zalo/schemas/zalo-delivery.schema';
 import { ZaloLink, ZaloLinkCode } from '../src/zalo/schemas/zalo-link.schema';
 import { ZaloBotClient } from '../src/zalo/zalo-bot.client';
 import { parseZaloUpdate } from '../src/zalo/zalo-webhook.parser';
@@ -25,25 +28,36 @@ describe('Zalo Bot', () => {
     WEB_PUBLIC_URL: 'https://qcc.vn/dashboard',
   };
 
-  function build(pendingCode: unknown = null) {
-    const bot = { enabled: true, sendMessage: jest.fn().mockResolvedValue({ ok: true }) } as unknown as ZaloBotClient;
+  function build(pendingCode: unknown = null, sendResult: unknown = { ok: true }) {
+    const bot = { enabled: true, sendMessage: jest.fn().mockResolvedValue(sendResult) } as unknown as ZaloBotClient;
     const links = {
       findOneAndUpdate: jest.fn().mockReturnValue({ exec: () => Promise.resolve({}) }),
-      find: jest.fn().mockReturnValue(lean([{ chatId: 'chat-1' }])),
+      find: jest.fn().mockReturnValue(lean([{ chatId: 'chat-1', userId }])),
       findOne: jest.fn().mockReturnValue(lean({ chatId: 'group-1' })),
     };
     const users = { find: jest.fn().mockReturnValue(lean([{ _id: userId, name: 'Phạm Thu Hà' }, { _id: leaderId, name: 'Trần Minh Anh' }])) };
+    const deliveryId = new Types.ObjectId();
+    const deliveries = {
+      create: jest.fn(async (doc: Record<string, unknown>) => ({ _id: deliveryId, ...doc })),
+      updateOne: jest.fn().mockReturnValue({ exec: () => Promise.resolve({}) }),
+      findOneAndUpdate: jest.fn().mockReturnValue(lean({ _id: deliveryId, notificationId: new Types.ObjectId() })),
+    };
+    const notifications = { updateOne: jest.fn().mockReturnValue({ exec: () => Promise.resolve({}) }) };
+    const members = { find: jest.fn().mockReturnValue(lean([{ userId, role: WorkspaceRole.Designer }, { userId: leaderId, role: WorkspaceRole.Leader }])) };
     const codes = { findOne: jest.fn().mockReturnValue({ exec: () => Promise.resolve(pendingCode) }) };
     const service = new ZaloService(
       links as unknown as Model<ZaloLink>,
       codes as unknown as Model<ZaloLinkCode>,
       { findById: jest.fn().mockReturnValue(lean({ name: 'Cà phê Mộc' })) } as unknown as Model<Project>,
       users as unknown as Model<User>,
+      deliveries as unknown as Model<ZaloDelivery>,
+      notifications as unknown as Model<Notification>,
+      members as unknown as Model<Member>,
       bot,
       new PolicyService(),
       { get: (key: string) => env[key] } as unknown as ConfigService,
     );
-    return { service, bot, links };
+    return { service, bot, links, deliveries, deliveryId, notifications };
   }
   const flush = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -121,6 +135,30 @@ describe('Zalo Bot', () => {
     expect(group[0]).toBe('group-1');
     expect(group[1]).toContain('👤 Phụ trách: Phạm Thu Hà');
     expect(group[1]).not.toContain('📁 Dự án');
+  });
+
+  it('ghi nhật ký gửi: đã gửi (link kèm ?z=), lỗi Zalo, chưa kết nối; mở link → đã mở + thông báo đã đọc', async () => {
+    const taskId = new Types.ObjectId();
+    const notificationId = new Types.ObjectId();
+    const { service, bot, deliveries, deliveryId, notifications } = build();
+    service.notifyUsers(workspaceId, [userId, leaderId], 'task.created', 'Bạn được giao task mới', 'x', { projectId, taskId }, undefined, new Map([[String(userId), notificationId]]));
+    await flush();
+    await flush();
+    expect(deliveries.create).toHaveBeenCalledWith(expect.objectContaining({ userId, taskId, notificationId, status: ZaloDeliveryStatus.Sent }));
+    // leaderId chưa kết nối Zalo
+    expect(deliveries.create).toHaveBeenCalledWith(expect.objectContaining({ userId: leaderId, status: ZaloDeliveryStatus.NotLinked }));
+    expect(bot.sendMessage).toHaveBeenCalledWith('chat-1', expect.stringContaining(`?task=${taskId}&z=${deliveryId}`));
+
+    const failed = build(null, { ok: false, description: 'User blocked bot' });
+    failed.service.notifyUsers(workspaceId, [userId], 'task.created', 'T', 'x', { projectId, taskId });
+    await flush();
+    await flush();
+    expect(failed.deliveries.updateOne).toHaveBeenCalledWith({ _id: failed.deliveryId }, { $set: { status: ZaloDeliveryStatus.Failed, error: 'User blocked bot' } });
+
+    const actor = { userId: String(userId), workspaceId: String(workspaceId), role: WorkspaceRole.Designer } as never;
+    expect(await service.markOpened(actor, String(deliveryId))).toEqual({ success: true });
+    expect(notifications.updateOne).toHaveBeenCalled();
+    expect(await service.markOpened(actor, 'khong-hop-le')).toEqual({ success: false });
   });
 
   it('webhook chỉ nhận khi đúng header bí mật', () => {

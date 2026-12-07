@@ -37,6 +37,21 @@ export class ZaloController {
     return this.zalo.unlinkUser(actor);
   }
 
+  /** Người nhận bấm link trong tin Zalo (?z=<id>) → ghi đã mở */
+  @Post('deliveries/:id/opened')
+  @HttpCode(200)
+  @RequirePermission(Action.NotificationsRead)
+  markOpened(@CurrentActor() actor: Actor, @Param('id') id: string) {
+    return this.zalo.markOpened(actor, id);
+  }
+
+  /** Đã gửi Zalo cho ai / lỗi / chưa kết nối / đã mở – theo task */
+  @Get('tasks/:taskId/deliveries')
+  @RequirePermission(Action.TasksRead)
+  taskDeliveries(@CurrentActor() actor: Actor, @Param('taskId') taskId: string) {
+    return this.zalo.taskDeliveries(actor, taskId);
+  }
+
   // ----- Nhóm Zalo của dự án (xem: ai xem được dự án; kết nối/ngắt: Leader, Admin) -----
   @Get('projects/:projectId')
   @RequirePermission(Action.ProjectsRead)

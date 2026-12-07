@@ -15,6 +15,7 @@ import {
   ZaloLinkCode,
   ZaloMyStatus,
 } from '@/features/zalo/api/zalo-api';
+import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import { getErrorMessage } from '@/lib/errors';
 import { ZaloCodeBox } from './zalo-code-box';
@@ -129,6 +130,21 @@ function ZaloAdminPanel() {
             ? `Bot hoạt động: ${info.bot?.display_name ?? info.bot?.account_name ?? info.bot?.id ?? 'OK'} · ${info.linkedUsers} người, ${info.linkedGroups} nhóm đã kết nối`
             : `Bot chưa hoạt động: ${info.enabled ? info.error || 'không rõ lỗi' : 'chưa đặt ZALO_BOT_TOKEN trong .env của API'}`}
         </p>
+      ) : null}
+      {info?.unlinkedMembers?.length ? (
+        <div className="space-y-1.5">
+          <p className="text-sm font-semibold text-amber-800">{info.unlinkedMembers.length} người chưa kết nối Zalo – sẽ không nhận được tin, hãy nhắc họ:</p>
+          <div className="flex flex-wrap gap-1.5">
+            {info.unlinkedMembers.map((person) => (
+              <span key={person.userId} className="inline-flex items-center gap-1.5 rounded-full border bg-card py-0.5 pr-2.5 pl-0.5 text-xs">
+                <UserAvatar name={person.name} role={person.role} size="xs" />
+                {person.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : info?.ok ? (
+        <p className="text-sm text-emerald-700">Mọi nhân sự đã kết nối Zalo.</p>
       ) : null}
     </div>
   );

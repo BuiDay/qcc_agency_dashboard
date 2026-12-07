@@ -20,6 +20,7 @@ import {
 import { RoleBadge } from '@/components/app/role';
 import { TaskAttachments } from '@/features/tasks/components/task-attachments';
 import { TaskComments } from '@/features/tasks/components/task-comments';
+import { TaskZaloDeliveries } from '@/features/zalo/components/task-zalo-deliveries';
 import { UserAvatar } from '@/components/app/user-avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -205,6 +206,9 @@ export function TaskDetail(props: TaskDetailProps) {
           <Meta label="Số lần sửa">{task.revisionCount}</Meta>
           {task.submissionNote ? <Meta label="Ghi chú nộp duyệt">{task.submissionNote}</Meta> : null}
         </dl>
+
+        {/* Đã gửi Zalo cho ai, đã mở chưa (đổi người phụ trách / trạng thái → tải lại) */}
+        <TaskZaloDeliveries taskId={task._id} refreshKey={`${task.ownerId}:${task.statusType}:${task.acceptance.status}`} />
 
         <section className="space-y-1.5">
           <h4 className="text-xs font-medium text-muted-foreground">Mô tả</h4>

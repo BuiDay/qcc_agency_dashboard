@@ -1,3 +1,4 @@
+import type { WorkspaceRole, ZaloDeliveryStatus } from '@qcc/shared';
 import { apiPath } from '@/lib/api-path';
 
 export interface ZaloMyStatus {
@@ -28,6 +29,21 @@ export interface ZaloAdminStatus {
   error: string;
   linkedUsers: number;
   linkedGroups: number;
+  /** Nhân sự chưa kết nối Zalo cá nhân */
+  unlinkedMembers: { userId: string; name: string; role: WorkspaceRole }[];
+}
+
+/** Tin Zalo gần nhất của 1 task gửi cho 1 người */
+export interface ZaloTaskDelivery {
+  userId: string;
+  name: string;
+  type: string;
+  status: ZaloDeliveryStatus;
+  error: string;
+  sentAt: string | null;
+  openedAt: string | null;
+  /** Tổng số tin Zalo đã gửi người này về task */
+  total: number;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -51,3 +67,8 @@ export const unlinkProjectZalo = (projectId: string) =>
 
 export const getZaloAdminStatus = () => request<ZaloAdminStatus>('/zalo/admin/status');
 export const setupZaloWebhook = () => request<{ ok: boolean; url?: string; error: string }>('/zalo/admin/webhook', { method: 'POST' });
+
+export const getTaskZaloDeliveries = (taskId: string) =>
+  request<ZaloTaskDelivery[]>(`/zalo/tasks/${encodeURIComponent(taskId)}/deliveries`);
+export const markZaloOpened = (deliveryId: string) =>
+  request<{ success: boolean }>(`/zalo/deliveries/${encodeURIComponent(deliveryId)}/opened`, { method: 'POST' });
